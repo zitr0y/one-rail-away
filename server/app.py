@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import unicodedata
 from datetime import datetime
 from email.utils import parsedate
@@ -9,6 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.datastructures import Headers
 from starlette.responses import FileResponse, RedirectResponse, Response
 
 from server.booking import booking_target
@@ -142,8 +144,12 @@ def _cached_reach_ids(data_dir: Path) -> set[str]:
     return _reach_ids_cache[data_dir][1]
 
 
+# Letters NFKD leaves whole, so "bialystok" finds "Białystok".
+_FOLD = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "æ": "ae", "œ": "oe", "ß": "ss"})
+
+
 def normalize(s: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", s)
+    decomposed = unicodedata.normalize("NFKD", s.lower().translate(_FOLD))
     return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
@@ -155,12 +161,12 @@ def normalize(s: str) -> str:
 # station 2026-07-13 output. Match counts: a coruna=1, aachen=2, antwerpen=1,
 # barcelona=1, basel=2, bern=6, bratislava=2, braunschweig=1, bruxelles=2,
 # bucuresti=1, den haag=3, dusseldorf=1, frankfurt=7, gdansk=5, geneve=4,
-# girona=1, hannover=2, koblenz=1, koln=3, krakow=3, københavn=2, lleida=1,
+# girona=1, hannover=2, koblenz=1, koln=3, krakow=3, kobenhavn=2, lleida=1,
 # luzern=1, lviv=1, lyon=4, mainz=1, marseille=2, milano=2, munchen=1,
 # nurnberg=1, poznan=1, praha=4, regensburg=1, rijeka=1, roma=2,
 # s-hertogenbosch=1, sevilla=1, strasbourg=1, szczecin=3, venezia=2,
 # vlissingen=2, warszawa=4, wien=7, wroclaw=2, wurzburg=1, zagreb=1,
-# zaragoza=1, zurich=5, łodz=6. No entries dropped.
+# zaragoza=1, zurich=5, lodz=6. No entries dropped.
 EXONYMS = {
     # --- Cities with groups in cities.toml & major capitals ---
 
@@ -201,11 +207,10 @@ EXONYMS = {
     "bruselas": "bruxelles",
 
     # København
-    "copenhagen": "københavn",
-    "kopenhagen": "københavn",
-    "copenhague": "københavn",
-    "copenaghen": "københavn",
-    "kobenhavn": "københavn",
+    "copenhagen": "kobenhavn",
+    "kopenhagen": "kobenhavn",
+    "copenhague": "kobenhavn",
+    "copenaghen": "kobenhavn",
 
     # Roma
     "rome": "roma",
@@ -372,7 +377,6 @@ EXONYMS = {
     "cracow": "krakow",
 
     # Łódź
-    "lodz": "łodz",
 
     # Zaragoza
     "saragossa": "zaragoza",
@@ -437,10 +441,30 @@ def _with_disk_has_reach(stations: list[dict], reach_ids: set[str]) -> list[dict
     return [{**s, "has_reach": s["id"] in reach_ids} for s in stations]
 
 
+class _NormalizeAcceptEncoding:
+    """Reduce Accept-Encoding to "gzip" or nothing for the rare clients that send
+    "GZIP" or "gzip;q=0", because the checks further in only look for "gzip"."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            value = Headers(scope=scope).get("accept-encoding", "")
+            refused = re.search(r"gzip\s*;\s*q=0(\.0*)?\s*(,|$)", value, re.IGNORECASE)
+            if refused or ("gzip" in value.lower() and "gzip" not in value):
+                headers = [h for h in scope["headers"] if h[0] != b"accept-encoding"]
+                if not refused:
+                    headers.append((b"accept-encoding", b"gzip"))
+                scope = {**scope, "headers": headers}
+        await self.app(scope, receive, send)
+
+
 def create_app(data_dir: Path) -> FastAPI:
     app = FastAPI(title="onestopeurope")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"])
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+    app.add_middleware(_NormalizeAcceptEncoding)  # added last, so it runs first
 
     @app.get("/api/stations")
     def stations() -> dict:
@@ -449,7 +473,7 @@ def create_app(data_dir: Path) -> FastAPI:
         return {"stations": _with_disk_has_reach(all_stations, reach_ids)}
 
     @app.get("/api/stations/search")
-    def search(q: str, limit: int = Query(10, ge=1, le=50)) -> dict:
+    def search(q: str = Query(max_length=128), limit: int = Query(10, ge=1, le=50)) -> dict:
         variants = _query_variants(normalize(q))
         reach_ids = _cached_reach_ids(data_dir)
         scored = []
@@ -479,6 +503,8 @@ def create_app(data_dir: Path) -> FastAPI:
 
     @app.get("/api/reach/{station_id}")
     def reach(request: Request, station_id: str) -> Response:
+        if station_id not in _cached_reach_ids(data_dir):  # also catches overlong names
+            raise HTTPException(status_code=404, detail=f"No data for station {station_id}")
         return _artifact_response(
             request, data_dir / f"reach_{station_id}.json",
             404, f"No data for station {station_id}",
@@ -501,9 +527,9 @@ def create_app(data_dir: Path) -> FastAPI:
 
     @app.get("/api/book")
     def book(
-        from_id: str = Query("", alias="from"),
-        to_id: str = Query("", alias="to"),
-        date: str = "",
+        from_id: str = Query("", alias="from", max_length=128),
+        to_id: str = Query("", alias="to", max_length=128),
+        date: str = Query("", max_length=128),
     ) -> RedirectResponse:
         today = datetime.now(ZoneInfo("Europe/Berlin")).date()
         url, matched = booking_target(

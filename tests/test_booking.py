@@ -49,3 +49,7 @@ def test_prefix_wraps_and_encodes_target():
     url, _ = booking_target("x:berlin", "x:nowhere", "2026-09-29", IDS, TODAY,
                             "https://prf.hn/click/camref:ABC/destination:")
     assert url == "https://prf.hn/click/camref:ABC/destination:https%3A%2F%2Fwww.thetrainline.com%2F"
+
+
+def test_same_origin_and_destination_falls_back_to_homepage():
+    assert booking_target("x:berlin", "x:berlin", "2026-09-29", IDS, TODAY, "") == (HOMEPAGE, False)

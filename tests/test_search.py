@@ -62,6 +62,13 @@ def test_normalize_strips_accents():
     assert normalize("Zürich HB") == "zurich hb"
 
 
+def test_normalize_folds_letters_nfkd_keeps_whole():
+    names = ["Białystok", "Helsingør", "Næstved", "Gießen", "Łódź"]
+    assert [normalize(n) for n in names] == [
+        "bialystok", "helsingor", "naestved", "giessen", "lodz"
+    ]
+
+
 def test_search_prefix_beats_substring_and_skips_no_reach(tmp_path):
     got = _client(tmp_path).get("/api/stations/search", params={"q": "munchen"}).json()["stations"]
     names = [s["name"] for s in got]
