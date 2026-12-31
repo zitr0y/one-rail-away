@@ -18,13 +18,20 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 
 | # | Task | Files | Status |
 |---|------|-------|--------|
-| 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py`, `pipeline/build.py` | running |
-| 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | `tests/test_international.py`, `.github/`, `scripts/` | running |
-| 3 | Web: visible loading/error/no-result states, cancel stale selections | `web/src/App.tsx`, `lib/api.ts`, planner | after audit |
-| 4 | Shareable URLs by station name | `web/src/App.tsx`, new `lib/urlState.ts` | after 3 |
-| 5 | Mobile: tappable route line, suggestions above keyboard, Book button (AN, AZ) | planner, `index.css` | after 3 |
-| 6 | Data credit + "timetables as of" (BC), page description | `Map.tsx`, About, `index.html` | after 3 |
-| 7 | Audit findings (web, backend) | tbd | audit running |
+| 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py` | running (Opus) |
+| 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | tests, `.github/`, `scripts/` | merged |
+| 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | running (Opus) |
+| 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | running (Opus) |
+| 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | running (Gemini) |
+| 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | after 3 |
+| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | after 3 |
+| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | after 3 |
+| 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
+| 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
+| 11 | Backend audit fixes | tbd | audit running |
+
+Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default behind a setting; real-track geometry
+stays out (it did not work well), fewer stops per line is the way to calmer lines.
 
 ## Worker rules
 
