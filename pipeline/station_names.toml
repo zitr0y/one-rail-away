@@ -41,3 +41,5 @@
 "db_fern@Hauptbahnhof~50.972,11.037" = "Erfurt Hbf"
 # München Ostbahnhof: DB feed strips the city prefix (leaving "Ostbahnhof").
 "db_fern@Ostbahnhof~48.127,11.604" = "München Ostbahnhof"
+"db_fern@Koebenhavn H" = "København H"
+"db_fern@Koebenhavn Syd" = "København Syd St."
