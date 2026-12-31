@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { bookingUrl, friendlyDateLabel, localDate, shiftDate } from "../lib/booking";
-import { bestJourney, type MaxTrains } from "../lib/geojson";
+import { bestJourney, isTrainLeg, type MaxTrains } from "../lib/geojson";
+import { CHANGE_MINUTES, rhythmLabel } from "../lib/feeders";
 import { changesLabel } from "../lib/planner";
-import type { Destination, Station, TransferMode } from "../lib/types";
+import type { Destination, Journey, Station, TransferMode } from "../lib/types";
 import FrequencyHeatStrip, { histogramForTrains, histogramRows } from "./FrequencyHeatStrip";
 
 const TRANSFER_MODE_ICONS: Record<TransferMode, string> = {
@@ -35,6 +36,20 @@ export function frequencyLabel(dest: Destination): string {
     return `${f.direct_per_active_day} direct trains per day · ${availability}`;
   }
   return `about ${f.weekly_direct_estimate ?? 0} direct trains per week · ${availability}`;
+}
+
+/** Where the ticket search starts and ends: the journey's own ends, or the hub
+ *  next to a small station that can't be booked. */
+function bookingEnds(
+  journey: Journey, start: Station, destination: Station, stationsById: Map<string, Station>,
+) {
+  const trains = journey.legs.filter(isTrainLeg);
+  const hub = (id: string, end: Station) =>
+    trains.length > 1 && end.small && !end.small.bookable ? stationsById.get(id) ?? end : end;
+  return {
+    bookFrom: hub(trains[0]?.to, start),
+    bookTo: hub(trains[trains.length - 1]?.from, destination),
+  };
 }
 
 interface Props {
@@ -81,14 +96,18 @@ export default function TripDetails(
   const firstLeg = journey.legs[0];
   const startId = firstLeg?.type === "transfer" ? firstLeg.from_id : firstLeg?.from;
   const start = stationsById.get(startId) ?? origin;
+  // Trainline doesn't know every small station; then book the long-distance part.
+  const { bookFrom, bookTo } = bookingEnds(journey, start, destination, stationsById);
+  const estimated = start.small || destination.small;
+  const frequency = !rows && (dest.frequency || !estimated) ? frequencyLabel(dest) : null;
   const h = Math.floor(journey.duration_min / 60);
   const m = journey.duration_min % 60;
   return (
     <div className="trip-details">
       <h2>{start.name} → {destination.name}</h2>
-      <p className="duration">{h} h {m ? `${m} min` : ""} · {changesLabel(journey.trains)}{!rows && ` · ${frequencyLabel(dest)}`}</p>
+      <p className="duration">{estimated && "about "}{h ? `${h} h ` : ""}{m || !h ? `${m} min` : ""} · {changesLabel(journey.trains)}{frequency && ` · ${frequency}`}</p>
       <ol className="legs">
-        {journey.legs.map((leg) => leg.type === "transfer" ? (
+        {journey.legs.map((leg, i) => leg.type === "transfer" ? (
           <li className="transfer-leg" key={`transfer-${leg.from_id}-${leg.to_id}`}>
             <span className="transfer-icon" aria-hidden="true">{transferModeIcon(leg.mode)}</span>
             {" "}~{leg.minutes} min {leg.mode} to{" "}
@@ -98,10 +117,24 @@ export default function TripDetails(
           <li key={`${leg.train}-${leg.to}`}>
             <strong>{leg.train}</strong> {stationsById.get(leg.from)?.name ?? leg.from}
             {" → "} {stationsById.get(leg.to)?.name ?? leg.to}
+            {leg.estimate && (
+              <span className="leg-estimate">
+                about {leg.estimate.minutes} min by regional train {leg.train},{" "}
+                {rhythmLabel(leg.estimate.perDay)}
+                {journey.legs.length > 1 && `, plus ${CHANGE_MINUTES} min to ${i === 0 ? "change" : "reach it"}`}
+              </span>
+            )}
           </li>
         ))}
       </ol>
       {rows && <FrequencyHeatStrip rows={rows} maxTrains={maxTrains} />}
+      {estimated && (
+        <p className="hint">
+          {bookFrom === start && bookTo === destination
+            ? "Regional times are estimates. Check the exact times when you book."
+            : `Regional times are estimates. The search covers ${bookFrom.name} → ${bookTo.name}; buy the regional ticket separately.`}
+        </p>
+      )}
       <div className="booking-date-picker">
         <input ref={dateInputRef} className="booking-date-native" type="date"
                value={bookingDate} min={today} tabIndex={-1}
@@ -119,7 +152,7 @@ export default function TripDetails(
         <button type="button" className="booking-date-step" aria-label="Next day"
                 onClick={() => setBookingDate(shiftDate(bookingDate, 1))}>›</button>
       </div>
-      <a className="book" href={bookingUrl(start.id, destination.id, bookingDate)}
+      <a className="book" href={bookingUrl(bookFrom.id, bookTo.id, bookingDate)}
          target="_blank" rel="noopener noreferrer">
         Search on Trainline
       </a>

@@ -6,7 +6,7 @@ import TimeSlider from "./TimeSlider";
 import SmallStationsSwitch from "./SmallStationsSwitch";
 import { api } from "../lib/api";
 import type { CityLookup } from "../lib/cities";
-import { cityOptions, destOptions, swapEnabled, toEnabled, toFieldOptions } from "../lib/planner";
+import { cityOptions, destOptions, swapEnabled, smallOptions, toEnabled, toFieldOptions } from "../lib/planner";
 import type { MaxTrains } from "../lib/geojson";
 import type { CityGroups, Destination, ReachFile, Station } from "../lib/types";
 import type { FieldOption } from "../lib/planner";
@@ -71,8 +71,9 @@ export default function JourneyPlanner(props: Props) {
     (q: string) => api.searchStations(q).then((r) => [
       ...cityOptions(cityGroups, q),
       ...toFieldOptions(r.stations),
+      ...smallOptions([...stationsById.values()].filter((s) => s.small), q),
     ]),
-    [cityGroups],
+    [cityGroups, stationsById],
   );
   const searchTo = useCallback(
     (q: string) => destOptions(reach, stationsById, q, filterMinutes, cities),

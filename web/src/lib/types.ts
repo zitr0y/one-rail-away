@@ -1,12 +1,26 @@
 export interface Station {
   id: string; name: string; lat: number; lon: number; country: string; has_reach: boolean;
   n_dest?: number; n_routes?: number; is_capital?: boolean;
+  small?: SmallStation; // only on stations from feeders.json
+  min_zoom?: number; // the map shows it from this zoom level on
+}
+/** A regional line between a small station and a main one ("hub"). */
+export interface Ride { hub: string; minutes: number; perDay: number; line: string }
+export interface SmallStation { out: Ride[]; in: Ride[]; bookable: boolean }
+/** /api/feeders. A ride is [position in hubs, minutes, trains per weekday, position in lines]. */
+export interface FeederFile {
+  hubs: string[]; lines: string[];
+  stations: {
+    id: string; name: string; lat: number; lon: number; bookable: boolean;
+    out: number[][]; in: number[][];
+  }[];
 }
 export type TransferMode =
   | "walk" | "metro" | "tram" | "cercanias" | "rer" | "train-shuttle" | "bus";
 export interface Leg {
   type?: never;
   train: string; dep: string; arr: string; from: string; to: string; via?: string[] | null;
+  estimate?: { minutes: number; perDay: number }; // a regional train without exact times
 }
 export interface TransferLeg {
   type: "transfer";

@@ -61,7 +61,7 @@ export function shown(reach: ReachFile, maxTrains: MaxTrains, maxMinutes: number
 }
 
 export function destinationsGeoJSON(
-  shownList: ShownEntry[], stationsById: Map<string, Station>,
+  shownList: ShownEntry[], stationsById: Map<string, Station>, pinned: string[] = [],
 ): FC<Point> {
   const features: Feature<Point>[] = [];
   for (const { d, j } of shownList) {
@@ -75,6 +75,7 @@ export function destinationsGeoJSON(
         bucket: timeBucket(j.duration_min), direct_per_day: d.direct_per_day,
         frequency_class: frequencyClass(d),
         n_routes: s.n_routes ?? 0,
+        min_zoom: pinned.includes(d.id) ? 0 : s.min_zoom ?? 0,
       },
     });
   }

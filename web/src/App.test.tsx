@@ -10,7 +10,7 @@ vi.mock("./components/Map", () => ({
   default: (props: typeof map) => { map = props; return null; },
 }));
 const api = vi.hoisted(() => ({
-  getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(),
+  getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(), getFeeders: vi.fn(),
 }));
 vi.mock("./lib/api", async (original) => ({ ...(await original<object>()), api }));
 
@@ -182,4 +182,35 @@ it("writes picks to the address bar and walks them with Back", async () => {
   await goBack();
   expect(map.reach).toBeNull();
   expect(window.location.search).toBe("");
+});
+
+it("opens a shared link to a small station with the switch still off", async () => {
+  api.getFeeders.mockResolvedValue({ hubs: ["par"], lines: ["RE 5"], stations: [
+    { id: "s", name: "Dorf", lat: 50, lon: 9, bookable: false, out: [[0, 20, 18, 0]], in: [[0, 20, 18, 0]] },
+  ] });
+  const link = "?from=Berlin&to=Dorf&trains=2&small=1";
+  window.history.replaceState(null, "", `/${link}`);
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "s"]);
+  expect(window.location.search).toBe(link);
+  expect(document.body.textContent).toContain("about 20 min by regional train RE 5, roughly hourly");
+  expect(document.querySelector("a.book")!.getAttribute("href")).toContain("from=ber&to=par");
+
+  fireEvent.click(screen.getByRole("switch", { name: "Small stations" }));
+  await flush();
+  expect([map.reach?.origin, map.selectedDest, map.stations.length]).toEqual(["ber", null, 3]);
+  expect(window.location.search).toBe("?from=Berlin&trains=2");
+});
+
+it("keeps working without the regional stations", async () => {
+  api.getFeeders.mockReset().mockRejectedValue(new Error("404"));
+  render(<App />);
+  await flush();
+  expect(api.getFeeders).not.toHaveBeenCalled(); // only with the switch on
+  fireEvent.click(screen.getByRole("switch", { name: "Small stations" }));
+  await flush();
+  expect(screen.getByRole("status").textContent).toContain("aren’t available");
+  await click("ber");
+  expect(map.reach?.origin).toBe("ber");
 });

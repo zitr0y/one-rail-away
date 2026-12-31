@@ -15,7 +15,8 @@ import { findOrigin, findStation, readTrip, writeTrip, type Trip } from "./lib/u
 import type { FeaturePick } from "./lib/pickfeature";
 import type { CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
-import { useSmallStations } from "./lib/smallStations";
+import { useSmallStations, withMinZoom } from "./lib/smallStations";
+import { smallStationList, smallStationReach, withSmallStations } from "./lib/feeders";
 import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout, useVisibleHeight } from "./lib/mobileLayout";
 import Header from "./components/Header";
 
@@ -28,14 +29,25 @@ async function fetchCityReach(city: string, memberIds: string[]): Promise<ReachF
   return unionReach(reaches);
 }
 
+async function fetchReach(station: Station): Promise<ReachFile> {
+  if (!station.small) return api.getReach(station.id);
+  const hubs = station.small.out.map((ride) => api.getReach(ride.hub));
+  const reaches = (await Promise.allSettled(hubs)).flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : []);
+  if (reaches.length === 0) throw new Error(`No reach data for ${station.name}`);
+  return smallStationReach(station, reaches);
+}
+
 const queryFor = (trip: Trip) => writeTrip(window.location.search, window.location.hostname, trip);
 const urlFor = (query: string) => window.location.pathname + query;
 
 export default function App() {
-  const [stations, setStations] = useState<Station[]>([]);
+  const [mainStations, setStations] = useState<Station[]>([]);
+  // The regional stations: loaded the first time the switch is on.
+  const [regional, setRegional] = useState<Station[] | "failed" | null>(null);
   const [cityGroups, setCityGroups] = useState<CityGroups>({});
   const [cityOrigin, setCityOrigin] = useState<{ city: string; memberIds: string[] } | null>(null);
-  const [reach, setReach] = useState<ReachFile | null>(null);
+  const [mainReach, setReach] = useState<ReachFile | null>(null);
   const [initialTrip] = useState(() => readTrip(window.location.search, window.location.hostname));
   const [maxTrains, setMaxTrains] = useState<MaxTrains>(initialTrip.maxTrains);
   const [maxMinutes, setMaxMinutes] = useState(initialTrip.maxMinutes);
@@ -48,7 +60,7 @@ export default function App() {
   const [selectedDest, setSelectedDest] = useState<string | null>(null);
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
-  const [smallStations, setSmallStations] = useSmallStations();
+  const [smallStations, setSmallStations] = useSmallStations(initialTrip.small);
   const mobile = useMobileLayout();
   useVisibleHeight();
   const [sheetState, setSheetState] = useState<SheetState>("collapsed");
@@ -60,6 +72,14 @@ export default function App() {
     aboutButtonRef.current?.focus();
   }, []);
 
+  const small = useMemo(
+    () => smallStations && Array.isArray(regional) ? withMinZoom(regional, mainStations) : [],
+    [smallStations, regional, mainStations]);
+  const stations = useMemo(() => [...mainStations, ...small], [mainStations, small]);
+  const reach = useMemo(
+    () => mainReach
+      && withSmallStations(mainReach, small, cityOrigin?.memberIds ?? [mainReach.origin]),
+    [mainReach, small, cityOrigin]);
   const stationsById = useMemo(() => new Map(stations.map((s) => [s.id, s])), [stations]);
   const cities = useMemo(() => buildCityLookup(cityGroups), [cityGroups]);
 
@@ -78,6 +98,15 @@ export default function App() {
       setCitiesLoaded(true);
     });
   }, [loadStations]);
+
+  useEffect(() => {
+    if (!smallStations || regional !== null) return;
+    api.getFeeders().then((file) => setRegional(smallStationList(file))).catch((error) => {
+      console.error(error);
+      setRegional("failed");
+      setNotice({ text: "Stations with only regional trains aren’t available right now." });
+    });
+  }, [smallStations, regional]);
 
   // Shared by every reach-fetching handler below so only the latest selection's
   // result is ever applied, even if an older fetch resolves after a newer one
@@ -123,7 +152,8 @@ export default function App() {
       setNotice({ text: `No timetable for trains from ${name} yet.` });
       return;
     }
-    loadReach(name, () => api.getReach(id), () => {
+    if (!station) return;
+    loadReach(name, () => fetchReach(station), () => {
       setCityOrigin(null);
       setSelectedDest(null);
       setActiveField("to"); // auto-advance arming to To
@@ -162,6 +192,11 @@ export default function App() {
     };
 
     if (!trip.from) return showStartPage();
+    if (trip.small && !smallStations) { // Back to a small station: load them first
+      restored.current = false;
+      setSmallStations(true);
+      return;
+    }
     const from = findOrigin(trip.from, stations, cityGroups);
     if (!from) return showStartPage(`No station called “${trip.from}” here. Please pick another start.`);
     if (from.kind === "station" && !from.station.has_reach) {
@@ -171,11 +206,15 @@ export default function App() {
     setRestoring(true);
     loadReach(
       fromName,
-      () => from.kind === "city" ? fetchCityReach(from.city, from.memberIds) : api.getReach(from.station.id),
+      () => from.kind === "city" ? fetchCityReach(from.city, from.memberIds) : fetchReach(from.station),
       (r) => {
-        const reachable = r.destinations.flatMap((d) => stationsById.get(d.id) ?? []);
+        const origins = from.kind === "city" ? from.memberIds : [r.origin];
+        const reachable = withSmallStations(r, small, origins).destinations.flatMap((d) => stationsById.get(d.id) ?? []);
         const to = trip.to ? findStation(trip.to, reachable) : undefined;
-        fixUrl({ ...trip, from: fromName, to: to?.name ?? null });
+        fixUrl({
+          ...trip, from: fromName, to: to?.name ?? null,
+          small: Boolean(to?.small || (from.kind === "station" && from.station.small)),
+        });
         setCityOrigin(from.kind === "city" ? from : null);
         setSelectedDest(to?.id ?? null);
         setActiveField("to");
@@ -183,13 +222,18 @@ export default function App() {
         if (trip.to && !to) setNotice({ text: `No train trip found from ${fromName} to “${trip.to}”.` });
       },
     );
-  }, [stations, stationsById, cityGroups, loadReach, clearSelection]);
+  }, [stations, stationsById, cityGroups, small, smallStations, setSmallStations, loadReach,
+    clearSelection]);
 
-  const dataReady = stations.length > 0 && citiesLoaded;
+  const restored = useRef(false);
+  const dataReady = stations.length > 0 && citiesLoaded && (!smallStations || regional !== null);
   useEffect(() => {
     if (!dataReady) return;
-    if (readTrip(window.location.search, window.location.hostname).from) restoreFromUrl();
-    else setRestoring(false); // keep anything already picked while the data was loading
+    if (!restored.current) {
+      restored.current = true;
+      if (readTrip(window.location.search, window.location.hostname).from) restoreFromUrl();
+      else setRestoring(false); // keep anything already picked while the data was loading
+    }
     window.addEventListener("popstate", restoreFromUrl);
     return () => window.removeEventListener("popstate", restoreFromUrl);
   }, [dataReady, restoreFromUrl]);
@@ -225,12 +269,14 @@ export default function App() {
 
   const swapSelection = useCallback(() => {
     if (!selectedDest || !reach) return;
-    const name = stationsById.get(selectedDest)?.name ?? "this station";
-    loadReach(name, () => api.getReach(selectedDest), (newReach) => {
+    const station = stationsById.get(selectedDest);
+    if (!station) return;
+    loadReach(station.name, () => fetchReach(station), (newReach) => {
       setCityOrigin(null);
-      setSelectedDest(swapDest(newReach.destinations, reach.origin));
+      const { destinations } = withSmallStations(newReach, small, [newReach.origin]);
+      setSelectedDest(swapDest(destinations, reach.origin));
     });
-  }, [selectedDest, reach, stationsById, loadReach]);
+  }, [selectedDest, reach, stationsById, small, loadReach]);
 
   // At the top of the slider ("max") there is no upper time limit.
   const filterMinutes = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
@@ -241,18 +287,27 @@ export default function App() {
     ? reach.destinations.find((d) => d.id === selectedDest) : undefined;
   const destination = dest ? stationsById.get(dest.id) : undefined;
 
+  const switchSmallStations = (show: boolean) => {
+    if (!show && loadingReach) cancelReachLoad(); // it may be for a small station
+    if (show && regional === "failed") setRegional(null); // try again
+    if (!show && origin?.small) clearSelection();
+    else if (!show && destination?.small) clearDest();
+    setSmallStations(show);
+  };
+
   // Keep the address bar shareable: a new origin or destination adds a Back
   // step, moving a filter only updates the current one.
   const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin?.name ?? null;
   const toName = destination?.name ?? null;
+  const smallTrip = Boolean(origin?.small || destination?.small);
   useEffect(() => {
     if (restoring) return;
-    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes });
+    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip });
     if (query === window.location.search) return;
     const shown = readTrip(window.location.search, window.location.hostname);
     const newTrip = shown.from !== fromName || shown.to !== toName;
     window.history[newTrip ? "pushState" : "replaceState"](null, "", urlFor(query));
-  }, [restoring, fromName, toName, maxTrains, maxMinutes]);
+  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip]);
 
   const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes);
   const hasContext = collapsedSummary !== null;
@@ -268,8 +323,11 @@ export default function App() {
     const routed = routeMapClick(pick, target);
     if (routed.action === "origin") selectOrigin(routed.id);
     else if (routed.action === "dest") selectDest(routed.id);
+    else if (origin?.small && stationsById.get(routed.id)?.small) {
+      setNotice({ text: "Trips between two small stations aren’t covered yet." });
+    }
     // else: not reachable within the filters — the click is ignored.
-  }, [activeField, reach, selectOrigin, selectDest]);
+  }, [activeField, reach, origin, stationsById, selectOrigin, selectDest]);
 
   const onEmptyClick = useCallback(() => {
     const action = emptyClickAction(selectedDest !== null, reach !== null || loadingReach);
@@ -325,7 +383,7 @@ export default function App() {
         onMaxMinutes={setMaxMinutes}
         theme={theme}
         smallStations={smallStations}
-        onSmallStations={setSmallStations}
+        onSmallStations={switchSmallStations}
       />
       <MessageArea message={message} />
       {aboutOpen && <AboutDialog onClose={closeAbout} />}

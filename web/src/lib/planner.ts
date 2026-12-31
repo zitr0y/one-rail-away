@@ -11,10 +11,11 @@ export function norm(s: string): string {
 }
 
 export type DestGroup =
-  | "local transit" | "Nonstop" | "One stop (1 change)" | "Two stops (2 changes)" | "Not reachable";
+  | "local transit" | "Nonstop" | "One stop (1 change)" | "Two stops (2 changes)" | "Not reachable"
+  | "Between small stations: not covered";
 const GROUP_BY_TRAINS: DestGroup[] = ["Nonstop", "One stop (1 change)", "Two stops (2 changes)"];
 const GROUP_ORDER: DestGroup[] = [
-  "local transit", ...GROUP_BY_TRAINS, "Not reachable",
+  "local transit", ...GROUP_BY_TRAINS, "Not reachable", "Between small stations: not covered",
 ];
 
 export interface StationFieldOption {
@@ -51,6 +52,17 @@ export function changesLabel(trains: number): string {
 /** How a whole-city origin is shown, and written in shared links. */
 export function cityLabel(city: string): string {
   return `${city} (All stations)`;
+}
+
+/** Small stations for the From field, names starting with the query first. */
+export function smallOptions(small: Station[], query: string, limit = 6): FieldOption[] {
+  const q = norm(query.trim());
+  if (q.length < 2) return [];
+  return toFieldOptions(small
+    .filter((s) => s.has_reach && norm(s.name).includes(q))
+    .sort((a, b) => Number(norm(b.name).startsWith(q)) - Number(norm(a.name).startsWith(q))
+      || a.name.length - b.name.length || a.name.localeCompare(b.name))
+    .slice(0, limit));
 }
 
 /** Matching curated city origins for the From field. */
@@ -93,6 +105,7 @@ export function destOptions(
   if (q.length < 2) return [];
 
   const destById = new Map(reach.destinations.map((d) => [d.id, d]));
+  const fromSmall = stationsById.get(reach.origin)?.small !== undefined;
   const out: StationFieldOption[] = [];
 
   for (const s of stationsById.values()) {
@@ -104,7 +117,10 @@ export function destOptions(
     let disabled: boolean;
     if (!d) {
       const originCity = cities?.cityForStation(reach.origin);
-      if (originCity && originCity === cities?.cityForStation(s.id)) {
+      if (fromSmall && s.small) {
+        group = "Between small stations: not covered";
+        disabled = true;
+      } else if (originCity && originCity === cities?.cityForStation(s.id)) {
         group = "local transit"; // same city: no train journey to show
         disabled = true;
       } else {
@@ -125,13 +141,17 @@ export function destOptions(
     out.push({ kind: "station", station: s, group, disabled });
   }
 
-  out.sort((a, b) => {
-    const ga = GROUP_ORDER.indexOf(a.group as DestGroup);
-    const gb = GROUP_ORDER.indexOf(b.group as DestGroup);
-    if (ga !== gb) return ga - gb;
-    return a.station.name.localeCompare(b.station.name);
-  });
-  return out.slice(0, limit);
+  // Small stations only take the places the others leave free.
+  const main = out.filter((o) => !o.station.small).sort(byGroup);
+  const small = out.filter((o) => o.station.small).sort(byGroup);
+  return [...main, ...small].slice(0, limit).sort(byGroup);
+}
+
+function byGroup(a: StationFieldOption, b: StationFieldOption): number {
+  const ga = GROUP_ORDER.indexOf(a.group as DestGroup);
+  const gb = GROUP_ORDER.indexOf(b.group as DestGroup);
+  if (ga !== gb) return ga - gb;
+  return a.station.name.localeCompare(b.station.name);
 }
 
 /** Swap needs both endpoints, and a destination that can itself be an origin. */

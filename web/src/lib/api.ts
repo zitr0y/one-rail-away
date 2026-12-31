@@ -1,4 +1,4 @@
-import type { CityGroups, CoverageCollection, ReachFile, Station } from "./types";
+import type { CityGroups, CoverageCollection, FeederFile, ReachFile, Station } from "./types";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -49,6 +49,7 @@ export const api = {
     get<{ stations: Station[] }>(`/api/stations/search?q=${encodeURIComponent(q)}`),
   getCoverage: () => get<CoverageCollection>("/api/coverage"),
   getCities: () => get<CityGroups>("/api/cities"),
+  getFeeders: () => get<FeederFile>("/api/feeders"),
   getMeta: () => get<{ computed_at: string }>("/api/meta"),
   getConfig: getConfigCached,
 };
