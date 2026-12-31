@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { keyNav } from "../lib/keynav";
 import type { FieldOption } from "../lib/planner";
 
 interface Props {
+  label: string; // accessible name, e.g. "From"
   placeholder: string;
   disabled?: boolean;
   hidden?: boolean;
@@ -17,13 +18,15 @@ interface Props {
 }
 
 export default function StationField(
-  { placeholder, disabled, hidden, armed, value, search, onPick, onClear, onFocusField,
+  { label, placeholder, disabled, hidden, armed, value, search, onPick, onClear, onFocusField,
     autoEdit, onAutoEditDone }: Props,
 ) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<FieldOption[]>([]);
   const [active, setActive] = useState(-1);
   const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState(""); // shown instead of results
+  const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
   // The keyboard/selection index only walks the selectable (enabled) options.
@@ -38,6 +41,7 @@ export default function StationField(
 
   useEffect(() => {
     setActive(-1);
+    setMessage("");
     if (!editing || q.trim().length < 2) {
       setResults([]);
       return;
@@ -46,9 +50,13 @@ export default function StationField(
     const t = setTimeout(async () => {
       try {
         const r = await search(q);
-        if (!cancelled) setResults(r);
+        if (cancelled) return;
+        setResults(r);
+        if (r.length === 0) setMessage("No station found");
       } catch {
-        if (!cancelled) setResults([]);
+        if (cancelled) return;
+        setResults([]);
+        setMessage("Search failed. Please try again.");
       }
     }, 200);
     return () => {
@@ -87,8 +95,10 @@ export default function StationField(
     const r = keyNav(e.key, { index: active, count: selectable.length });
     if (r.type === "pass") return;
     e.preventDefault();
-    if (r.type === "move") setActive(r.index);
-    else if (r.type === "select") pick(selectable[r.index]);
+    if (r.type === "move") {
+      setActive(r.index);
+      document.getElementById(`${listId}-${r.index}`)?.scrollIntoView({ block: "nearest" });
+    } else if (r.type === "select") pick(selectable[r.index]);
     else {
       setResults([]);
       setActive(-1);
@@ -98,9 +108,10 @@ export default function StationField(
 
   if (value && !editing) {
     return (
-      <div className={`station-field filled${armed ? " active" : ""}`} hidden={hidden}>
+      <div className={`station-field filled${armed ? " active" : ""}`} hidden={hidden}
+           role="group" aria-label={label}>
         <button className="field-value" onClick={beginEdit} disabled={disabled}>{value}</button>
-        <button className="field-clear" onClick={onClear} aria-label="Clear">×</button>
+        <button className="field-clear" onClick={onClear} aria-label={`Clear ${label}`}>×</button>
       </div>
     );
   }
@@ -110,9 +121,21 @@ export default function StationField(
   let prevGroup: string | null = null;
   let selIndex = -1;
   return (
-    <div className={`station-field${armed ? " active" : ""}`} hidden={hidden}>
+    <div
+      className={`station-field${armed ? " active" : ""}`}
+      hidden={hidden}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setEditing(false);
+      }}
+    >
       <input
         ref={inputRef}
+        role="combobox"
+        aria-label={label}
+        aria-autocomplete="list"
+        aria-expanded={results.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         placeholder={placeholder}
         disabled={disabled}
         value={q}
@@ -120,11 +143,16 @@ export default function StationField(
           onFocusField();
           setEditing(true);
         }}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setEditing(true); // typing reopens the list after Escape
+        }}
         onKeyDown={onKeyDown}
       />
       {results.length > 0 && (
-        <ul>
+        // preventDefault keeps the input focused while clicking or scrolling the list
+        <ul id={listId} role="listbox" aria-label={`${label} suggestions`}
+            onMouseDown={(e) => e.preventDefault()}>
           {results.map((o) => {
             const header = o.group && o.group !== prevGroup
               ? <li key={`h-${o.group}`} className="group-header" aria-hidden="true">{o.group}</li>
@@ -135,7 +163,9 @@ export default function StationField(
               return (
                 <Fragment key={key}>
                   {header}
-                  <li className="opt-row disabled">
+                  <li className="opt-row disabled" role="option" aria-disabled="true"
+                      aria-selected={false}
+                      aria-label={`${o.station.name}, ${o.station.country}, ${o.group}`}>
                     {o.station.name} <span className="country">{o.station.country}</span>
                   </li>
                 </Fragment>
@@ -146,10 +176,17 @@ export default function StationField(
             return (
               <Fragment key={key}>
                 {header}
-                <li className={`opt-row${i === active ? " active" : ""}`}>
-                  {/* onMouseDown preventDefault keeps the input from blurring before click */}
+                <li className={`opt-row${i === active ? " active" : ""}`} role="presentation">
                   <button
-                    onMouseDown={(e) => e.preventDefault()}
+                    type="button"
+                    role="option"
+                    id={`${listId}-${i}`}
+                    aria-selected={i === active}
+                    aria-label={[
+                      ...(o.kind === "city" ? [o.label] : [o.station.name, o.station.country]),
+                      ...(o.group ? [o.group] : []), // the visible group header is aria-hidden
+                    ].join(", ")}
+                    tabIndex={-1}
                     onClick={() => pick(o)}
                     onMouseEnter={() => setActive(i)}
                   >
@@ -163,6 +200,7 @@ export default function StationField(
           })}
         </ul>
       )}
+      {message && <p className="field-message" role="status">{message}</p>}
     </div>
   );
 }

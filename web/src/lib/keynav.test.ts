@@ -24,6 +24,7 @@ describe("keyNav", () => {
 
   it("escape closes", () => {
     expect(keyNav("Escape", { index: 1, count: 3 })).toEqual({ type: "close" });
+    expect(keyNav("Escape", { index: -1, count: 0 })).toEqual({ type: "close" });
   });
 
   it("other keys pass through", () => {

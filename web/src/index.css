@@ -120,6 +120,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   left: 16px;
   z-index: 10;
   width: 340px;
+  max-height: calc(100dvh - 80px);
   background: var(--surface);
   border-radius: 12px;
   padding: 16px;
@@ -128,6 +129,9 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   flex-direction: column;
   gap: 10px;
 }
+/* Scrolls on its own so the suggestions of the fields above are never clipped.
+   The side margins only make room for focus outlines and the scrollbar. */
+#planner-sheet-content { min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
 /* From / To fields with the swap button in the To row's left gutter. */
 .planner-fields { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; }
 .planner-fields .fields-gutter { width: 30px; }
@@ -218,6 +222,12 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 .station-field ul {
   position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 4px 0 0; padding: 0;
   list-style: none; background: var(--surface); border-radius: 8px; box-shadow: var(--shadow);
+  max-height: min(45dvh, 320px); overflow-y: auto;
+}
+.station-field .field-message {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 4px 0 0; padding: 8px;
+  background: var(--surface); border-radius: 8px; box-shadow: var(--shadow);
+  color: var(--text-muted); font-size: 13px;
 }
 .station-field li button { display: block; width: 100%; text-align: left; padding: 8px; border: 0; background: none; cursor: pointer; color: var(--text); }
 .station-field li button:hover { background: var(--surface-hover); }
@@ -344,6 +354,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   z-index: 30;
   width: 100%;
   height: var(--sheet-expanded-height);
+  max-height: none;
   padding: 0 0 env(safe-area-inset-bottom);
   overflow: hidden;
   border-radius: 16px 16px 0 0;
@@ -364,6 +375,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   color: var(--text);
   cursor: pointer;
   place-items: center;
+  touch-action: none; /* the drag is the swipe gesture, not a page scroll */
 }
 .mobile-layout .sheet-handle:focus-visible {
   outline: 2px solid var(--text);
@@ -456,6 +468,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   min-height: 0;
   flex-direction: column;
   gap: 10px;
+  margin: 0;
   padding: 0 16px 16px;
   overflow-x: hidden;
   overflow-y: auto;
