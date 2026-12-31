@@ -49,6 +49,7 @@ export const api = {
     get<{ stations: Station[] }>(`/api/stations/search?q=${encodeURIComponent(q)}`),
   getCoverage: () => get<CoverageCollection>("/api/coverage"),
   getCities: () => get<CityGroups>("/api/cities"),
+  getMeta: () => get<{ computed_at: string }>("/api/meta"),
   getConfig: getConfigCached,
 };
 

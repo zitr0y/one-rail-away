@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { bookingUrl, friendlyDateLabel, localDate, shiftDate } from "../lib/booking";
 import { bestJourney, type MaxTrains } from "../lib/geojson";
+import { changesLabel } from "../lib/planner";
 import type { Destination, Station, TransferMode } from "../lib/types";
 import FrequencyHeatStrip, { histogramForTrains, histogramRows } from "./FrequencyHeatStrip";
 
@@ -75,7 +76,7 @@ export default function TripDetails(
   };
 
   const journey = bestJourney(dest, maxTrains, maxMinutes);
-  if (!journey) return <p className="hint">No route within your filters.</p>;
+  if (!journey) return <p className="hint">No trip within your limits. Allow more changes or a longer travel time.</p>;
   // A city origin covers several stations: name the one this journey leaves from.
   const firstLeg = journey.legs[0];
   const startId = firstLeg?.type === "transfer" ? firstLeg.from_id : firstLeg?.from;
@@ -85,9 +86,7 @@ export default function TripDetails(
   return (
     <div className="trip-details">
       <h2>{start.name} → {destination.name}</h2>
-      <p className="duration">{h} h {m ? `${m} min` : ""} · {journey.trains === 1
-        ? "nonstop"
-        : `${journey.trains} trains`}{!rows && ` · ${frequencyLabel(dest)}`}</p>
+      <p className="duration">{h} h {m ? `${m} min` : ""} · {changesLabel(journey.trains)}{!rows && ` · ${frequencyLabel(dest)}`}</p>
       <ol className="legs">
         {journey.legs.map((leg) => leg.type === "transfer" ? (
           <li className="transfer-leg" key={`transfer-${leg.from_id}-${leg.to_id}`}>

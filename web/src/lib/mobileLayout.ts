@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { bestJourney, type MaxTrains } from "./geojson";
+import { changesLabel } from "./planner";
 import type { Destination } from "./types";
 
 export type SheetState = "collapsed" | "expanded";
@@ -7,7 +8,7 @@ export type SheetState = "collapsed" | "expanded";
 export const MOBILE_MAX_WIDTH = 768;
 export const COARSE_SMALL_MAX_WIDTH = 1024;
 export const COLLAPSED_SHEET_PX = 92;
-export const COLLAPSED_SHEET_WITH_CONTEXT_PX = 100;
+export const COLLAPSED_SHEET_WITH_CONTEXT_PX = 120;
 export const EXPANDED_SHEET_VIEWPORT_FRACTION = 0.88;
 
 const SWIPE_THRESHOLD_PX = 32;
@@ -51,8 +52,7 @@ export function collapsedJourneySummary(
   const hours = Math.floor(journey.duration_min / 60);
   const minutes = journey.duration_min % 60;
   const duration = `${hours} h${minutes ? ` ${minutes} min` : ""}`;
-  const connections = journey.trains === 1 ? "nonstop" : `${journey.trains} trains`;
-  return `${duration} · ${connections}`;
+  return `${duration} · ${changesLabel(journey.trains)}`;
 }
 
 export function sheetBottomInsetPx(
@@ -85,4 +85,18 @@ export function useMobileLayout(): boolean {
   }, []);
 
   return mobile;
+}
+
+/** Keeps --visible-height at the height left above the soft keyboard, which
+ *  the CSS dvh unit ignores. */
+export function useVisibleHeight(): void {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () =>
+      document.documentElement.style.setProperty("--visible-height", `${viewport.height}px`);
+    update();
+    viewport.addEventListener("resize", update);
+    return () => viewport.removeEventListener("resize", update);
+  }, []);
 }

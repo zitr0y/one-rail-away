@@ -1,3 +1,7 @@
+// Required wording for the German feed; also shown in the map attribution.
+export const DATA_CREDIT =
+  "Timetable data: DELFI e.V. via GTFS.DE, CC BY 4.0 (modified)";
+
 // Hand-kept in sync with docs/data-sources.md (backlog BA).
 export const DATA_SOURCES_URL =
   "https://github.com/zitr0y/one-rail-away/blob/main/docs/data-sources.md";

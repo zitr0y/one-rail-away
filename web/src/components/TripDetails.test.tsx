@@ -97,7 +97,7 @@ describe("TripDetails booking date", () => {
       <TripDetails origin={origin} destination={destination} dest={dest} maxTrains={2}
                    maxMinutes={180} stationsById={stationsById} />,
     );
-    expect(markup).toContain("No route within your filters.");
+    expect(markup).toContain("No trip within your limits.");
   });
 
   it("renders an explicit transfer line with icon and approximate minutes", () => {
@@ -212,8 +212,8 @@ describe("TripDetails frequency histogram", () => {
     expect(markup).toContain('aria-label="Wed afternoon: 2 direct trains"');
     expect(markup).toContain('aria-label="Wed evening: 2 direct trains"');
     expect(markup.indexOf(">Tue<")).toBeLessThan(markup.indexOf(">Wed<"));
-    expect(markup).toContain("Sampled timetable evidence");
-    expect(markup).toContain("not a promise");
+    expect(markup).toContain("From one sample week");
+    expect(markup).toContain("Check times before booking");
   });
 
   it("assigns zero-to-four heat levels relative to the busiest daypart", () => {
@@ -267,8 +267,8 @@ describe("TripDetails frequency histogram", () => {
                    maxTrains={maxTrains} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markupFor(1)).toContain('aria-label="Tue morning: 1 direct trains"');
-    expect(markupFor(2)).toContain('aria-label="Tue morning: 5 connections (≤1 change)"');
-    expect(markupFor(3)).toContain('aria-label="Tue morning: 5 connections (≤2 changes)"');
+    expect(markupFor(2)).toContain('aria-label="Tue morning: 5 connections (up to 1 change)"');
+    expect(markupFor(3)).toContain('aria-label="Tue morning: 5 connections (up to 2 changes)"');
   });
 
   it("hides the strip when the filter excludes every counted connection", () => {

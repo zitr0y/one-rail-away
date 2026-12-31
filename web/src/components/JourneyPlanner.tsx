@@ -110,6 +110,12 @@ export default function JourneyPlanner(props: Props) {
           </span>
         </button>
       )}
+      {!origin && (
+        <p className="intro">
+          <strong>How far can you get by train?</strong>
+          Pick a starting station, here or on the map.
+        </p>
+      )}
       {/* Minimized with a full journey chosen: the fields make no sense — show
           "from → to" instead (expanded keeps the normal fields). */}
       {collapsed && origin && destination ? (
@@ -127,7 +133,7 @@ export default function JourneyPlanner(props: Props) {
         <span className="fields-gutter" aria-hidden="true" hidden={collapsed} />
         <StationField
           label="From"
-          placeholder="Start from…"
+          placeholder="From: city or station"
           armed={armed === "from"}
           value={originLabel ?? origin?.name ?? ""}
           search={searchFrom}
@@ -146,7 +152,7 @@ export default function JourneyPlanner(props: Props) {
                 aria-label="Swap From and To" hidden={collapsed}>⇄</button>
         <StationField
           label="To"
-          placeholder="To… (or click the map)"
+          placeholder={origin ? "To: station, or pick on the map" : "To: pick a start first"}
           disabled={!toEnabled(!!origin)}
           armed={armed === "to"}
           value={destination?.name ?? ""}
@@ -167,9 +173,12 @@ export default function JourneyPlanner(props: Props) {
       )}
 
       {collapsed && props.collapsedSummary && (
-        <p role="status" className="sheet-context" title={props.collapsedSummary}>
-          {props.collapsedSummary}
-        </p>
+        <div className="sheet-context">
+          <p role="status">{props.collapsedSummary}</p>
+          <button type="button" onClick={() => props.onSheetStateChange("expanded")}>
+            Trains and tickets
+          </button>
+        </div>
       )}
 
       <div id="planner-sheet-content" hidden={collapsed}>

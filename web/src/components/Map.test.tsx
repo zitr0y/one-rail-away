@@ -294,7 +294,7 @@ describe("MapView station sources", () => {
       root.render(<MapView {...commonProps} mobile sheetState="collapsed" sheetHasContext />);
     });
     act(() => handlers["load"]());
-    expect(mockSetPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, bottom: 100, left: 0 });
+    expect(mockSetPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, bottom: 120, left: 0 });
 
     act(() => {
       root.render(<MapView {...commonProps} mobile sheetState="expanded" sheetHasContext />);
