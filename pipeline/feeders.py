@@ -222,6 +222,8 @@ def write_feeders(raw_dir: Path, out_dir: Path, feeds: dict[str, FeedConfig]) ->
         stations = json.loads((out_dir / "stations.json").read_text())["stations"]
         [(name, cfg)] = feeds.items()
         day, found = extract_feeders(raw_dir / f"{name}.zip", cfg.route_allow, stations)
+        if not found:
+            raise ValueError("no station connects to the main network")
         booking = match_stations(
             [(s["id"], s["name"].partition(" (near ")[0], s["lat"], s["lon"]) for s in found],
             load_candidates(raw_dir / "trainline_stations.csv"),

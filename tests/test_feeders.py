@@ -80,3 +80,11 @@ def test_broken_feed_switches_the_layer_off(tmp_path):
     write_feeders(tmp_path / "raw", out, {"regional": cfg})
     assert not (out / "feeders.json").exists()
     assert TestClient(create_app(out)).get("/api/feeders").status_code == 404
+
+
+def test_no_connected_station_writes_no_file(tmp_path):
+    out = _out_dir(tmp_path)
+    cfg = _feed(tmp_path / "raw/regional.zip")
+    (out / "stations.json").write_text(json.dumps({"stations": [{**HUB, "has_reach": False}]}))
+    write_feeders(tmp_path / "raw", out, {"regional": cfg})
+    assert not (out / "feeders.json").exists()
