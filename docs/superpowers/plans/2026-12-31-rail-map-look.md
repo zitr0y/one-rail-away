@@ -64,7 +64,8 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
    - To check when adding: duplicate stations at the borders, and refresh time on the server (limit 90 min).
 2. **Great Britain.** Two sources, checked 2026-12-31:
    - Preferred: Network Rail's own schedule feed (CIF/JSON). Its licence page points to the Open Government Licence.
-     Needs a free account (Aaron), a small converter, and station coordinates from the open NaPTAN list. Not tried yet.
+     publicdatafeeds.networkrail.co.uk takes no new users (31 Dec 2026); the Rail Data Marketplace
+     (raildata.org.uk) lists the same "NWR Schedule" feed. Needs a free account (Aaron), a small converter, and station coordinates from the open NaPTAN list. Not tried yet.
    - Ready-made GTFS, 26 MB, nightly: planarnetwork/gb-transit `gtfs-national-rail-only.zip`. Derived from Rail Delivery
      Group data under the "RSP Data Licence", a signed contract limited to an agreed "Permitted Use". Not without asking.
    - Either way only long-distance operators, the full network is probably too much for the server (not measured).

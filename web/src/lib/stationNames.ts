@@ -5,7 +5,7 @@ import type { Station } from "./types";
 const STATION_WORDS = new RegExp(
   "[ -](Hbf|Hauptbahnhof|Bahnhof|Bf|HB|SBB|Centraal|Centrale|Central|Centrum|Centralna|Główny|Glowny|"
   + "Główna|Glowna|Główne|Glowne|hl\\. ?(n|st)\\.|hlavní nádraží|Termini|TGV|Part[ -]Dieu|Matabiau|"
-  + "Saint-Charles|Saint-Jean|Saint-Roch|Bénédictins|Porta Nuova|Piazza Principe|"
+  + "Saint-Charles|Cornavin|Sants|Saint-Jean|Saint-Roch|Bénédictins|Porta Nuova|Piazza Principe|"
   + "Glavni kolodvor|St\\. Pancras Int\\.|S\\. ?Maria Novella|H|St\\.)$", "i");
 
 /** The place a station stands for: "Frankfurt(Main)Hbf" → "Frankfurt". */

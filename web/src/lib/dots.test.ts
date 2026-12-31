@@ -39,7 +39,7 @@ import {
   starSizeExpression,
   lineWidthExpression,
   drawStarIcon,
-  drawStopSignIcon,
+  drawChangeIcon,
 } from "./dots";
 
 /** Pixel size of a zoom-interpolated expression at each zoom stop. */
@@ -91,28 +91,22 @@ describe("drawStarIcon", () => {
   });
 });
 
-describe("drawStopSignIcon", () => {
+describe("drawChangeIcon", () => {
   it("returns addImage-compatible {width, height, data} of the requested size", () => {
-    const img = drawStopSignIcon(30);
+    const img = drawChangeIcon(30);
     expect(img.width).toBe(30);
     expect(img.height).toBe(30);
     expect(img.data).toBeInstanceOf(Uint8ClampedArray);
     expect(img.data.length).toBe(30 * 30 * 4);
   });
 
-  it("paints a red field with a white centre stripe and transparent corners", () => {
-    const img = drawStopSignIcon(30);
-    const at = (x: number, y: number) => (y * 30 + x) * 4;
-    // Centre row is the white stripe.
-    expect(img.data[at(15, 15) + 3]).toBe(255); // opaque
-    expect(img.data[at(15, 15)]).toBe(255); // white stripe
-    expect(img.data[at(15, 15) + 1]).toBe(255);
-    expect(img.data[at(15, 15) + 2]).toBe(255);
-    // Off the stripe, inside the octagon: stop-red.
-    expect(img.data[at(15, 8)]).toBe(193); // #C1121F red (193,18,31)
-    expect(img.data[at(15, 8) + 1]).toBe(18);
-    expect(img.data[at(15, 8) + 2]).toBe(31);
-    expect(img.data[at(0, 0) + 3]).toBe(0); // octagon corner transparent
-    expect(img.data[at(29, 29) + 3]).toBe(0);
+  it("paints two navy arrows on a white disc", () => {
+    const img = drawChangeIcon(100);
+    const at = (x: number, y: number) => [...img.data.slice((y * 100 + x) * 4, (y * 100 + x) * 4 + 4)];
+    const navy = [0, 51, 153, 255];
+    expect(at(40, 37)).toEqual(navy); // upper arrow
+    expect(at(60, 63)).toEqual(navy); // lower arrow
+    expect(at(50, 50)).toEqual([255, 255, 255, 255]);
+    expect(at(0, 0)[3]).toBe(0);
   });
 });

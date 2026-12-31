@@ -96,5 +96,6 @@ it("shows hubs and lone stations from afar, others once there is room", () => {
   expect(zoom.get("alone")).toBeLessThan(4.5);
   expect(zoom.get("near")).toBeGreaterThan(4.5);
   const [near] = withOverviewZoom(stations, new Map(), new Set(["near"]));
+  expect(near).toMatchObject({ hub: true });
   expect(near.min_zoom).toBeUndefined();
 });

@@ -6,7 +6,7 @@ import re
 # and country codes, SNCF's hall numbers, and the word "station" itself.
 # "(Gr)" border points and "(Oder)"-style qualifiers carry meaning and stay.
 _SUFFIX = re.compile(
-    r"\s*\((?:FlixTrain|S|CH|CZ|PL|SLO|I)\)$|\s+Hall \d+ - \d+$|\s+(?:st|stazione)$"
+    r"\s*\((?:FlixTrain|S|CH|CZ|PL|SLO|I|FR|LU)\)$|\s+Hall \d+ - \d+$|\s+(?:st|stazione)$"
 )
 _STAZIONE_DI = re.compile(r"^.*, Stazione di ")  # "Bologna, Stazione di Bologna Centrale"
 

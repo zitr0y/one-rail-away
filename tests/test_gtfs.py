@@ -195,8 +195,10 @@ def test_netex_coordinate_fix_is_applied(tmp_path):
 def test_netex_zero_coordinates_become_a_stub(tmp_path):
     path = _netex_feed(
         tmp_path,
-        ("<Latitude>46</Latitude><Longitude>10</Longitude>",
-         "<Latitude>0.0</Latitude><Longitude>0.0</Longitude>"),
+        (
+            "<Latitude>46</Latitude><Longitude>10</Longitude>",
+            "<Latitude>0.0</Latitude><Longitude>0.0</Longitude>",
+        ),
     )
     stops, _ = load_netex(path, NETEX_CFG, SAMPLE)
     assert (stops[1].lat, stops[1].lon) == (None, None)
@@ -207,8 +209,10 @@ def test_netex_missing_time_copies_the_other_one_with_its_day_offset(tmp_path):
     assert (trip.stops[-1].arr, trip.stops[-1].dep) == (1455, 1455)
     path = _netex_feed(
         tmp_path,
-        ("<ArrivalTime>00:15:00</ArrivalTime><ArrivalDayOffset>1</ArrivalDayOffset>",
-         "<DepartureTime>00:15:00</DepartureTime><DepartureDayOffset>1</DepartureDayOffset>"),
+        (
+            "<ArrivalTime>00:15:00</ArrivalTime><ArrivalDayOffset>1</ArrivalDayOffset>",
+            "<DepartureTime>00:15:00</DepartureTime><DepartureDayOffset>1</DepartureDayOffset>",
+        ),
     )
     _, (trip,) = load_netex(path, NETEX_CFG, SAMPLE)
     assert (trip.stops[-1].arr, trip.stops[-1].dep) == (1455, 1455)
@@ -221,11 +225,18 @@ def test_netex_window_without_to_date_uses_the_day_bits(tmp_path):
 
 def test_netex_combines_all_assignments_of_a_day_type(tmp_path):
     end = "</dayTypeAssignments>"
-    path = _netex_feed(tmp_path, (end, """
+    path = _netex_feed(
+        tmp_path,
+        (
+            end,
+            """
       <DayTypeAssignment><Date>2026-07-15</Date><DayTypeRef ref="D"/></DayTypeAssignment>
       <DayTypeAssignment><Date>2026-07-16</Date><DayTypeRef ref="D"/></DayTypeAssignment>
       <DayTypeAssignment><Date>2026-07-16</Date><DayTypeRef ref="D"/>
-        <isAvailable>false</isAvailable></DayTypeAssignment>""" + end))
+        <isAvailable>false</isAvailable></DayTypeAssignment>"""
+            + end,
+        ),
+    )
     running = [d for d in range(13, 18) if load_netex(path, NETEX_CFG, date(2026, 7, d))[1]]
     assert running == [14, 15]
 
@@ -800,3 +811,18 @@ def test_stop_id_brand_empty_headsign_falls_back_to_route_label(tmp_path):
     _, trips = load_feed(zip_path, cfg, SAMPLE)
     (trip,) = trips
     assert trip.train == "001G"
+
+
+def test_closed_stops_are_left_out_on_request(tmp_path):
+    zip_path = _make_feed(
+        tmp_path,
+        stop_times_txt=(
+            "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n"
+            "T1,08:00:00,08:00:00,A,1,0,1\nT1,08:30:00,08:30:00,B,2,1,1\nT1,09:00:00,09:00:00,C,3,1,0\n"
+        ),
+        stops_txt="stop_id,stop_name,stop_lat,stop_lon\nA,A,50,8\nB,Border,50,9\nC,C,50,10\n",
+    )
+    cfg = FeedConfig(url="u", country="XX", license="t", route_allow=["."])
+    stops_of = lambda c: [s.station for s in load_feed(zip_path, c, SAMPLE)[1][0].stops]  # noqa: E731
+    assert stops_of(cfg) == ["A", "B", "C"]
+    assert stops_of(cfg.model_copy(update={"skip_closed_stops": True})) == ["A", "C"]

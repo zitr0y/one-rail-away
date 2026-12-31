@@ -1,11 +1,11 @@
 import type { FeatureCollection, LineString } from "geojson";
 import { segmentKey } from "./geojson";
 import { smoothedLookupFor } from "./smoothPaths";
-import type { MainLine, ReachFile, Station } from "./types";
+import type { HubLink, ReachFile, Station } from "./types";
 
-/** The start map's main lines, curved like the journey lines. */
+/** The start map's tracks between hubs, curved like the journey lines. */
 export function networkGeoJSON(
-  links: MainLine[], stationsById: Map<string, Station>,
+  links: HubLink[], stationsById: Map<string, Station>,
 ): FeatureCollection<LineString> {
   const known = links.filter(([a, b]) => stationsById.has(a) && stationsById.has(b));
   // The curves come from a reach file, so every line poses as a direct trip.
@@ -19,10 +19,10 @@ export function networkGeoJSON(
   const curves = smoothedLookupFor(asReach, stationsById);
   return {
     type: "FeatureCollection",
-    features: known.flatMap(([a, b, fast]) => {
+    features: known.flatMap(([a, b]) => {
       const curve = curves.get(segmentKey(a, b));
       return curve ? [{
-        type: "Feature" as const, properties: { fast },
+        type: "Feature" as const, properties: {},
         geometry: { type: "LineString" as const, coordinates: curve.fwd },
       }] : [];
     }),

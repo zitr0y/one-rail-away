@@ -81,3 +81,54 @@ lat = 55.67291
 lon = 12.565471
 country = "DK"
 # DB's entry comes first and brings its feed's country; the station is in central Copenhagen.
+
+# Border stations the simplified polygons put on the wrong side; the feed ids carry the country
+# (czptt "CZ:", UIC 88 for Belgium). 2026-12-31.
+
+[[override]]
+name = "Essen"
+lat = 51.462764
+lon = 4.451318
+country = "BE"
+
+[[override]]
+name = "Hamont"
+lat = 51.246422
+lon = 5.543276
+country = "BE"
+
+[[override]]
+name = "Český Těšín"
+lat = 49.743197
+lon = 18.62236
+country = "CZ"
+
+[[override]]
+name = "Krnov-Cvilín"
+lat = 50.09374
+lon = 17.713285
+country = "CZ"
+
+[[override]]
+name = "Krásné Loučky"
+lat = 50.125258
+lon = 17.638504
+country = "CZ"
+
+[[override]]
+name = "Linhartovy"
+lat = 50.136458
+lon = 17.613967
+country = "CZ"
+
+[[override]]
+name = "Mikulovice"
+lat = 50.302146
+lon = 17.319686
+country = "CZ"
+
+[[override]]
+name = "České Velenice"
+lat = 48.769495
+lon = 14.957207
+country = "CZ"

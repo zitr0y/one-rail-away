@@ -35,6 +35,9 @@ class FeedConfig(BaseModel):
     # ids and the train number only in trip_headsign (route_short_name is an
     # opaque line code like "802A").
     stop_id_brand: dict[str, str] | None = None
+    # Leave out stops without boarding and alighting (SNCB: "Mouscron-Frontière"). Not for
+    # every feed: through.py joins some trains at such border points.
+    skip_closed_stops: bool = False
     uic_regex: str | None = None  # extracts UIC code from stop_id
 
     @model_validator(mode="after")

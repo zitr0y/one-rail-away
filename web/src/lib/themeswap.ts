@@ -1,15 +1,15 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import {
-  lineColor, mainLineColor, reachDotColors, stationDotColors, stationNameColors, themeTokens, type ThemeTokens,
+  lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, type ThemeTokens,
 } from "./colors";
 import type { Theme } from "./theme";
 
 const CUSTOM_SOURCE_IDS =
   ["all-stations", "reach-lines", "reach-segments", "transfer-points",
-    "reach-dots", "coverage", "capitals", "main-lines", "station-names"] as const;
+    "reach-dots", "coverage", "capitals", "hub-tracks", "station-names"] as const;
 
 const CUSTOM_LAYER_IDS = new Set([
-  "main-lines", "coverage-veil", "reach-lines", "reach-lines-selected",
+  "hub-sleepers", "hub-rails", "coverage-veil", "reach-lines", "reach-lines-selected",
   "all-stations", "reach-dots", "origin-dot", "capital-stars", "transfer-points", "station-names",
 ]);
 
@@ -29,7 +29,8 @@ function retintLayer(
   }
   if (layer.id === "all-stations") return withPaint(layer, stationDotColors(theme));
   if (layer.id === "station-names") return withPaint(layer, stationNameColors(theme));
-  if (layer.id === "main-lines") return withPaint(layer, { "line-color": mainLineColor(theme) });
+  if (layer.id === "hub-rails") return withPaint(layer, { "line-color": trackColors(theme).rails });
+  if (layer.id === "hub-sleepers") return withPaint(layer, { "line-color": trackColors(theme).sleepers });
   if (layer.id === "coverage-veil") return withPaint(layer, { "fill-color": tokens.veil });
   if (layer.id === "reach-dots") return withPaint(layer, reachDotColors(theme));
   return layer;

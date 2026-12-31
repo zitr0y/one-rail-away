@@ -29,7 +29,7 @@ function fakePrevious(): StyleSpecification {
       { id: "origin-dot", type: "circle", source: "all-stations", paint: {} },
       { id: "capital-stars", type: "symbol", source: "capitals", layout: {} },
       { id: "transfer-points", type: "symbol", source: "transfer-points",
-        layout: { "icon-image": "stop-sign-icon", "icon-allow-overlap": true } },
+        layout: { "icon-image": "change-icon", "icon-allow-overlap": true } },
     ],
   } as StyleSpecification;
 }
@@ -82,10 +82,10 @@ describe("mergeCustomStyle", () => {
     const lines = byId.get("reach-lines") as { paint: Record<string, unknown> };
     expect(JSON.stringify(lines.paint["line-color"])).toContain(BUCKET_COLORS.dark[0]);
     expect(lines.paint["line-opacity"]).toBe(0.05);
-    // transfer-points is a fixed-colour stop-sign symbol; carried across the
+    // transfer-points is a fixed-colour change sign symbol; carried across the
     // swap without retinting, its icon layout preserved.
     const transfers = byId.get("transfer-points") as { layout: Record<string, unknown> };
-    expect(transfers.layout["icon-image"]).toBe("stop-sign-icon");
+    expect(transfers.layout["icon-image"]).toBe("change-icon");
   });
 
   it("light theme re-tints back to light values", () => {

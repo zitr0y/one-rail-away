@@ -69,15 +69,15 @@ function byImportance(stations: Station[]): Station[] {
 const FARTHEST_ZOOM = 3;
 
 /** The stations with the zoom level each one appears at, so the map starts with
- *  the big ones everywhere and fills up while zooming in. The ends of the main
- *  lines always show. Regional stations keep the level withMinZoom gave them. */
+ *  the big ones everywhere and fills up while zooming in. The hubs always
+ *  show. Regional stations keep the level withMinZoom gave them. */
 export function withOverviewZoom(
-  stations: Station[], hidden: HiddenStations, lineEnds = new Set<string>(),
+  stations: Station[], hidden: HiddenStations, hubs = new Set<string>(),
 ): Station[] {
   const zooms = new Map<string, number>();
-  const placed = stations.filter((s) => lineEnds.has(s.id));
+  const placed = stations.filter((s) => hubs.has(s.id));
   for (const s of byImportance(
-    stations.filter((x) => !x.small && !hidden.has(x.id) && !lineEnds.has(x.id)))) {
+    stations.filter((x) => !x.small && !hidden.has(x.id) && !hubs.has(x.id)))) {
     const { nearest, nearestKm } =
       nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FARTHEST_ZOOM, s, placed);
     placed.push(s);
@@ -85,7 +85,10 @@ export function withOverviewZoom(
       zooms.set(s.id, Math.min(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm), LAST_ZOOM));
     }
   }
-  return stations.map((s) => (zooms.has(s.id) ? { ...s, min_zoom: zooms.get(s.id) } : s));
+  return stations.map((s) => {
+    if (hubs.has(s.id)) return { ...s, hub: true };
+    return zooms.has(s.id) ? { ...s, min_zoom: zooms.get(s.id) } : s;
+  });
 }
 
 export function hiddenStations(stations: Station[]): HiddenStations {

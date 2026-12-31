@@ -25,13 +25,15 @@ export function dotRadiusExpression(): ExpressionSpecification {
   return radiusByZoom([[4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]]);
 }
 
-/** Hubs are white dots with an outline: from afar only the biggest, so the
- *  start map stays calm. Zoom must be the outermost input, hence the wrapper. */
+/** Hubs are white dots with an outline; closer in, other important stations
+ *  too. Zoom must be the outermost input, hence the wrapper. */
 const HUB_DOT_ROUTES = 12;
-const HUB_DOT_ROUTES_AFAR = 50;
 export function forHubs(hub: unknown, other: unknown) {
-  const from = (routes: number) => ["case", [">=", ["get", "n_routes"], routes], hub, other];
-  return ["step", ["zoom"], from(HUB_DOT_ROUTES_AFAR), 5.2, from(HUB_DOT_ROUTES)];
+  const isHub = ["to-boolean", ["get", "hub"]];
+  return [
+    "step", ["zoom"], ["case", isHub, hub, other],
+    5.2, ["case", ["any", isHub, [">=", ["get", "n_routes"], HUB_DOT_ROUTES]], hub, other],
+  ];
 }
 
 export function hubStrokeWidthExpression(): ExpressionSpecification {
@@ -158,32 +160,25 @@ export function drawStarIcon(size: number): { width: number; height: number; dat
 }
 
 /**
- * Rasterize a red octagonal stop sign for map.addImage(). Marks a transfer on
- * the selected route — the "stop" where you change trains. Fixed stop-red
- * (#C1121F) with a white rim, legible on both the warm-paper and deep-night
- * basemaps, so it is theme-independent (never retinted, like the capital
- * star).
+ * Rasterize the "change trains here" sign for map.addImage(): a white disc with
+ * a navy rim and two opposite arrows. Readable on both base maps, so it is
+ * never retinted.
  */
-export function drawStopSignIcon(size: number): { width: number; height: number; data: Uint8ClampedArray } {
-  const cx = size / 2;
-  const cy = size / 2;
-
-  function octagonVertices(r: number): [number, number][] {
-    const pts: [number, number][] = [];
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI / 4) * i + Math.PI / 8; // flat-topped octagon
-      pts.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
-    }
-    return pts;
-  }
-
-  const rim = octagonVertices(size / 2 - 0.5);
-  const fill = octagonVertices((size / 2 - 0.5) * 0.82);
-  const stripeHalf = size * 0.12; // white horizontal bar through the middle
-  // Red field inside a white rim, crossed by a white centre stripe.
-  return rasterizeIcon(size, rim, (px, py) =>
-    insidePolygon(px, py, fill) && Math.abs(py - cy) > stripeHalf
-      ? [193, 18, 31]
-      : [255, 255, 255],
+export function drawChangeIcon(size: number): { width: number; height: number; data: Uint8ClampedArray } {
+  const c = size / 2;
+  const disc = (r: number) => Array.from({ length: 48 }, (_, i): [number, number] =>
+    [c + r * Math.cos((Math.PI * i) / 24), c + r * Math.sin((Math.PI * i) / 24)]);
+  // Upper arrow pointing right, in units of the icon size from the centre; the
+  // lower one is the same arrow turned by 180 degrees.
+  const arrow = ([
+    [-0.27, -0.2], [0.06, -0.2], [0.06, -0.31], [0.29, -0.13], [0.06, 0.03], [0.06, -0.07], [-0.27, -0.07],
+  ] as [number, number][]);
+  const right = arrow.map(([x, y]): [number, number] => [c + x * size, c + y * size]);
+  const left = arrow.map(([x, y]): [number, number] => [c - x * size, c - y * size]);
+  const fill = disc((c - 0.5) * 0.86);
+  return rasterizeIcon(size, disc(c - 0.5), (px, py) =>
+    insidePolygon(px, py, fill) && !insidePolygon(px, py, right) && !insidePolygon(px, py, left)
+      ? [255, 255, 255]
+      : [0, 51, 153],
   );
 }

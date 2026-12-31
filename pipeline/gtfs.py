@@ -432,6 +432,10 @@ def _parse_feed_once(
             tid = _require(row, col, "trip_id")
             if tid not in trip_train:
                 continue
+            if cfg.skip_closed_stops and (
+                _get(row, col, "pickup_type") == _get(row, col, "drop_off_type") == "1"
+            ):
+                continue
             arrival = _get(row, col, "arrival_time")
             departure = _get(row, col, "departure_time")
             arr, dep = arrival or departure, departure or arrival

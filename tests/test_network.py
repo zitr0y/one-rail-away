@@ -1,31 +1,22 @@
-from pipeline.network import main_links
+from pipeline.network import hub_links
 
 
-def _station(id, lon, n_routes=20):
-    return {
-        "id": id,
-        "lat": 50.0,
-        "lon": lon,
-        "n_routes": n_routes,
-        "n_dest": 1,
-        "is_capital": False,
-    }
+def _station(id, lon):
+    return {"id": id, "lat": 50.0, "lon": lon}
 
 
 def _trip(*stops):
-    return {"stops": [{"station": s, "arr": t, "dep": t} for s, t in stops]}
+    return {"stops": [{"station": s} for s in stops]}
 
 
-def test_links_join_big_stations_and_skip_small_stops_and_shortcuts():
-    # A, B, C lie 143 km apart; "small" is on the way, "suburb" belongs to C
-    stations = [
-        _station("A", 8),
-        _station("small", 9, 2),
-        _station("B", 10),
-        _station("C", 12),
-        _station("suburb", 12.1, 5),
+def test_tracks_join_hubs_without_shortcuts_and_leave_no_hub_alone():
+    hubs = [_station(id, lon) for id, lon in [("A", 8), ("B", 10), ("C", 12), ("D", 14)]]
+    stations = [*hubs, _station("small", 9), _station("suburb", 12.1)]
+    slow = [_trip("A", "small", "B", "suburb")] * 5
+    express = [_trip("A", "C")] * 5  # same corridor as A-B-C
+    rare = [_trip("C", "D")]  # the only train to D
+    assert hub_links(stations, hubs, [slow + express + rare]) == [
+        ["A", "B"],
+        ["B", "C"],
+        ["C", "D"],
     ]
-    slow = [_trip(("A", 0), ("small", 60), ("B", 120), ("suburb", 180))] * 6
-    express = [_trip(("A", 0), ("C", 120))] * 6  # same corridor as A-B-C
-    assert main_links(stations, [slow + express]) == [["A", "B", False], ["B", "C", True]]
-    assert main_links(stations, [slow[:5]]) == []  # too few trains

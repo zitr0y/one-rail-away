@@ -119,12 +119,12 @@ describe("MapView station sources", () => {
     for (const key of Object.keys(handlers)) delete handlers[key];
   });
 
-  it("hides the main lines while a station is picked", () => {
+  it("hides the tracks while a station is picked", () => {
     const root = renderMap({ reach: { origin: "A", computed_at: "", sample_date: "", destinations: [] } });
     act(() => handlers.load());
-    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("main-lines", "visibility", "none");
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("hub-rails", "visibility", "none");
     act(() => root.render(<MapView {...baseProps} reach={null} />));
-    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("main-lines", "visibility", "visible");
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("hub-rails", "visibility", "visible");
     act(() => root.unmount());
   });
 

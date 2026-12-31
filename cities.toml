@@ -120,3 +120,20 @@
 "Porto" = [
   ["Porto Campanhã", "Porto São Bento", "train-shuttle", 15],   # dormant: awaiting CP feed
 ]
+
+# The big cities on the start map: always shown and named, with tracks between them
+# (pipeline/network.py). Exact station names; edit freely.
+[map]
+hubs = [
+  "London St. Pancras Int.", "Paris Gare du Nord", "Lille Europe", "Lyon Part Dieu",
+  "Marseille Saint-Charles", "Bordeaux Saint-Jean", "Strasbourg", "Rennes", "Toulouse Matabiau",
+  "Bruxelles Midi", "Luxembourg", "Amsterdam Centraal", "Köln Hbf", "Frankfurt(Main)Hbf",
+  "Hamburg Hbf", "Hannover Hbf", "Berlin Hbf", "Leipzig Hbf", "München Hbf", "Stuttgart Hbf",
+  "Nürnberg Hbf", "Zürich HB", "Bern", "Genève Cornavin", "Milano Centrale",
+  "Venezia Santa Lucia", "Bologna Centrale", "Firenze S.Maria Novella", "Roma Termini",
+  "Napoli Centrale", "Wien Hbf", "Innsbruck Hbf", "Graz Hbf", "Praha hl.n.",
+  "Bratislava hl.st.", "Budapest-Keleti", "Ljubljana", "Zagreb Glavni kolodvor",
+  "Warszawa Centralna", "Poznan Glowny", "Krakow Glowny", "Gdansk Glowny", "Wroclaw Glowny",
+  "København H", "Aarhus H", "Madrid-Puerta de Atocha-Almudena Grandes", "Barcelona-Sants",
+  "València-Joaquín Sorolla", "Sevilla-Santa Justa", "Lisboa Oriente", "Porto Campanhã",
+]

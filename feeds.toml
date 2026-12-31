@@ -220,6 +220,33 @@ country = "PL"
 license = "CC BY 4.0 / PKP PLK public sector data (mkuran.pl)"
 route_allow = ["^EIP$", "^EIC$", "^IC$", "^TLK$", "^LEO$", "^RJ$", "^EC$", "^EN$"]
 
+[feeds.sncb]
+# Official SNCB/NMBS GTFS (Belgian Mobility portal), inspected 2026-12-31: 7.7 MB, valid
+# 2026-12-28..2027-09-30, all stops with coordinates. Stop ids carry the UIC code
+# ("gs:nmbssncb:S8892007"). Names are French; Flemish stations get their Dutch name in
+# pipeline/station_names.toml. Trips by route_short_name: 21,529 IC, 13,948 S#, 7,427 L,
+# 847 P (rush hour), 568 EC, 18 NJ. EC and NJ stay out: the ns and oebb feeds carry them.
+url = "https://api-management-discovery-production.azure-api.net/api/gtfs/feed/nmbssncb/static"
+country = "BE"
+license = "CC BY 4.0 (Belgian Mobility open data portal; attribution: SNCB/NMBS)"
+route_allow = ["^IC$"]
+skip_closed_stops = true
+uic_regex = "(88\\d{5})"
+
+[feeds.czptt]
+# Official Czech rail timetable (CZPTT) as GTFS by the Obehy project, rebuilt daily; inspected
+# 2026-12-31: 21 MB, valid 2026-12-13..2027-12-11, all stops with coordinates. The official
+# file itself has no coordinates (rejected 2026-07-14). Includes RegioJet, Leo Express, Arriva.
+# route_type separates products: 102 long distance (Ex, EC, RJ, LE, IC), 103 fast trains (R),
+# 105 night trains; 106 local trains and 714 replacement buses stay out. trip_short_name is
+# the train ("EC 120").
+url = "https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip"
+country = "CZ"
+license = "CC0 1.0 (listed so by Transitous; source: CZPTT, Czech Ministry of Transport)"
+route_types = ["100", "101", "102", "103", "105"]
+route_allow = ["."]
+trip_allow = ["."]
+
 # Never enters the main graph (43,000 trains a weekday would not fit the server):
 # pipeline/feeders.py only takes the ride times between small German stations and
 # the main network from it. S-Bahn, U-Bahn and the Chemnitz tram-trains (C) stay out:

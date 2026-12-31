@@ -229,3 +229,15 @@
 "ns@Bourg-St-Maurice" = "sncf@Bourg-Saint-Maurice"
 "ns@Chambéry" = "sncf@Chambéry - Challes-les-Eaux"
 "sbb@Aéroport Charles-de-Gaulle TGV" = "sncf@Aéroport Charles de Gaulle 2 TGV"
+
+# SNCB's French names of stations another feed already has (2026-12-31).
+"sncb@Anvers-Central" = "db_fern@Antwerpen Centraal"
+"sncb@Anvers-Berchem" = "ns@Antwerpen-Berchem"
+"sncb@Bruxelles-Central" = "ns@Brussel-Centraal"
+"sncb@Malines" = "ns@Mechelen"
+"sncb@Louvain" = "db_fern@Leuven"
+"sncb@Noorderkempen (Brecht)" = "ns@Noorderkempen"
+"sncb@Luxembourg (LU)" = "sncf@Luxembourg"
+"sncb@Lille Flandres (FR)" = "sncf@Lille Flandres"
+"sncb@Tourcoing (FR)" = "sncf@Tourcoing"
+"czptt@Ostrava uhelné nádraží" = "db_fern@Ostrava hl.n."

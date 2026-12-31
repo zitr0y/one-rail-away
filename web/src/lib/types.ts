@@ -4,6 +4,7 @@ export interface Station {
   small?: SmallStation; // only on stations from feeders.json
   min_zoom?: number; // the map shows it from this zoom level on
   only_bus?: boolean; // buses but no trains start here
+  hub?: boolean; // one of the big cities joined by tracks on the start map
 }
 /** A regional line between a small station and a main one ("hub"). */
 export interface Ride { hub: string; minutes: number; perDay: number; line: string }
@@ -69,5 +70,5 @@ export interface CoverageCollection {
   features: CoverageFeature[];
 }
 
-/** A main line of the start map: station id, station id, is fast. */
-export type MainLine = [string, string, boolean];
+/** A track of the start map between two hubs: their station ids. */
+export type HubLink = [string, string];
