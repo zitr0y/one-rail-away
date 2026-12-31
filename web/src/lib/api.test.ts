@@ -92,6 +92,21 @@ describe("latestOnly", () => {
     expect(await guardedA).toBeUndefined(); // superseded — must not win
   });
 
+  it("ignores the pending call after cancel()", async () => {
+    const guard = latestOnly<string>();
+    const pending = guard(Promise.resolve("a-result"));
+    guard.cancel();
+    expect(await pending).toBeUndefined();
+  });
+
+  it("swallows the rejection of a superseded call, but not of the latest", async () => {
+    const guard = latestOnly<string>();
+    const older = guard(Promise.reject(new Error("old")));
+    const latest = guard(Promise.reject(new Error("new")));
+    await expect(older).resolves.toBeUndefined();
+    await expect(latest).rejects.toThrow("new");
+  });
+
   it("also guards a later call when the earlier one resolves first", async () => {
     const guard = latestOnly<string>();
 

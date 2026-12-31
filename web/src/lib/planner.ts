@@ -122,9 +122,9 @@ export function destOptions(
   return out.slice(0, limit);
 }
 
-/** Swap is only meaningful when both endpoints are set. */
-export function swapEnabled(hasOrigin: boolean, hasDest: boolean): boolean {
-  return hasOrigin && hasDest;
+/** Swap needs both endpoints, and a destination that can itself be an origin. */
+export function swapEnabled(hasOrigin: boolean, destHasReach: boolean): boolean {
+  return hasOrigin && destHasReach;
 }
 
 /** The To field is usable only once an origin (and its reach set) exists. */

@@ -4,6 +4,7 @@ import { armedTarget, routeMapClick, type ActiveField } from "./lib/mapclick";
 import MapView from "./components/Map";
 import JourneyPlanner from "./components/JourneyPlanner";
 import AboutDialog from "./components/AboutDialog";
+import MessageArea, { type Message } from "./components/MessageArea";
 import { TIME_MAX } from "./components/TimeSlider";
 import { api, latestOnly } from "./lib/api";
 import { buildCityLookup } from "./lib/cities";
@@ -24,6 +25,9 @@ export default function App() {
   const [maxTrains, setMaxTrains] = useState<MaxTrains>(
     () => initialMaxTrains(window.location.search, window.location.hostname));
   const [maxMinutes, setMaxMinutes] = useState(TIME_MAX); // start at "max" (no cap)
+  const [stationsFailed, setStationsFailed] = useState(false);
+  const [loadingReach, setLoadingReach] = useState(false);
+  const [notice, setNotice] = useState<Message | null>(null);
   const [selectedDest, setSelectedDest] = useState<string | null>(null);
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
@@ -50,29 +54,69 @@ export default function App() {
     [reach, stationsById],
   );
 
-  useEffect(() => {
-    api.getStations().then((r) => setStations(r.stations)).catch(console.error);
-    api.getCities().then(setCityGroups).catch(() => setCityGroups({}));
+  const loadStations = useCallback(() => {
+    setStationsFailed(false);
+    api.getStations().then((r) => setStations(r.stations)).catch((error) => {
+      console.error(error);
+      setStationsFailed(true);
+    });
   }, []);
+
+  useEffect(() => {
+    loadStations();
+    api.getCities().then(setCityGroups).catch(() => setCityGroups({}));
+  }, [loadStations]);
 
   // Shared by every reach-fetching handler below so only the latest selection's
   // result is ever applied, even if an older fetch resolves after a newer one
   // (AX) — covers re-clicks, the city fan-out, promote-on-clear, and swap.
   const reachGuard = useRef(latestOnly<ReachFile>());
 
-  const selectOrigin = useCallback((id: string) => {
-    setCityOrigin(null);
-    setSelectedDest(null);
-    setActiveField("to"); // auto-advance arming to To
-    reachGuard.current(api.getReach(id))
-      .then((r) => { if (r) setReach(r); })
-      .catch(console.error);
+  /** Fetch a reach and apply it. Nothing on screen changes until it has arrived,
+   *  so a failed fetch leaves the current selection intact. */
+  const loadReach = useCallback(
+    (name: string, fetchReach: () => Promise<ReachFile>, onLoaded: (r: ReachFile) => void) => {
+      setNotice(null);
+      setLoadingReach(true);
+      reachGuard.current(fetchReach())
+        .then((r) => {
+          if (!r) return; // superseded or cancelled
+          setLoadingReach(false);
+          setReach(r);
+          onLoaded(r);
+        })
+        .catch((error) => {
+          console.error(error);
+          setLoadingReach(false);
+          setNotice({
+            text: `Couldn’t load the routes from ${name}.`,
+            onRetry: () => loadReach(name, fetchReach, onLoaded),
+          });
+        });
+    }, []);
+
+  const cancelReachLoad = useCallback(() => {
+    reachGuard.current.cancel();
+    setLoadingReach(false);
+    setNotice(null);
   }, []);
 
+  const selectOrigin = useCallback((id: string) => {
+    const station = stationsById.get(id);
+    const name = station?.name ?? "this station";
+    if (station && !station.has_reach) {
+      cancelReachLoad();
+      setNotice({ text: `No timetable for trains from ${name} yet.` });
+      return;
+    }
+    loadReach(name, () => api.getReach(id), () => {
+      setCityOrigin(null);
+      setSelectedDest(null);
+      setActiveField("to"); // auto-advance arming to To
+    });
+  }, [stationsById, loadReach, cancelReachLoad]);
+
   const selectCityOrigin = useCallback((city: string, memberIds: string[]) => {
-    setCityOrigin({ city, memberIds });
-    setSelectedDest(null);
-    setActiveField("to");
     const fetchUnion = async (): Promise<ReachFile> => {
       const results = await Promise.allSettled(memberIds.map((id) => api.getReach(id)));
       const reaches = results.flatMap((result) =>
@@ -81,33 +125,33 @@ export default function App() {
       if (reaches.length === 0) throw new Error(`No reach data for ${city}`);
       return unionReach(reaches);
     };
-    reachGuard.current(fetchUnion())
-      .then((r) => { if (r) setReach(r); })
-      .catch(console.error);
-  }, []);
+    loadReach(city, fetchUnion, () => {
+      setCityOrigin({ city, memberIds });
+      setSelectedDest(null);
+      setActiveField("to");
+    });
+  }, [loadReach]);
 
   const clearSelection = useCallback(() => {
+    cancelReachLoad();
     setCityOrigin(null);
     setReach(null);
     setSelectedDest(null);
     setActiveField(null);
-  }, []);
+  }, [cancelReachLoad]);
+
+  const clearDest = useCallback(() => {
+    cancelReachLoad(); // a pending swap must not bring the destination back
+    setSelectedDest(null);
+  }, [cancelReachLoad]);
 
   const onClearOrigin = useCallback(() => {
-    const action = clearOriginAction(selectedDest);
-    if ("clearAll" in action) {
-      clearSelection();
-      return;
-    }
-
-    const promoteId = action.promote;
-    setCityOrigin(null);
-    setSelectedDest(null);
-    setActiveField("to");
-    reachGuard.current(api.getReach(promoteId))
-      .then((r) => { if (r) setReach(r); })
-      .catch(console.error);
-  }, [selectedDest, clearSelection]);
+    // Only a station with its own reach file can take over as origin.
+    const promotable = selectedDest && stationsById.get(selectedDest)?.has_reach;
+    const action = clearOriginAction(promotable ? selectedDest : null);
+    if ("clearAll" in action) clearSelection();
+    else selectOrigin(action.promote);
+  }, [selectedDest, stationsById, clearSelection, selectOrigin]);
 
   const selectDest = useCallback((id: string) => {
     // Picking a destination that needs more trains than the current filter bumps
@@ -121,21 +165,18 @@ export default function App() {
         setMaxTrains((cur) => (need > cur ? need : cur));
       }
     }
+    setNotice(null);
     setSelectedDest(id);
   }, [reach, maxMinutes]);
 
   const swapSelection = useCallback(() => {
     if (!selectedDest || !reach) return;
-    const destId = selectedDest;
-    setCityOrigin(null);
-    const prevOrigin = reach.origin;
-    setSelectedDest(null);
-    reachGuard.current(api.getReach(destId)).then((newReach) => {
-      if (!newReach) return;
-      setReach(newReach);
-      setSelectedDest(swapDest(newReach.destinations, prevOrigin));
-    }).catch(console.error);
-  }, [selectedDest, reach]);
+    const name = stationsById.get(selectedDest)?.name ?? "this station";
+    loadReach(name, () => api.getReach(selectedDest), (newReach) => {
+      setCityOrigin(null);
+      setSelectedDest(swapDest(newReach.destinations, reach.origin));
+    });
+  }, [selectedDest, reach, stationsById, loadReach]);
 
   // At the top of the slider ("max") there is no upper time limit.
   const filterMinutes = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
@@ -163,10 +204,10 @@ export default function App() {
   }, [activeField, reach, selectOrigin, selectDest]);
 
   const onEmptyClick = useCallback(() => {
-    const action = emptyClickAction(selectedDest !== null, reach !== null);
-    if (action === "clearDest") setSelectedDest(null);
+    const action = emptyClickAction(selectedDest !== null, reach !== null || loadingReach);
+    if (action === "clearDest") clearDest();
     else if (action === "clearAll") clearSelection();
-  }, [selectedDest, reach, clearSelection]);
+  }, [selectedDest, reach, loadingReach, clearDest, clearSelection]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -174,12 +215,16 @@ export default function App() {
       if (aboutOpen) return; // the About dialog handles its own Escape
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-      if (selectedDest) setSelectedDest(null);
-      else if (reach) clearSelection();
+      if (selectedDest) clearDest();
+      else if (reach || loadingReach) clearSelection();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [aboutOpen, reach, selectedDest, clearSelection]);
+  }, [aboutOpen, reach, loadingReach, selectedDest, clearDest, clearSelection]);
+
+  let message: Message | null = notice && { ...notice, onDismiss: () => setNotice(null) };
+  if (loadingReach) message = { text: "Loading routes…" };
+  if (stationsFailed) message = { text: "Couldn’t load the stations.", onRetry: loadStations };
 
   return (
     <div className={appLayoutClassName(mobile, sheetState, hasContext)}>
@@ -216,12 +261,13 @@ export default function App() {
         }}
         onClearOrigin={onClearOrigin}
         onSetDest={(s) => selectDest(s.id)}
-        onClearDest={() => setSelectedDest(null)}
+        onClearDest={clearDest}
         onSwap={swapSelection}
         onArm={setActiveField}
         onMaxTrains={setMaxTrains}
         onMaxMinutes={setMaxMinutes}
       />
+      <MessageArea message={message} />
       {aboutOpen && <AboutDialog onClose={closeAbout} />}
     </div>
   );

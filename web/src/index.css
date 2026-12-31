@@ -521,6 +521,20 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   }
 }
 
+/* Loading and failure messages, over the map and clear of the planner panel. */
+.message-area { position: fixed; top: 64px; right: 16px; z-index: 35; max-width: 340px; }
+.message-area p {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px;
+  background: var(--surface); border-radius: 8px; box-shadow: var(--shadow); font-size: 14px;
+}
+.message-area button, .crash button {
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.mobile-layout .message-area { top: 56px; left: 12px; right: 12px; max-width: none; }
+.mobile-layout .message-area button { min-width: 44px; min-height: 44px; }
+.crash { padding: 48px 16px; text-align: center; }
+
 /* About dialog (backlog BA). */
 .about-backdrop {
   position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.45);

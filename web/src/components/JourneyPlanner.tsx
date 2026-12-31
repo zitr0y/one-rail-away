@@ -138,7 +138,7 @@ export default function JourneyPlanner(props: Props) {
           onAutoEditDone={clearPendingEdit}
         />
         <button className="swap-btn" onClick={props.onSwap}
-                disabled={!swapEnabled(!!origin, !!destination)}
+                disabled={!swapEnabled(!!origin, !!destination?.has_reach)}
                 aria-label="Swap From and To" hidden={collapsed}>⇄</button>
         <StationField
           placeholder="To… (or click the map)"

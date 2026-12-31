@@ -16,7 +16,7 @@ const reachCache = new Map<string, Promise<ReachFile>>();
 function getReachCached(id: string): Promise<ReachFile> {
   const cached = reachCache.get(id);
   if (cached) return cached;
-  const promise = get<ReachFile>(`/api/reach/${id}`);
+  const promise = get<ReachFile>(`/api/reach/${encodeURIComponent(id)}`);
   promise.catch(() => reachCache.delete(id));
   reachCache.set(id, promise);
   return promise;
@@ -56,14 +56,23 @@ export const api = {
  * Race guard for async selection handlers (AX). Wraps a promise so that only
  * the most-recently-created wrapped promise (per returned `guard` instance)
  * resolves to its value; every earlier one resolves to `undefined` once
- * superseded, regardless of resolve order. Create one `guard` per logical
+ * superseded, regardless of resolve or reject order. `guard.cancel()` supersedes
+ * the pending one without starting another. Create one `guard` per logical
  * selection (e.g. once per App component) and route every call site that can
  * race — including multi-fetch fan-outs — through it.
  */
-export function latestOnly<T>(): (promise: Promise<T>) => Promise<T | undefined> {
+export function latestOnly<T>() {
   let generation = 0;
-  return (promise) => {
+  const guard = (promise: Promise<T>): Promise<T | undefined> => {
     const mine = ++generation;
-    return promise.then((value) => (mine === generation ? value : undefined));
+    return promise.then(
+      (value) => (mine === generation ? value : undefined),
+      (error) => {
+        if (mine === generation) throw error;
+        return undefined;
+      },
+    );
   };
+  guard.cancel = () => { generation++; };
+  return guard;
 }
