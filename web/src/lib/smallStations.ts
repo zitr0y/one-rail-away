@@ -1,6 +1,6 @@
 // Which stations the map leaves out by default, and how journeys are drawn
 // without them (backlog AI). Pure functions plus the remembered setting.
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { segmentKey } from "./geojson";
 import { distanceKm, expandHops } from "./smoothPaths";
 import type { Journey, Leg, ReachFile, Station } from "./types";
@@ -19,6 +19,40 @@ const KM_PER_DEG = 111.32;
  *  it on lines, or null when there is none. Capitals are never hidden. */
 export type HiddenStations = Map<string, string | null>;
 
+function nearestWithin(limitKm: number, s: Station, others: Station[]) {
+  let nearest: Station | null = null;
+  let nearestKm = limitKm;
+  for (const k of others) {
+    if (Math.abs(k.lat - s.lat) * KM_PER_DEG >= nearestKm) continue;
+    const km = distanceKm(k, s);
+    if (km < nearestKm) {
+      nearest = k;
+      nearestKm = km;
+    }
+  }
+  return { nearest, nearestKm };
+}
+
+/** TUNING POINTS for the regional stations: they appear once the map is zoomed
+ *  in to at least FIRST_ZOOM and shows about 25 px to the next bigger station
+ *  (1250 km fill that gap at zoom 0, halving with every level). */
+const FIRST_ZOOM = 7;
+const LAST_ZOOM = 11;
+const GAP_KM_AT_ZOOM_0 = 1250;
+
+/** The regional stations with the zoom level each one appears at, the ones with
+ *  the most trains first. */
+export function withMinZoom(small: Station[], main: Station[]): Station[] {
+  const trains = (s: Station) => (s.small?.out ?? []).reduce((sum, ride) => sum + ride.perDay, 0);
+  const placed = [...main];
+  return [...small].sort((a, b) => trains(b) - trains(a) || a.id.localeCompare(b.id)).map((s) => {
+    const { nearestKm } = nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FIRST_ZOOM, s, placed);
+    placed.push(s);
+    const zoom = Math.ceil(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm));
+    return { ...s, min_zoom: Math.min(zoom, LAST_ZOOM) };
+  });
+}
+
 export function hiddenStations(stations: Station[]): HiddenStations {
   const routes = (s: Station) => s.n_routes ?? 0;
   const byImportance = [...stations].sort((a, b) =>
@@ -31,16 +65,7 @@ export function hiddenStations(stations: Station[]): HiddenStations {
   for (const s of byImportance) {
     const spacing = Math.max(
       MIN_SPACING_KM, MAX_SPACING_KM * (1 - Math.sqrt(routes(s) / HUB_ROUTES)));
-    let nearest: Station | null = null;
-    let nearestKm = spacing;
-    for (const k of kept) {
-      if (Math.abs(k.lat - s.lat) * KM_PER_DEG >= nearestKm) continue;
-      const km = distanceKm(k, s);
-      if (km < nearestKm) {
-        nearest = k;
-        nearestKm = km;
-      }
-    }
+    const { nearest, nearestKm } = nearestWithin(spacing, s, kept);
     if (s.is_capital || !nearest) kept.push(s);
     else hidden.set(s.id, nearestKm <= MIN_SPACING_KM ? nearest.id : null);
   }
@@ -135,21 +160,22 @@ const STORAGE_KEY = "ose-small-stations";
 
 /** The "Small stations" switch, off by default and remembered. Storage can be
  *  blocked or full; the choice then just isn't remembered. */
-export function useSmallStations(): [boolean, (show: boolean) => void] {
+export function useSmallStations(forced = false): [boolean, (show: boolean) => void] {
   const [show, setShow] = useState(() => {
+    if (forced) return true; // a shared link to a small station
     try {
       return localStorage.getItem(STORAGE_KEY) === "1";
     } catch {
       return false;
     }
   });
-  function change(next: boolean) {
+  const change = useCallback((next: boolean) => {
     setShow(next);
     try {
       localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
     } catch {
       // Not remembered, still applied.
     }
-  }
+  }, []);
   return [show, change];
 }

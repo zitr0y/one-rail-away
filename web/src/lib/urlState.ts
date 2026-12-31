@@ -10,6 +10,7 @@ export interface Trip {
   to: string | null;
   maxTrains: MaxTrains;
   maxMinutes: number; // TIME_MAX = no limit
+  small: boolean; // from or to is a small station, which only that switch loads
 }
 
 export function readTrip(search: string, hostname: string): Trip {
@@ -21,6 +22,7 @@ export function readTrip(search: string, hostname: string): Trip {
     maxTrains: initialMaxTrains(search, hostname),
     maxMinutes: Number.isInteger(minutes / 60) && minutes >= 60 && minutes < TIME_MAX
       ? minutes : TIME_MAX,
+    small: params.get("small") === "1",
   };
 }
 
@@ -34,6 +36,7 @@ export function writeTrip(search: string, hostname: string, trip: Trip): string 
     to: trip.to,
     trains: showTrains ? String(trip.maxTrains) : null,
     hours: trip.maxMinutes < TIME_MAX ? String(trip.maxMinutes / 60) : null,
+    small: trip.small ? "1" : null,
   };
   for (const [key, value] of Object.entries(values)) {
     params.delete(key); // re-added at the end, so the order is always the same

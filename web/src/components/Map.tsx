@@ -61,13 +61,19 @@ class CollapsedAttributionControl extends maplibregl.AttributionControl {
   };
 }
 
-function stationPoints(stations: Station[]) {
+/** Small stations wait for their zoom level; everything else is always there. */
+const ZOOM_FILTER = [">=", ["zoom"], ["get", "min_zoom"]] as never;
+
+function stationPoints(stations: Station[], pinned = new Set<string | null | undefined>()) {
   return {
     type: "FeatureCollection",
     features: stations.map((s) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
-      properties: { id: s.id, name: s.name, n_routes: s.n_routes ?? 0 },
+      properties: {
+        id: s.id, name: s.name, n_routes: s.n_routes ?? 0,
+        min_zoom: pinned.has(s.id) ? 0 : s.min_zoom ?? 0,
+      },
     })),
   };
 }
@@ -105,8 +111,13 @@ export default function MapView(props: Props) {
     () => (smallStations ? new Map() : hiddenStations(stations)), [stations, smallStations]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
+  // Regional trains to thousands of small stations get no base line either.
+  const mainReach = useMemo(() => reach && {
+    ...reach, destinations: reach.destinations.filter((d) => !stationsById.get(d.id)?.small),
+  }, [reach, stationsById]);
   const overview = useMemo(
-    () => reach && overviewReach(reach, hidden, stationsById), [reach, hidden, stationsById]);
+    () => mainReach && overviewReach(mainReach, hidden, stationsById),
+    [mainReach, hidden, stationsById]);
   const overviewGeometry = useMemo(
     () => overview && smoothedLookupFor(overview, stationsById), [overview, stationsById]);
   const journey = useMemo(() => {
@@ -116,8 +127,8 @@ export default function MapView(props: Props) {
   // Curves always come from the full reach file: the filters hide lines but
   // never reshape them. The real stops are only needed once a line is selected.
   const journeyGeometry = useMemo(
-    () => reach && selectedDest ? smoothedLookupFor(reach, stationsById) : null,
-    [reach, selectedDest, stationsById]);
+    () => mainReach && selectedDest ? smoothedLookupFor(mainReach, stationsById) : null,
+    [mainReach, selectedDest, stationsById]);
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const view = useRef({ stationsById, hidden, overview, overviewGeometry, journeyStops, journeyGeometry });
   view.current = { stationsById, hidden, overview, overviewGeometry, journeyStops, journeyGeometry };
@@ -195,14 +206,14 @@ export default function MapView(props: Props) {
         },
       });
       m.addLayer({
-        id: "all-stations", type: "circle", source: "all-stations",
+        id: "all-stations", type: "circle", source: "all-stations", filter: ZOOM_FILTER,
         paint: {
           "circle-radius": dotRadiusExpression(),
           "circle-color": tokens.stationDot, "circle-opacity": 0.6,
         },
       });
       m.addLayer({
-        id: "reach-dots", type: "circle", source: "reach-dots",
+        id: "reach-dots", type: "circle", source: "reach-dots", filter: ZOOM_FILTER,
         layout: { "circle-sort-key": ["get", "n_routes"] }, // hubs on top
         paint: {
           "circle-radius": reachDotRadiusExpression(), "circle-color": bucketColor as never,
@@ -465,7 +476,7 @@ export default function MapView(props: Props) {
     const dots = reach ? shown(reach, maxTrains, maxMinutes)
       .filter(({ d }) => !hidden.has(d.id) || journeyStops?.includes(d.id)) : [];
     (m.getSource("reach-dots") as maplibregl.GeoJSONSource).setData(
-      destinationsGeoJSON(dots, stationsById) as never);
+      destinationsGeoJSON(dots, stationsById, journeyStops ?? []) as never);
   }
 
   useEffect(syncReachDots, [
@@ -482,7 +493,7 @@ export default function MapView(props: Props) {
     const pinned = new Set([reach?.origin, selectedDest, ...(journeyStops ?? [])]);
     (m.getSource("all-stations") as maplibregl.GeoJSONSource).setData(stationPoints(
       stations.filter((s) =>
-        pinned.has(s.id) || (s.has_reach && !s.is_capital && !hidden.has(s.id)))) as never);
+        pinned.has(s.id) || (s.has_reach && !s.is_capital && !hidden.has(s.id))), pinned) as never);
   }
 
   useEffect(syncStations, [

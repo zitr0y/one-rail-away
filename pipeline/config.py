@@ -10,6 +10,8 @@ class FeedConfig(BaseModel):
     country: str
     license: str
     route_allow: list[str]  # regexes matched against route short/long name
+    # Optional GTFS route_type allowlist (e.g. ["3"] for buses).
+    route_types: list[str] | None = None
     # The Italian national access point publishes the Trenitalia timetable as
     # NeTEx L1 gzipped XML; all other current feeds are GTFS zip archives.
     format: Literal["gtfs", "netex"] = "gtfs"
@@ -42,6 +44,7 @@ class FeedConfig(BaseModel):
         return self
 
 
-def load_feeds(path: Path) -> dict[str, FeedConfig]:
+def load_feeds(path: Path, table: str = "feeds") -> dict[str, FeedConfig]:
+    """The main feeds, or with table="feeder_feeds" the ones only pipeline/feeders.py reads."""
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    return {name: FeedConfig(**cfg) for name, cfg in raw.get("feeds", {}).items()}
+    return {name: FeedConfig(**cfg) for name, cfg in raw.get(table, {}).items()}

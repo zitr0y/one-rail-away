@@ -338,6 +338,7 @@ button, input { font-family: inherit; }
 .trip-details .frequency-heat-level-4 { background: var(--frequency-heat-4); }
 .trip-details .frequency-heat-note { margin: 4px 0 8px; color: var(--text-muted); font-size: 12px; }
 .trip-details .legs { margin: 0 0 12px; padding-left: 18px; font-size: 13px; }
+.trip-details .legs .leg-estimate { display: block; color: var(--text-muted); }
 .trip-details .legs .transfer-leg { color: var(--text-muted); }
 .trip-details .legs .transfer-icon { display: inline-block; width: 1.25em; text-align: center; }
 .trip-details .book {

@@ -218,3 +218,13 @@ url = "https://mkuran.pl/gtfs/polish_trains.zip"
 country = "PL"
 license = "CC BY 4.0 / PKP PLK public sector data (mkuran.pl)"
 route_allow = ["^EIP$", "^EIC$", "^IC$", "^TLK$", "^LEO$", "^RJ$", "^EC$", "^EN$"]
+
+# Never enters the main graph (43,000 trains a weekday would not fit the server):
+# pipeline/feeders.py only takes the ride times between small German stations and
+# the main network from it. S-Bahn, U-Bahn and the Chemnitz tram-trains (C) stay out:
+# hundreds of city stops; the price is that places with only an S-Bahn are missing.
+[feeder_feeds.db_regional]
+url = "https://download.gtfs.de/germany/rv_free/latest.zip"
+country = "DE"
+license = "CC BY 4.0"
+route_allow = ["^(?!S\\s?\\d|S$|U\\s?\\d|C\\s?\\d|AUTOZUG)"]
