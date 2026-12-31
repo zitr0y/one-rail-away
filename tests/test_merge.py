@@ -135,6 +135,79 @@ def test_production_aliases_carry_no_volatile_db_fern_ids():
     assert "db_fern:" not in text.split("[aliases]", 1)[1]
 
 
+# --- similar names of different feeds (<250 m) ------------------------------
+
+
+@pytest.mark.parametrize(("first", "second"), [
+    ("Essen Hbf", "Essen Central Station (FlixTrain)"),
+    ("Zug", "Zug(CH)"),
+    ("München Hauptbahnhof", "MUENCHEN HBF"),
+    ("München Ostbahnhof", "MUENCHEN OST"),
+    ("Praha hlavní nádraží", "Praha hl. n."),
+    ("Bratislava hlavná stanica", "Bratislava hl.st."),
+    ("Bologna, Stazione di Bologna Centrale", "BOLOGNA C.LE"),
+    ("Bolzano/Bozen", "BOLZANO"),
+    ("Venezia Santa Lucia", "Venezia S. Lucia"),
+    ("Katowice stacja kolejowa", "Katowice"),
+    ("Ljubljana železniška postaja", "Ljubljana"),
+    ("Győr pályaudvar", "Györ"),
+    ("Koebenhavn Syd", "København Syd St."),
+    ("Kirchberg i. T. Bahnhof", "Kirchberg in Tirol"),
+    ("Linz/Donau Hbf", "Linz Hauptbahnhof"),
+])
+def test_similar_names_merge_across_feeds_only(first, second):
+    a, b = RawStop("1", first, 50.0, 10.0), RawStop("2", second, 50.001, 10.0)  # 111 m
+    stations, _ = merge_stations({"a": ([a], _cfg()), "b": ([b], _cfg())}, {})
+    assert [s.name for s in stations] == [first]
+    stations, _ = merge_stations({"b": ([b], _cfg()), "a": ([a], _cfg())}, {})
+    assert len(stations) == 1
+    if _norm(first) != _norm(second):
+        stations, _ = merge_stations({"a": ([a, b], _cfg())}, {})
+        assert len(stations) == 2
+
+
+@pytest.mark.parametrize(("first", "second"), [
+    ("Massy-Palaiseau", "Massy TGV"),
+    ("Warszawa Centralna", "Warszawa Śródmieście"),
+    ("Medina del Campo", "Medina del Campo AV"),
+    ("Madrid-Atocha Cercanías", "Madrid-Puerta de Atocha"),
+    ("Norddeich", "Norddeich Mole"),
+    ("Frankfurt(M) Flughafen Fernbf", "Frankfurt(M) Flughafen Regionalbf"),
+    ("Hauptbahnhof", "Bahnhof"),
+])
+def test_different_stations_nearby_stay_apart(first, second):
+    per_feed = {
+        "a": ([RawStop("1", first, 50.0, 10.0)], _cfg()),
+        "b": ([RawStop("2", second, 50.0001, 10.0)], _cfg()),
+    }
+    assert len(merge_stations(per_feed, {})[0]) == 2
+
+
+def test_similar_name_needs_250_m():
+    per_feed = {
+        "a": ([RawStop("1", "Zug", 50.0, 10.0)], _cfg()),
+        "b": ([RawStop("2", "Zug(CH)", 50.003, 10.0)], _cfg()),  # 334 m
+    }
+    assert len(merge_stations(per_feed, {})[0]) == 2
+
+
+def test_ifopt_platforms_of_one_station_merge():
+    per_feed = {
+        "a": ([RawStop("1", "Gamma Hbf", 50.0, 10.0)], _cfg()),
+        "b": (
+            [
+                RawStop("de:01:22:1:1", "Gamma Hauptbahnhof 1", 50.0, 10.0),
+                RawStop("de:01:22:3:5", "Gamma Hauptbahnhof 5", 50.0, 10.0),
+                RawStop("de:01:23:1:1", "Gamma Nord", 50.0, 10.0),
+            ],
+            _cfg(),
+        ),
+    }
+    _, mapping = merge_stations(per_feed, {})
+    assert mapping[("b", "de:01:22:1:1")] == mapping[("b", "de:01:22:3:5")] == "x:a:1"
+    assert mapping[("b", "de:01:23:1:1")] == "x:b:de:01:23:1:1"
+
+
 # --- name-keyed references ("<feed>@<stop name>") ---------------------------
 
 
