@@ -30,8 +30,18 @@
      inkscape:window-maximized="1"
      inkscape:current-layer="svg6" />
   <!-- Derived from design/logo/onestopeurope-lockup-A1.svg. Edit the source,
-       then mirror its artwork here; this transparent version omits only the
-       source's editor metadata and navy preview rectangle. -->
+       then mirror its artwork here; this transparent version omits the
+       source's editor metadata and navy preview rectangle, and adds the
+       logo-* parts that Header.tsx animates. The rect is
+       hidden under line1 at rest. -->
+  <rect
+     class="logo-rail"
+     x="0"
+     y="79.024972"
+     width="473"
+     height="2.93228"
+     fill="#ffffff"
+     id="rect1" />
   <line
      x1="-0.27119094"
      y1="80.491112"
@@ -50,9 +60,25 @@
      stroke="#ffffff"
      stroke-width="3"
      id="circle1" />
+  <text
+     x="172.17503"
+     y="79.182014"
+     font-family="Barlow, sans-serif"
+     font-weight="800"
+     font-size="40px"
+     id="text5"
+     style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Bold'"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:800;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Ultra-Bold';fill:#ffffff"
+       id="tspan6">onestop</tspan><tspan
+       style="font-style:normal;font-variant:normal;font-weight:800;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Ultra-Bold';fill:#ffcc00;fill-opacity:1"
+       id="tspan7">europe</tspan></text>
+  <!-- Keep the logo-* classes when editing (Header.tsx). The train is last and filled so it passes in front of the wordmark. -->
+  <g
+     class="logo-train"
+     id="g1">
   <path
      d="M38 80 V46 Q38 36 48 36 H118 Q136 36 146 50 L156 68 Q160 76 152 80 Z"
-     fill="none"
+     fill="#003399"
      stroke="#ffffff"
      stroke-width="4"
      stroke-linejoin="round"
@@ -62,7 +88,17 @@
      cy="52"
      r="2.4"
      fill="#ffffff"
+     class="logo-eye"
      id="circle2" />
+  <path
+     d="M118.5 53.5 Q122 49.5 125.5 53.5"
+     fill="none"
+     stroke="#ffffff"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     opacity="0"
+     class="logo-wink"
+     id="path5" />
   <circle
      cx="136"
      cy="56"
@@ -90,18 +126,6 @@
      font-size="16px"
      fill="#ffcc00"
      id="text4">★</text>
-  <text
-     x="172.17503"
-     y="79.182014"
-     font-family="Barlow, sans-serif"
-     font-weight="800"
-     font-size="40px"
-     id="text5"
-     style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Bold'"><tspan
-       style="font-style:normal;font-variant:normal;font-weight:800;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Ultra-Bold';fill:#ffffff"
-       id="tspan6">onestop</tspan><tspan
-       style="font-style:normal;font-variant:normal;font-weight:800;font-stretch:normal;font-size:42.6667px;font-family:Barlow;-inkscape-font-specification:'Barlow Ultra-Bold';fill:#ffcc00;fill-opacity:1"
-       id="tspan7">europe</tspan></text>
   <circle
      cx="65.355804"
      cy="79.874046"
@@ -118,4 +142,5 @@
      stroke="#ffffff"
      stroke-width="3"
      id="circle6" />
+  </g>
 </svg>

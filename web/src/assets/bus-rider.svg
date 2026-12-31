@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 20 132 120" width="46">
+  <!-- Bus sibling of the train in lib/ridersvg.ts: same scale, stroke and face.
+       The viewBox is symmetric about the road (y=80), so rotation pivots there.
+       Theme it with the CSS variables; the fallbacks are the light theme. -->
+  <g stroke="var(--rider-stroke, #003399)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M38 76 V36 Q38 26 48 26 H138 Q150 26 152 37 L156 60 V70 Q156 76 150 76 Z"
+          fill="var(--rider-hollow, #F2EFE9)"/>
+    <!-- Coral skirt, the bus's own accent -->
+    <path d="M38 64 H156 V70 Q156 76 150 76 H38 Z" fill="#FF6B5E"/>
+    <g fill="var(--rider-hollow, #F2EFE9)" stroke-width="3">
+      <rect x="46" y="35" width="15" height="15" rx="3"/>
+      <rect x="67" y="35" width="15" height="15" rx="3"/>
+      <rect x="88" y="35" width="15" height="15" rx="3"/>
+      <circle cx="62" cy="76" r="8"/>
+      <circle cx="130" cy="76" r="8"/>
+    </g>
+    <path d="M124 53 Q130 57 135 52" stroke-width="2.2" fill="none"/>
+  </g>
+  <g fill="var(--rider-stroke, #003399)">
+    <circle cx="122" cy="43" r="2.4"/>
+    <circle cx="137" cy="43" r="2.4"/>
+    <circle cx="62" cy="76" r="2"/>
+    <circle cx="130" cy="76" r="2"/>
+  </g>
+</svg>

@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 200 200">
-  <rect width="200" height="200" fill="#ffcc00"/>
-  <!-- Existing train contour, simplified for small-size legibility. -->
-  <g transform="translate(-49.5 10.75) scale(1.5)">
-    <path d="M38 83 V46 Q38 36 48 36 H118 Q136 36 146 50 L156 68 Q160 76 152 83 Z"
-          fill="#003399"/>
-    <!-- Gold star accent, scaled with the train. -->
-    <text x="70" y="78" font-size="60" fill="#ffcc00">★</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 32 32">
+  <!-- Front view of the logo train. Even coordinates land on whole pixels at 16 px. -->
+  <rect width="32" height="32" rx="7" fill="#ffcc00"/>
+  <path d="M3 29 H29" stroke="#003399" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4 14 Q4 2 16 2 Q28 2 28 14 V24 Q28 28 24 28 H8 Q4 28 4 24 Z" fill="#003399"/>
+  <rect x="6" y="6" width="20" height="16" rx="5" fill="#fff"/>
+  <circle cx="12" cy="12" r="2.2" fill="#003399"/>
+  <circle cx="20" cy="12" r="2.2" fill="#003399"/>
+  <path d="M12 17 Q16 20.5 20 17" fill="none" stroke="#003399" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="9" cy="25" r="1.6" fill="#ffcc00"/>
+  <circle cx="23" cy="25" r="1.6" fill="#ffcc00"/>
 </svg>

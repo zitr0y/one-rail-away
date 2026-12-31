@@ -14,7 +14,7 @@ import type { FeaturePick } from "./lib/pickfeature";
 import type { CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
 import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout } from "./lib/mobileLayout";
-import headerLogo from "./assets/header-logo.svg?raw";
+import Header from "./components/Header";
 
 export default function App() {
   const [stations, setStations] = useState<Station[]>([]);
@@ -189,20 +189,8 @@ export default function App() {
                onStationClick={onStationClick} onSelectCityOrigin={selectCityOrigin}
                onEmptyClick={onEmptyClick} mobile={mobile}
                sheetState={sheetState} sheetHasContext={hasContext} />
-      <header className="header-bar">
-        {/* Brand lockup — edit web/src/assets/header-logo.svg in Inkscape; it is
-            inlined here (Vite ?raw) so the wordmark uses the page's Barlow font. */}
-        <span className="header-logo" role="img" aria-label="onestopeurope"
-              dangerouslySetInnerHTML={{ __html: headerLogo }} />
-        <span className="header-tagline">nonstopeurope with onestopeurope</span>
-        <button ref={aboutButtonRef} type="button" className="about-toggle"
-                aria-label="About & legal" title="About & legal" aria-haspopup="dialog"
-                onClick={() => setAboutOpen(true)}>?</button>
-        <button className="theme-toggle" onClick={toggleTheme}
-                aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}>
-          {theme === "light" ? "🌙" : "☀️"}
-        </button>
-      </header>
+      <Header theme={theme} onToggleTheme={toggleTheme}
+              aboutButtonRef={aboutButtonRef} onOpenAbout={() => setAboutOpen(true)} />
       <JourneyPlanner
         reach={reach} stationsById={stationsById}
         cities={cities} cityGroups={cityGroups} originLabel={cityOrigin?.city}
