@@ -118,3 +118,38 @@ def test_db_ec_trains_with_different_numbers_or_mixed_feeds_stay_apart():
     b.train = "EC"
     a.feeds = ["sbb", "db_fern"]
     assert len(join_through_services([a, b])) == 2
+
+
+def _from(feed, trip):
+    return trip.model_copy(update={"feeds": [feed]})
+
+
+def test_halves_that_run_together_across_the_border_are_one_train():
+    german = _from(
+        "db", _trip("a", "RJ", ("Berlin", 0, 0), ("Schandau", 100, 102), ("Decin", 120, 120))
+    )
+    czech = _from(
+        "cz", _trip("b", "rj 172", ("Schandau", 102, 102), ("Decin", 120, 124), ("Praha", 200, 200))
+    )
+    (joined,) = join_through_services([german, czech])
+    assert [s.station for s in joined.stops] == ["Berlin", "Schandau", "Decin", "Praha"]
+    assert (joined.train, joined.stops[2].arr, joined.stops[2].dep) == ("rj 172", 120, 124)
+    pieces = [  # the Czech feed cuts its own train too
+        _from("cz", _trip("b1", "rj 172", ("Schandau", 102, 102), ("Decin", 120, 120))),
+        _from("cz", _trip("b2", "rj 172", ("Decin", 124, 124), ("Praha", 200, 200))),
+    ]
+    assert [t.stops for t in join_through_services([german, *pieces])] == [joined.stops]
+    late = _from(
+        "cz", _trip("b", "rj 172", ("Schandau", 107, 107), ("Decin", 125, 129), ("Praha", 200, 200))
+    )
+    assert len(join_through_services([german, late])) == 2  # five minutes apart: another train
+
+
+def test_a_train_listed_by_two_feeds_counts_once():
+    whole = _from(
+        "dk", _trip("a", "RJ", ("Praha", 0, 0), ("Berlin", 240, 245), ("Padborg", 500, 500))
+    )
+    part = _from("db", _trip("b", "RJ", ("Berlin", 244, 244), ("Padborg", 500, 500)))
+    assert join_through_services([part, whole]) == [whole]
+    same_feed = _from("dk", part)
+    assert len(join_through_services([same_feed, whole])) == 2

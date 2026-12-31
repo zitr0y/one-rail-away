@@ -54,6 +54,11 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
   between hand-picked big cities (`[map] hubs` in `cities.toml`). From afar only these cities show, names right of the dot.
 - Changes are marked with two arrows instead of a stop sign.
 - **Belgium and Czechia added** (task 4): 604 new stations, none lost, no duplicates left.
+- **Trains cut at borders:** two countries' files often each hold half of a train with an overlap at the border, which
+  looked like a change. They now join by place and minute, and double listings are dropped (`pipeline/through.py`).
+  Direct trains a day: Berlin-Praha 3 → 8, Hamburg-Praha 2 → 7, Zürich-Stuttgart 0 → 12, Wien-Zürich 1 → 6.
+  Open: night trains whose halves lie on different days (EC 459 Basel-Praha), and Praha-Bratislava-Budapest, which needs
+  the Slovak file (ŽSR, CC BY according to stations.toekom.st).
 
 ## Next, in this order
 

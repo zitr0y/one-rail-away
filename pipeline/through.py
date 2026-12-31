@@ -32,11 +32,18 @@ EC_GAP_MIN minutes, has no other number and is the only one that fits. All such 
 trains at Zürich HB, so it stays limited to db_fern.
 
 Passes repeat until stable so 3+ segment chains collapse fully.
+
+In between, two rules use the times instead of the labels, because two countries' feeds often
+both carry the stretch across the border (2026-12-31: 135 split and 438 double trains a day):
+- drop_doubles: a train that another feed's train covers stop by stop goes,
+- join_overlaps: "Hamburg-Decin" (DB) and "Bad Schandau-Praha" (CZ) are one train if both are
+  at Bad Schandau and at Decin in the same minutes. Two such meetings are no coincidence, so
+  labels don't matter; a train with two possible partners is left alone.
 """
 
 import logging
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from pipeline.models import StopTime, Trip
 
@@ -47,12 +54,101 @@ logger = logging.getLogger(__name__)
 MAX_GAP_MIN = 60
 EC_GAP_MIN = 5
 _MAX_PASSES = 5
+SAME_TIME_MIN = 2
+
+
+def _same_time(a: StopTime, b: StopTime) -> bool:
+    return abs(a.dep - b.dep) <= SAME_TIME_MIN or abs(a.arr - b.arr) <= SAME_TIME_MIN
+
+
+def _calls_by_station(trips: list[Trip]) -> dict[str, list[tuple[int, int]]]:
+    """station -> [(trip index, stop index), ...]"""
+    calls = defaultdict(list)
+    for i, trip in enumerate(trips):
+        for k, stop in enumerate(trip.stops):
+            calls[stop.station].append((i, k))
+    return calls
+
+
+def drop_doubles(trips: list[Trip]) -> list[Trip]:
+    """Leave out trips that a longer (or equal, earlier listed) trip of another feed covers."""
+    calls = _calls_by_station(trips)
+
+    def is_double(i: int, trip: Trip) -> bool:
+        for j, k in calls[trip.stops[0].station]:
+            other = trips[j]
+            longer = (len(other.stops), -j) > (len(trip.stops), -i)
+            if not longer or set(other.feeds) & set(trip.feeds):
+                continue
+            if not _same_time(trip.stops[0], other.stops[k]):
+                continue
+            times = {s.station: s for s in other.stops[k:]}
+            if all(s.station in times and _same_time(s, times[s.station]) for s in trip.stops):
+                return True
+        return False
+
+    return [trip for i, trip in enumerate(trips) if not is_double(i, trip)]
+
+
+def _overlaps(trips: list[Trip]) -> list[tuple[int, int, int]]:
+    """(index a, index b, stop index in b where a ends), unique partners only."""
+    calls = _calls_by_station(trips)
+    found = []
+    for j, b in enumerate(trips):
+        for i, k in calls[b.stops[0].station]:
+            a = trips[i]
+            if k in (0, len(a.stops) - 1) or set(a.feeds) & set(b.feeds):
+                continue
+            end = next((q for q, s in enumerate(b.stops) if s.station == a.stops[-1].station), 0)
+            if not 0 < end < len(b.stops) - 1:
+                continue
+            if not _same_time(a.stops[k], b.stops[0]) or (
+                abs(a.stops[-1].arr - b.stops[end].arr) > SAME_TIME_MIN
+            ):
+                continue
+            if {s.station for s in a.stops} & {s.station for s in b.stops[end + 1 :]}:
+                continue
+            found.append((i, j, end))
+    before, after = Counter(i for i, _, _ in found), Counter(j for _, j, _ in found)
+    return [(i, j, end) for i, j, end in found if before[i] == after[j] == 1]
+
+
+def join_overlaps(trips: list[Trip]) -> list[Trip]:
+    """Join trips of two feeds that run together across a border. Inputs unmutated."""
+    trips = list(trips)
+    total = 0
+    for _ in range(_MAX_PASSES):
+        touched: set[int] = set()
+        absorbed: set[int] = set()
+        for i, j, end in _overlaps(trips):
+            if i in touched or j in touched:
+                continue
+            a, b = trips[i], trips[j]
+            border = StopTime(
+                station=a.stops[-1].station, arr=a.stops[-1].arr, dep=b.stops[end].dep
+            )
+            trips[i] = Trip(
+                trip_id=f"{a.trip_id}+{b.trip_id}",
+                train=a.train if re.search(r"\d", a.train) else b.train,
+                stops=[*a.stops[:-1], border, *b.stops[end + 1 :]],
+                feeds=list(dict.fromkeys([*a.feeds, *b.feeds])),
+            )
+            touched.update((i, j))
+            absorbed.add(j)
+            total += 1
+        if not absorbed:
+            break
+        trips = [t for k, t in enumerate(trips) if k not in absorbed]
+    if total:
+        logger.info("joined %d trips that overlap at a border", total)
+    return trips
 
 
 def _ec_candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
     """Joinable db_fern EC/ECE pieces (see module docstring), unique matches only."""
     pieces = [
-        i for i, t in enumerate(trips)
+        i
+        for i, t in enumerate(trips)
         if t.feeds == ["db_fern"] and t.train.split(" ")[0] in ("EC", "ECE")
     ]
     starts: dict[str, list[int]] = {}
@@ -78,7 +174,7 @@ def _candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
     by_label: dict[str, list[int]] = {}
     for i, t in enumerate(trips):
         if re.search(r"\d", t.train):
-            by_label.setdefault(t.train, []).append(i)
+            by_label.setdefault(t.train.upper(), []).append(i)  # "rj 71" is "RJ 71"
     out: list[tuple[int, int, int]] = []
     for idxs in by_label.values():
         for i in idxs:
@@ -112,7 +208,14 @@ def _ambiguous(cands: list[tuple[int, int, int]]) -> set[tuple[int, int]]:
 
 
 def join_through_services(trips: list[Trip]) -> list[Trip]:
-    """Return a new trip list with border-split segments joined. Inputs unmutated."""
+    """Return a new trip list with border-split segments joined. Inputs unmutated.
+
+    Each feed's own pieces come first: compared piece by piece, the first one can look like
+    another feed's double and take the rest of the train's border stretch with it."""
+    return _join_by_label(join_overlaps(drop_doubles(_join_by_label(trips))))
+
+
+def _join_by_label(trips: list[Trip]) -> list[Trip]:
     trips = list(trips)
     total = 0
     skipped: Counter[str] = Counter()
