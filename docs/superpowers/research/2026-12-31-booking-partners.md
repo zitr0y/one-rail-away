@@ -42,7 +42,7 @@ redirect to their homepage until a verified URL contract exists.
    a short link like `https://omio.tp.st/XXXXXX` or a full/prefix `tp.media/r?...&u=`
    URL — `/api/book` supports both, and rejects any host not in `ALLOWED_HOSTS`
    in `server/booking.py`).
-3. On the VPS, edit `/home/aaron/docker/docker-compose.yml` under `trains-api` ->
+3. On the VPS, edit `/home/aaron/docker/docker-compose.yaml` under `trains-api` ->
    `environment:` and add:
    - `BOOKING_PARTNER=omio` (or `raileurope`)
    - `BOOKING_LINK_PREFIX=<paste the generated Travelpayouts link>`
