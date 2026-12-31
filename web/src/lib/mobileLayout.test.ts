@@ -72,14 +72,14 @@ describe("mobile layout contracts", () => {
   it("formats_zero_or_one_collapsed_journey_context_line", () => {
     expect(collapsedJourneySummary(undefined, 2, Infinity)).toBeNull();
     expect(collapsedJourneySummary(destination(240, 2), 1, Infinity)).toBeNull();
-    expect(collapsedJourneySummary(destination(240, 2), 2, 240)).toBe("4 h · 2 trains");
+    expect(collapsedJourneySummary(destination(240, 2), 2, 240)).toBe("4 h · 1 change");
     expect(collapsedJourneySummary(destination(240, 2), 2, 180)).toBeNull();
     expect(collapsedJourneySummary(destination(125, 1), 1, Infinity)).toBe("2 h 5 min · nonstop");
   });
 
   it("computes_sheet_bottom_insets_for_collapsed_context_and_expanded_states", () => {
     expect(sheetBottomInsetPx(800, "collapsed", false)).toBe(92);
-    expect(sheetBottomInsetPx(800, "collapsed", true)).toBe(100);
+    expect(sheetBottomInsetPx(800, "collapsed", true)).toBe(120);
     expect(sheetBottomInsetPx(800, "expanded", false)).toBe(704);
   });
 });

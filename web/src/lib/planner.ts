@@ -10,10 +10,11 @@ export function norm(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export type DestGroup = "local transit" | "Nonstop" | "One stop" | "Two stops" | "Not reachable";
-const GROUP_BY_TRAINS: DestGroup[] = ["Nonstop", "One stop", "Two stops"];
+export type DestGroup =
+  | "local transit" | "Nonstop" | "One stop (1 change)" | "Two stops (2 changes)" | "Not reachable";
+const GROUP_BY_TRAINS: DestGroup[] = ["Nonstop", "One stop (1 change)", "Two stops (2 changes)"];
 const GROUP_ORDER: DestGroup[] = [
-  "local transit", "Nonstop", "One stop", "Two stops", "Not reachable",
+  "local transit", ...GROUP_BY_TRAINS, "Not reachable",
 ];
 
 export interface StationFieldOption {
@@ -39,6 +40,12 @@ export function toFieldOptions(stations: Station[]): FieldOption[] {
   return stations.map((station) => ({
     kind: "station", station, group: "" as const, disabled: false,
   }));
+}
+
+/** "nonstop", "1 change" or "2 changes". */
+export function changesLabel(trains: number): string {
+  if (trains === 1) return "nonstop";
+  return trains === 2 ? "1 change" : `${trains - 1} changes`;
 }
 
 /** How a whole-city origin is shown, and written in shared links. */
@@ -111,7 +118,7 @@ export function destOptions(
         disabled = true;
       } else {
         const minTrains = Math.min(...within.map((j) => j.trains));
-        group = GROUP_BY_TRAINS[minTrains - 1] ?? "Two stops";
+        group = GROUP_BY_TRAINS[minTrains - 1] ?? "Two stops (2 changes)";
         disabled = false; // selectable; picking it bumps the stop filter in App
       }
     }

@@ -72,7 +72,7 @@ export default function Header({ theme, onToggleTheme, aboutButtonRef, onOpenAbo
         <button type="button" className="train-button" aria-label="Make the train drive"
                 onClick={onTrainClick} />
       </span>
-      <span className="header-tagline">nonstopeurope with onestopeurope</span>
+      <span className="header-tagline">See where trains take you: nonstop, or with one or two changes</span>
       <button ref={aboutButtonRef} type="button" className="about-toggle"
               aria-label="About & legal" title="About & legal" aria-haspopup="dialog"
               onClick={onOpenAbout}>?</button>

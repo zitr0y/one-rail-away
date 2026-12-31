@@ -76,6 +76,7 @@
   --frequency-heat-4: #B4C8F4;
 }
 body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--text); }
+button, input { font-family: inherit; }
 .app { position: fixed; inset: 0; }
 .header-bar {
   position: fixed;
@@ -139,7 +140,12 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 }
 /* Scrolls on its own so the suggestions of the fields above are never clipped.
    The side margins only make room for focus outlines and the scrollbar. */
-#planner-sheet-content { min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
+#planner-sheet-content {
+  display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content;
+  min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto;
+}
+.intro { margin: 0; font-size: 14px; color: var(--text-strong); }
+.intro strong { display: block; font-size: 16px; color: var(--text); }
 /* From / To fields with the swap button in the To row's left gutter. */
 .planner-fields { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; }
 .planner-fields .fields-gutter { width: 30px; }
@@ -152,7 +158,8 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 .planner .swap-btn:disabled { opacity: 0.4; cursor: default; }
 
 .stop-toggle { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.stop-toggle button { flex: 1; padding: 8px 4px; border: 0; background: var(--surface); cursor: pointer; font-size: 13px; color: var(--text); }
+.stop-toggle button { flex: 1; padding: 8px 4px; border: 0; background: var(--surface); cursor: pointer; font-size: 14px; color: var(--text); }
+.stop-toggle small { display: block; font-size: 11px; opacity: 0.8; }
 .stop-toggle button.active { background: #003399; color: #fff; }
 .time-slider { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 /* Slider track carries the bucket-color gradient (set inline) — it is the legend. */
@@ -171,9 +178,13 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   background: #fff; border: 2px solid #003399; cursor: pointer;
 }
 .time-slider input[type="range"]::-moz-range-track { background: transparent; }
+/* Hour labels sit under the colour changes they name. */
 .time-slider .time-scale {
-  display: flex; justify-content: space-between; font-size: 11px; color: var(--text-subtle);
+  position: relative; display: flex; justify-content: space-between;
+  font-size: 11px; color: var(--text-muted);
 }
+.time-slider .time-scale [style] { position: absolute; transform: translateX(-50%); }
+.time-slider .time-legend { font-size: 12px; color: var(--text-muted); }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; }
 
 /* The city-origin and overlap-station map popups share one look. */
@@ -222,11 +233,11 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 
 
 .station-field { position: relative; display: flex; align-items: center; gap: 6px; }
-.station-field input { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.station-field input { width: 100%; padding: 8px; font-size: 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
 .station-field.filled { justify-content: space-between; }
-.station-field .field-value { flex: 1; text-align: left; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+.station-field .field-value { flex: 1; min-width: 0; text-align: left; padding: 8px 36px 8px 8px; font-size: 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
 .station-field .field-value:hover { background: var(--surface-hover); }
-.station-field .field-clear { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--text); padding: 2px 6px; }
+.station-field .field-clear { position: absolute; right: 2px; border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--text); padding: 2px 6px; }
 .station-field ul {
   position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 4px 0 0; padding: 0;
   list-style: none; background: var(--surface); border-radius: 8px; box-shadow: var(--shadow);
@@ -253,6 +264,11 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   box-shadow: 0 0 0 2px rgba(0, 51, 153, 0.25);
   outline: none;
 }
+[data-theme="dark"] .station-field.active input,
+[data-theme="dark"] .station-field.active .field-value {
+  border-color: #85A2DF;
+  box-shadow: 0 0 0 2px rgb(133 162 223 / 0.3);
+}
 /* Veil tooltip (backlog AA): MapLibre popup chrome is hardcoded white, so in
    dark mode the themed white text was unreadable. Surface + tip follow the
    theme vars; the tip is a CSS-border triangle, so each anchor side needs its
@@ -276,6 +292,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 .veil-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--surface); }
 .planner-divider { height: 1px; background: var(--border); margin: 2px 0; }
 .trip-details h2 { margin: 0 0 4px; font-size: 16px; }
+.trip-details h3 { margin: 0 0 4px; font-size: 13px; }
 .trip-details .duration { margin: 0 0 8px; color: var(--text-strong); }
 .trip-details .frequency-heat-strip {
   width: 100%; margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 8px;
@@ -313,9 +330,16 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 .trip-details .legs .transfer-leg { color: var(--text-muted); }
 .trip-details .legs .transfer-icon { display: inline-block; width: 1.25em; text-align: center; }
 .trip-details .book {
-  display: block; text-align: center; background: #003399; color: #fff;
-  padding: 10px; border-radius: 8px; text-decoration: none; font-weight: 600;
+  display: block; text-align: center; background: #ffcc00; color: #003399;
+  padding: 12px; border-radius: 10px; text-decoration: none; font-size: 17px; font-weight: 700;
 }
+/* Always in view; the shadows hide the text scrolling past above and below it. */
+.trip-details .book {
+  position: sticky; bottom: 0;
+  box-shadow: 0 16px 0 var(--surface), 0 -6px 8px var(--surface);
+}
+.trip-details .book:hover { background: #ffd83d; }
+.trip-details .book:focus-visible { outline: 3px solid #77a5ff; outline-offset: 2px; }
 .trip-details .affiliate-note {
   display: block; margin-top: 4px; text-align: center; font-size: 11px;
   color: var(--text-muted); text-decoration: none;
@@ -326,12 +350,12 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   gap: 6px; margin: 0 0 10px;
 }
 .trip-details .booking-date-picker button {
-  min-height: 48px; border: 0; border-radius: 10px; background: #003399; color: #fff;
-  cursor: pointer; font: inherit; font-weight: 700;
+  min-height: 44px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text);
+  cursor: pointer; font: inherit; font-weight: 600;
 }
-.trip-details .booking-date-current { font-size: 17px; }
-.trip-details .booking-date-step { font-size: 30px; line-height: 1; }
-.trip-details .booking-date-picker button:hover:not(:disabled) { background: #1749ae; }
+.trip-details .booking-date-step { font-size: 24px; line-height: 1; }
+.trip-details .booking-date-picker button:hover:not(:disabled) { background: var(--surface-hover); }
 .trip-details .booking-date-picker button:focus-visible { outline: 3px solid #77a5ff; outline-offset: 2px; }
 .trip-details .booking-date-picker button:disabled { cursor: default; opacity: 0.45; }
 .trip-details .booking-date-native {
@@ -342,10 +366,12 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
    the equivalent camera insets while CSS uses these values for presentation. */
 .mobile-layout {
   --sheet-collapsed-height: 92px;
-  --sheet-collapsed-context-height: 100px;
+  --sheet-collapsed-context-height: 120px;
   --sheet-expanded-height: 88dvh;
   --sheet-visible-height: var(--sheet-collapsed-height);
 }
+/* Room for the first-visit hint above the From field. */
+.mobile-layout:has(.intro) { --sheet-collapsed-height: 140px; }
 .mobile-layout.sheet-has-context {
   --sheet-visible-height: var(--sheet-collapsed-context-height);
 }
@@ -363,6 +389,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   width: 100%;
   height: var(--sheet-expanded-height);
   max-height: none;
+  gap: 0;
   padding: 0 0 env(safe-area-inset-bottom);
   overflow: hidden;
   border-radius: 16px 16px 0 0;
@@ -420,7 +447,12 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   display: block;
   padding: 0 16px 10px;
 }
-.mobile-layout .planner-fields .station-field ~ .station-field { margin-top: 8px; }
+.mobile-layout .sheet-expanded .planner-fields .station-field ~ .station-field { margin-top: 8px; }
+.mobile-layout .intro { padding: 0 16px 8px; }
+/* Suggestions end above the soft keyboard: 140px is the handle plus both fields. */
+.mobile-layout .station-field ul {
+  max-height: max(100px, calc(var(--visible-height, 100dvh) - 12dvh - 140px));
+}
 /* Swap no longer takes its own row (AN): it overlays the right edge, vertically
    centered across the two stacked fields, which end 52px early to make room. */
 .mobile-layout .sheet-expanded .planner-fields .station-field { margin-right: 52px; }
@@ -464,19 +496,20 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
   color: #B4C8F4;
 }
 .mobile-layout .sheet-context {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 0 16px 10px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--text-muted);
 }
+.mobile-layout .sheet-context p { margin: 0; }
+.mobile-layout .sheet-context button {
+  min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: #ffcc00; color: #003399; font: inherit; font-weight: 700; cursor: pointer;
+}
 .mobile-layout #planner-sheet-content {
-  display: flex;
   flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0 16px 16px;
   overflow-x: hidden;

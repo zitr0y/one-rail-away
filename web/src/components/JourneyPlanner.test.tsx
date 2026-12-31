@@ -92,8 +92,8 @@ describe("JourneyPlanner mobile sheet", () => {
 
   it("collapsed_bar_shows_only_the_active_origin_chooser_before_an_origin_exists", () => {
     render(<Harness armed="from" />);
-    expect(screen.getByPlaceholderText("Start from…")).toBeTruthy();
-    expect(screen.getByPlaceholderText("To… (or click the map)")
+    expect(screen.getByPlaceholderText("From: city or station")).toBeTruthy();
+    expect(screen.getByPlaceholderText("To: pick a start first")
       .closest<HTMLElement>(".station-field")?.hidden).toBe(true);
     expect(screen.queryByRole("group", { name: "Maximum trains" })).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
@@ -112,6 +112,21 @@ describe("JourneyPlanner mobile sheet", () => {
     expect(screen.getByRole("status").textContent).toContain("4 h · 2 trains");
   });
 
+  it("collapsed_route_line_opens_the_tapped_field_focused", () => {
+    render(<Harness armed="to" selected />);
+    fireEvent.click(screen.getByRole("button", { name: "Amsterdam Centraal" }));
+    expect(document.querySelector(".sheet-expanded")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "From" }));
+  });
+
+  it("shows_the_first_visit_hint_only_until_an_origin_is_chosen", () => {
+    render(<Harness />);
+    expect(screen.getByText("How far can you get by train?")).toBeTruthy();
+    cleanup();
+    render(<Harness selected />);
+    expect(screen.queryByText("How far can you get by train?")).toBeNull();
+  });
+
   it("collapsed_bar_shows_route_line_even_when_the_origin_chooser_is_rearmed", () => {
     render(<Harness armed="from" selected />);
     expect(screen.getByRole("button", { name: "Amsterdam Centraal" }).className).toBe("sheet-route-part");
@@ -124,7 +139,7 @@ describe("JourneyPlanner mobile sheet", () => {
     const from = screen.getByRole("button", { name: "Amsterdam Centraal" });
     const to = screen.getByRole("button", { name: "Paris Nord" });
     const selector = screen.getByRole("group", { name: "Maximum trains" });
-    const slider = screen.getByText("Max travel time:").closest("label")!;
+    const slider = screen.getByText("Travel time:").closest("label")!;
     const heading = screen.getByRole("heading", { name: "Amsterdam Centraal → Paris Nord" });
     expect(within(document.body).getByRole("button", { name: "Collapse journey planner" })).toBeTruthy();
     expect(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -139,7 +154,7 @@ describe("JourneyPlanner mobile sheet", () => {
     expect(screen.getByRole("button", { name: "Amsterdam Centraal" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Paris Nord" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Maximum trains" })).toBeTruthy();
-    expect(screen.getByText("Max travel time:")).toBeTruthy();
+    expect(screen.getByText("Travel time:")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Amsterdam Centraal → Paris Nord" })).toBeTruthy();
   });
 });

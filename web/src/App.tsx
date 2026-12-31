@@ -16,7 +16,7 @@ import { smoothedLookupFor } from "./lib/smoothPaths";
 import type { FeaturePick } from "./lib/pickfeature";
 import type { CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
-import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout } from "./lib/mobileLayout";
+import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout, useVisibleHeight } from "./lib/mobileLayout";
 import Header from "./components/Header";
 
 async function fetchCityReach(city: string, memberIds: string[]): Promise<ReachFile> {
@@ -49,6 +49,7 @@ export default function App() {
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
   const mobile = useMobileLayout();
+  useVisibleHeight();
   const [sheetState, setSheetState] = useState<SheetState>("collapsed");
   const previousMobile = useRef(mobile);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -320,6 +321,7 @@ export default function App() {
         armed={armed} mobile={mobile} sheetState={sheetState}
         collapsedSummary={collapsedSummary} onSheetStateChange={setSheetState}
         onSetOrigin={(option) => {
+          setSheetState("collapsed"); // mobile: show the map with the result
           if (option.kind === "city") selectCityOrigin(option.city, option.memberIds);
           else selectOrigin(option.station.id);
         }}

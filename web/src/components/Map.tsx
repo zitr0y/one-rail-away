@@ -40,7 +40,7 @@ const EMPTY = { type: "FeatureCollection", features: [] } as const;
  * file), plus the Trainline station list used for booking ids.
  */
 const DATA_ATTRIBUTION =
-  "Timetables: DB · SNCF · ÖBB · SBB · NS · Rejseplanen · FlixTrain · " +
+  "Timetable data: DELFI e.V. via GTFS.DE, CC BY 4.0 (modified) · SNCF · ÖBB · SBB · NS · Rejseplanen · FlixTrain · " +
   "CP – Comboios de Portugal · Trenitalia · Renfe · PKP PLK · " +
   "Stations: Trainline EU (ODbL)";
 const bucketColor = ["to-color", ["at", ["get", "bucket"], ["literal", BUCKET_COLORS]]];

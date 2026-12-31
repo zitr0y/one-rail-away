@@ -4,18 +4,22 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AboutDialog from "./AboutDialog";
-import { IN_USE, WANTED_COUNTRIES, WANTED_OPERATORS, DATA_SOURCES_URL } from "./aboutContent";
+import { DATA_CREDIT, IN_USE, WANTED_COUNTRIES, WANTED_OPERATORS, DATA_SOURCES_URL } from "./aboutContent";
+
+vi.mock("../lib/api", () => ({
+  api: { getMeta: () => Promise.resolve({ computed_at: "2026-12-28T03:43:50Z" }) },
+}));
 
 let container: HTMLDivElement;
 let root: Root;
 let onClose: ReturnType<typeof vi.fn<() => void>>;
 
-beforeEach(() => {
+beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   onClose = vi.fn<() => void>();
-  act(() => root.render(<AboutDialog onClose={onClose} />));
+  await act(async () => root.render(<AboutDialog onClose={onClose} />));
 });
 
 afterEach(() => {
@@ -38,6 +42,8 @@ describe("AboutDialog", () => {
     for (const s of IN_USE) expect(text).toContain(s.operator);
     for (const c of WANTED_COUNTRIES) expect(text).toContain(c);
     for (const o of WANTED_OPERATORS) expect(text).toContain(o.operator);
+    expect(text).toContain(DATA_CREDIT);
+    expect(text).toContain("Timetables as of 28 December 2026");
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(expect.arrayContaining(["/legal.html", "/privacy.html", DATA_SOURCES_URL]));
   });

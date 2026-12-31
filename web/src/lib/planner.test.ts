@@ -40,8 +40,8 @@ describe("destOptions", () => {
     const opts = destOptions(reach, stationsById, "ar", Infinity);
     expect(opts.map((o) => [o.station.id, o.group, o.disabled])).toEqual([
       ["arn", "Nonstop", false],
-      ["aar", "One stop", false], // needs 2 trains but still selectable
-      ["war", "One stop", false],
+      ["aar", "One stop (1 change)", false], // needs 2 trains but still selectable
+      ["war", "One stop (1 change)", false],
       ["bcn", "Not reachable", true], // not a destination at all → disabled
     ]);
   });
