@@ -4,7 +4,9 @@ Run by hand on a workstation: uv run python scripts/rail_tracks.py
 Reads the rail-only OSM extracts in data/osm (Geofabrik, ODbL).
 """
 
+import heapq
 import json
+from collections import Counter, defaultdict
 from itertools import pairwise
 from pathlib import Path
 
@@ -16,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web/public/rail-tracks.json"
 NO_TIMETABLE = {"great-britain", "romania"}  # tracks there would promise trains we don't have
 HIGH_SPEED_KMH = 200
-MIN_HIGH_SPEED_DEG = 0.35  # about 35 km; shorter scraps would break the colour into pieces
+MAX_GAP_DEG = 1.3  # about 110 km of slower track, usually through a city, is bridged
+MIN_HIGH_SPEED_DEG = 1.5  # about 130 km; shorter lonely stretches count as ordinary track
 MIN_ORDINARY_DEG = 0.05
 CELL = 0.008  # degrees, about 1 px at zoom 8: tracks closer than this are one line
 TOLERANCE = 0.004
@@ -73,6 +76,86 @@ def without_parallels(lines: list[LineString], taken: set) -> list[LineString]:
     return kept
 
 
+def pieces(tracks: list, joints: Counter) -> list[tuple]:
+    """Cut tracks at every point they share with another track."""
+    cut = []
+    for coords in tracks:
+        start = 0
+        for i in range(1, len(coords)):
+            if i == len(coords) - 1 or joints[coords[i]] > 1:
+                cut.append(tuple(coords[start : i + 1]))
+                start = i
+    return cut
+
+
+def fragments(lines: list[tuple]) -> dict[tuple, int]:
+    """Number of the connected high-speed stretch each end point belongs to. Works on
+    grid cells, so the two tracks of one line count as the same stretch."""
+    cells = {
+        (round(x / CELL), round(y / CELL))
+        for line in lines
+        for x, y in segmentize(LineString(line), CELL / 2).coords
+    }
+    number: dict[tuple, int] = {}
+    for first in cells:
+        if first in number:
+            continue
+        number[first] = len(number)
+        todo = [first]
+        while todo:
+            x, y = todo.pop()
+            for cell in ((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                if cell in cells and cell not in number:
+                    number[cell] = number[first]
+                    todo.append(cell)
+    return {
+        end: number[(round(end[0] / CELL), round(end[1] / CELL))]
+        for line in lines
+        for end in (line[0], line[-1])
+    }
+
+
+def bridges(fast: list[tuple], ordinary: list[tuple]) -> list[tuple]:
+    """Ordinary track that closes a short gap between two high-speed stretches."""
+    links = defaultdict(list)
+    for line in ordinary:
+        length = LineString(line).length
+        links[line[0]].append((line[-1], length, line))
+        links[line[-1]].append((line[0], length, line))
+    owner = fragments(fast)
+    distance = dict.fromkeys(owner, 0.0)
+    came_by: dict[tuple, tuple] = {}
+    queue = [(0.0, point) for point in owner]
+    heapq.heapify(queue)
+    while queue:
+        so_far, point = heapq.heappop(queue)
+        if so_far > distance[point]:
+            continue
+        for other, length, line in links[point]:
+            total = so_far + length
+            if total <= MAX_GAP_DEG and total < distance.get(other, MAX_GAP_DEG + 1):
+                distance[other] = total
+                owner[other] = owner[point]
+                came_by[other] = (point, line)
+                heapq.heappush(queue, (total, other))
+    best: dict[tuple, tuple] = {}
+    for line in ordinary:
+        a, b = line[0], line[-1]
+        if a in owner and b in owner and owner[a] != owner[b]:
+            total = distance[a] + LineString(line).length + distance[b]
+            pair = tuple(sorted((owner[a], owner[b])))
+            if total <= MAX_GAP_DEG and total < best.get(pair, (MAX_GAP_DEG + 1,))[0]:
+                best[pair] = (total, line)
+    found = []
+    for _, line in best.values():
+        found.append(line)
+        for point in (line[0], line[-1]):
+            while point in came_by:
+                point, step = came_by[point]
+                found.append(step)
+    return found
+
+
 def feature(lines: list[LineString], min_length: float, fast: bool) -> dict:
     coords = [
         [[round(x, 3), round(y, 3)] for x, y in line.simplify(TOLERANCE).coords]
@@ -93,12 +176,21 @@ def main() -> None:
             f, o = read_tracks(path)
             fast += f
             ordinary += o
-    fast_lines = merged(fast)
-    ordinary += [list(x.coords) for x in fast_lines if x.length < MIN_HIGH_SPEED_DEG]
+    joints = Counter(point for coords in fast + ordinary for point in set(coords))
+    fast_pieces, ordinary_pieces = pieces(fast, joints), pieces(ordinary, joints)
+    fast_pieces += bridges(fast_pieces, ordinary_pieces)
+    stretch = fragments(fast_pieces)
+    lengths: Counter = Counter()
+    for line in merged(fast_pieces):
+        lengths[stretch[line.coords[0]]] += line.length / 2  # two parallel tracks
+    fast_lines = merged([x for x in fast_pieces if lengths[stretch[x[0]]] >= MIN_HIGH_SPEED_DEG])
     taken: set = set()
-    fast_kept = without_parallels([x for x in fast_lines if x.length >= MIN_HIGH_SPEED_DEG], taken)
-    ordinary_kept = without_parallels(merged(ordinary), taken)
-    features = [feature(ordinary_kept, MIN_ORDINARY_DEG, False), feature(fast_kept, 0, True)]
+    fast_kept = merged(without_parallels(fast_lines, taken))
+    ordinary_kept = without_parallels(merged(ordinary + fast), taken)
+    features = [
+        feature(ordinary_kept, MIN_ORDINARY_DEG, False),
+        feature(fast_kept, MIN_ORDINARY_DEG, True),
+    ]
     OUT.write_text(
         json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
     )

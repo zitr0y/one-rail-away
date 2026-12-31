@@ -92,6 +92,7 @@
 "sncf:StopArea:OCE80160432" = "db_fern@Hauptbahnhof~50.972,11.037"   # Erfurt Hbf
 "pkp:145422" = "db_fern@Hauptbahnhof~50.972,11.037"   # Erfurt Hauptbahnhof (db_fern names it bare "Hauptbahnhof"; renamed after merge)
 "ns:stoparea:482359" = "8814001"                   # Brussel-Zuid -> Bruxelles Midi
+"ns@Brussel-Noord" = "db_fern@Bruxelles-Nord"
 "sncf:StopArea:OCE87193003" = "db_fern@Forbach(F)"   # Forbach(F)
 "sncf:StopArea:OCE87745000" = "8774500"            # Bellegarde(-sur-Valserine) (sbb UIC)
 "sbb:Parentch:1:sloid:6302" = "db_fern@St. Gallen(CH)"   # St. Gallen

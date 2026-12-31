@@ -204,7 +204,7 @@ export default function JourneyPlanner(props: Props) {
           )}
         </div>
         {!origin && (
-          <p className="hint">Orange lines: high-speed track, 200 km/h or faster.</p>
+          <p className="hint">Orange lines: main high-speed routes.</p>
         )}
         {props.bus && (
           <p className="hint">

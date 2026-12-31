@@ -38,6 +38,16 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
 
 ## Results
 
-- Tasks 1 and 2 done 2026-12-31: `rail-tracks.json` is 239 KB compressed, 343 web tests pass.
-- Still open: some big cities have no name at the first zoom level (Hannover, Cologne), because the base map leaves them
-  out there. The track file is from July extracts; rerun the script to refresh it.
+- Tasks 1 and 2 done 2026-12-31. `rail-tracks.json` is 238 KB compressed. High-speed stretches are joined along the real
+  track where the gap is under about 110 km; lonely stretches under about 130 km count as ordinary track. The file is
+  from July extracts; rerun the script to refresh it.
+- Names come from our own stations, beside the dot and above everything (Aaron). From zoom 9 they are full station names.
+- FlixBus lines, stops, switch and mascot are FlixBus green (Aaron).
+- The web server never compressed the site's files, because it didn't trust the proxy: app script 1,300 → 427 KB.
+- Found on the way: NS renamed its trains for 2027 ("Intercity" → "IC28"), so the filter dropped almost all Dutch trains.
+  Fixed, NL 25 → 147 stations; Eurocity Direct and AVE Euromed added too. The refresh now warns when a country loses
+  over 30% of its stations.
+
+## Next, in this order
+
+Task 3 (station pages) needs its own short design first, then 4, 5 and 6.
