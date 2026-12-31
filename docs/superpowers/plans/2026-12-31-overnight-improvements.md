@@ -24,8 +24,8 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | merged |
 | 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | merged: full routing doesn't fit, one feeder hop does |
 | 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | running (Opus) |
-| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | running (Opus) |
-| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | running with 7 |
+| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | merged |
+| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | merged |
 | 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
 | 11 | Backend audit fixes | `pipeline/`, `server/app.py` | running (Opus) |
