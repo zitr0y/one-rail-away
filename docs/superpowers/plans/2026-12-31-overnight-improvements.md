@@ -20,12 +20,12 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 |---|------|-------|--------|
 | 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py` | merged |
 | 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | tests, `.github/`, `scripts/` | merged |
-| 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | running (Opus) |
+| 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | merged |
 | 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | merged |
 | 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | running (Gemini) |
-| 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | after 3 |
-| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | after 3 |
-| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | after 3 |
+| 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | running (Opus) |
+| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | running (Opus) |
+| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | running with 7 |
 | 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
 | 11 | Backend audit fixes | `pipeline/`, `server/app.py` | running (Opus) |
@@ -50,9 +50,12 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
 - Never put live feed ids in tests or config: feed ids change on every refresh.
 - Tests: `uv run pytest -q <files>`; web: `cd web && npm ci && npx vitest run && npm run build`. No screenshots.
 - Raw data and graph (read-only, never write there): `/home/aaron/Projects/personal/de-trains-speed-map/data/{raw,graph,out}`.
+- Keep checks quick without skipping any: run independent ones (tests, lint, build) side by side in one command, and write
+  measuring scripts that finish in about a minute unless a reliable answer needs longer.
 - Commit in small steps with conventional messages and no attribution lines. Final report: at most 150 words with what changed, numbers, what stays open.
 - Time box: 45 minutes. At the limit commit what works and report.
 
 ## Results
 
 - Task 1: local data 2608 -> 2548 stations, cross-feed pairs under 400 m 67 -> 3; all 60 merges read by hand, none wrong.
+- Task 3: 15 of 15 audit findings confirmed and fixed; web tests 259 -> 281 (with task 4).
