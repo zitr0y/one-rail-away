@@ -1,13 +1,18 @@
 // Data-palette and theme colors.
 // Spec: docs/superpowers/specs/2026-07-11-branding-design.md §Color tokens.
 
-/** Viridis-reversed data palette — validated for CVD separation (worst adjacent
- *  ΔE 24.6 deutan). Consumed by Map.tsx bucket expression and the TimeSlider
- *  gradient legend. */
-export const BUCKET_COLORS = ["#FDE725", "#35B779", "#31688E", "#440154"] as const;
-// TUNING POINT: bucket-0 yellow (#FDE725) is ~1.2:1 against cream land (#F2EFE9).
-// Resolve at implementation with either a slightly deepened yellow or a hairline
-// dark casing on bucket-0 lines only — judged on the real map by the user.
+/** Travel-time colours, short to long, for the map and the slider legend. One
+ *  lightness ramp per theme so every step stays visible on its background and
+ *  distinguishable for colour-blind users (checked in colors.test.ts). */
+export const BUCKET_COLORS = {
+  light: ["#F2B200", "#2FA58A", "#2C6FA6", "#4B1D78"],
+  dark: ["#FFD84A", "#6ECFC2", "#3A7BE8", "#8F3B8A"],
+} as const;
+
+/** MapLibre colour expression for features with a `bucket` property. */
+export function bucketColorExpression(theme: "light" | "dark") {
+  return ["to-color", ["at", ["get", "bucket"], ["literal", BUCKET_COLORS[theme]]]];
+}
 
 export interface ThemeTokens {
   stationDot: string;

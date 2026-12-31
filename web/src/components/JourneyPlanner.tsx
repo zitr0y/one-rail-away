@@ -3,12 +3,14 @@ import StationField from "./StationField";
 import TripDetails from "./TripDetails";
 import StopToggle from "./StopToggle";
 import TimeSlider from "./TimeSlider";
+import SmallStationsSwitch from "./SmallStationsSwitch";
 import { api } from "../lib/api";
 import type { CityLookup } from "../lib/cities";
 import { cityOptions, destOptions, swapEnabled, toEnabled, toFieldOptions } from "../lib/planner";
 import type { MaxTrains } from "../lib/geojson";
 import type { CityGroups, Destination, ReachFile, Station } from "../lib/types";
 import type { FieldOption } from "../lib/planner";
+import type { Theme } from "../lib/theme";
 import { sheetStateAfterGesture, type SheetState } from "../lib/mobileLayout";
 
 interface Props {
@@ -32,6 +34,9 @@ interface Props {
   onArm: (f: "from" | "to") => void;
   onMaxTrains: (v: MaxTrains) => void;
   onMaxMinutes: (v: number) => void;
+  theme: Theme;
+  smallStations: boolean;
+  onSmallStations: (show: boolean) => void;
   mobile: boolean;
   sheetState: SheetState;
   collapsedSummary: string | null;
@@ -175,7 +180,8 @@ export default function JourneyPlanner(props: Props) {
       <div id="planner-sheet-content" hidden={collapsed}>
         <div className="planner-divider" />
         <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
-        <TimeSlider value={maxMinutes} onChange={props.onMaxMinutes} />
+        <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
+        <SmallStationsSwitch checked={props.smallStations} onChange={props.onSmallStations} />
 
         {origin && destination && dest && (
           <>

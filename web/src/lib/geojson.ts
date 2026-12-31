@@ -28,6 +28,12 @@ export function timeBucket(min: number): 0 | 1 | 2 | 3 {
   return 3;
 }
 
+/** Every station a journey touches: stops on the way, ends and changes. */
+export function journeyStopIds(j: Journey): string[] {
+  return [...new Set(j.legs.flatMap((leg) => isTrainLeg(leg)
+    ? [leg.from, ...(leg.via ?? []), leg.to] : [leg.from_id, leg.to_id]))];
+}
+
 /** Coordinates of the stations where a selected journey changes legs. */
 export function transferPoints(
   journey: Journey, stationsById: Map<string, Station>,
@@ -142,13 +148,13 @@ export function journeyLegPaths(
  *  reach-lines layer (backlog X). Each stop-to-stop hop is drawn exactly once,
  *  so a multi-stop train reads as one trunk threading its stops instead of a
  *  per-destination fan. A shared segment takes the bucket of the fastest
- *  journey through it and the width class (trains) of the most direct one. */
+ *  journey through it; `weight` counts the destinations it serves. */
 export function segmentsGeoJSON(
   shownList: ShownEntry[], stationsById: Map<string, Station>,
   hopGeometry: HopGeometryLookup | null,
 ): FC<LineString> {
   const best = new Map<string, {
-    coords: [number, number][]; duration_min: number; trains: number; frequency_class: string;
+    coords: [number, number][]; duration_min: number; weight: number; frequency_class: string;
   }>();
   for (const { d, j } of shownList) {
     for (const leg of j.legs) {
@@ -157,12 +163,12 @@ export function segmentsGeoJSON(
         const prev = best.get(segment.key);
         if (!prev) {
           best.set(segment.key, {
-            coords: segment.coords, duration_min: j.duration_min, trains: j.trains,
+            coords: segment.coords, duration_min: j.duration_min, weight: 1,
             frequency_class: frequencyClass(d),
           });
         } else {
           prev.duration_min = Math.min(prev.duration_min, j.duration_min);
-          prev.trains = Math.min(prev.trains, j.trains);
+          prev.weight += 1;
           // A shared trunk stays visually dominant when any frequent route uses it.
           if (frequencyClass(d) === "frequent") prev.frequency_class = "frequent";
         }
@@ -175,7 +181,7 @@ export function segmentsGeoJSON(
       type: "Feature",
       geometry: { type: "LineString", coordinates: s.coords },
       properties: {
-        id: key, bucket: timeBucket(s.duration_min), trains: s.trains,
+        id: key, bucket: timeBucket(s.duration_min), weight: s.weight,
         frequency_class: s.frequency_class,
       },
     });

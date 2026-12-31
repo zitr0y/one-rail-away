@@ -89,7 +89,7 @@ const stations: Station[] = [
 
 const baseProps: ComponentProps<typeof MapView> = {
   stations, reach: null, maxTrains: 1, maxMinutes: Infinity, selectedDest: null, theme: "light",
-  cityGroups: {}, armed: "from", hopGeometry: null, onStationClick: () => {},
+  cityGroups: {}, armed: "from", smallStations: false, onStationClick: () => {},
   onSelectCityOrigin: () => {}, onEmptyClick: () => {},
   mobile: false, sheetState: "collapsed", sheetHasContext: false,
 };
@@ -132,6 +132,33 @@ describe("MapView station sources", () => {
     expect(stars.features).toHaveLength(1); // the capital
 
     act(() => root.unmount());
+  });
+
+  it("hides a small station until it is switched on, chosen or on the chosen journey", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const station = (id: string, lon: number, n_routes: number) =>
+      ({ id, name: id, lat: 50, lon, country: "DE", has_reach: true, n_routes });
+    const line = [station("hub", 8, 50), station("small", 8.2, 1), station("far", 12, 30)];
+    const reach = { origin: "hub", computed_at: "", sample_date: "", destinations: ["small", "far"]
+      .map((to) => ({ id: to, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 60, legs: [
+        { train: "", dep: "", arr: "", from: "hub", to, via: to === "far" ? ["small"] : [] },
+      ] }] })) };
+    const ids = (source: string) => (sources.get(source)!.setData.mock.calls.at(-1)![0] as
+      { features: { properties: { id: string } }[] }).features.map((f) => f.properties.id);
+    const root = renderMap({ stations: line, reach });
+    act(() => handlers["load"]());
+    const show = (props: Partial<ComponentProps<typeof MapView>>) => act(() => root.render(
+      <MapView {...baseProps} stations={line} reach={reach} {...props} />));
+    expect(ids("all-stations")).toEqual(["hub", "far"]);
+    expect(ids("reach-dots")).toEqual(["far"]);
+    expect(ids("reach-segments")).toEqual(["far|hub"]);
+    for (const props of [{ selectedDest: "small" }, { selectedDest: "far" }, { smallStations: true }]) {
+      show(props);
+      expect(ids("all-stations")).toContain("small");
+      expect(ids("reach-dots")).toContain("small");
+    }
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   it("applies a theme that was toggled before the map loaded", () => {
@@ -179,7 +206,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={null} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -193,7 +220,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -207,7 +234,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -219,7 +246,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={null} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -232,7 +259,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -247,7 +274,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachB} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 hopGeometry={null} onStationClick={onStationClick}
+                 smallStations={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -287,7 +314,7 @@ describe("MapView station sources", () => {
     const commonProps = {
       stations, reach: null, maxTrains: 1 as const, maxMinutes: Infinity,
       selectedDest: null, theme: "light" as const, cityGroups: {}, armed: "from" as const,
-      hopGeometry: null, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {},
+      smallStations: false, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {},
     };
 
     act(() => {

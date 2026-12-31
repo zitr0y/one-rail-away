@@ -2,78 +2,48 @@
 // Spec: docs/superpowers/specs/2026-07-11-dots-clustering-design.md §2–4.
 
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { StationOpacityExpression } from "./highlight";
 
 /**
- * Data-driven circle-radius for the grey all-stations layer, driven by
- * n_routes = distinct train routes calling at the station (hub value).
- * Calibrated on the 2026-07-11 build: p50=3, p90=16, p99=42, max=74 —
- * most dots stay small (p50 -> ~2.9px), only true hubs reach 8px.
+ * Hub value 0–1 from n_routes = distinct train routes calling at the station
+ * (July 2026: p50=3, p90=16, p99=42, max=74).
  */
-export function dotRadiusExpression(): ExpressionSpecification {
-  return [
-    "interpolate",
-    ["linear"],
-    ["sqrt", ["max", ["get", "n_routes"], 0]],
-    0, 2,
-    2, 2.6,
-    4, 4.5,
-    Math.sqrt(74), 9,
-  ] as ExpressionSpecification;
-}
+const HUB = ["min", 1, ["sqrt", ["/", ["get", "n_routes"], 74]]];
 
-/**
- * Fade low-connection stations out at continental zoom levels, then reveal
- * them as the map closes in. TUNING POINTS: 150 / 50 / 10 destinations and
- * zoom 4 / 5.5 / 7 / 9 were chosen to leave only major hubs at a glance.
- * Capital stars and reach dots have separate layers and remain visible.
- */
-export function stationDotOpacityByZoom(): ExpressionSpecification {
+/** Circle radius growing with zoom; each stop is [zoom, px at an ordinary
+ *  stop, px at the biggest hub]. MapLibre only accepts `zoom` as the input of
+ *  the outermost interpolate, so the hub scale is nested per zoom stop. */
+function radiusByZoom(stops: [number, number, number][]): ExpressionSpecification {
   return [
     "interpolate", ["linear"], ["zoom"],
-    4, ["step", ["get", "n_dest"], 0, 150, 0.7],
-    5.5, ["step", ["get", "n_dest"], 0, 50, 0.7],
-    7, ["step", ["get", "n_dest"], 0, 10, 0.7],
-    9, 0.7,
-  ] as ExpressionSpecification;
+    ...stops.flatMap(([zoom, small, hub]) =>
+      [zoom, ["interpolate", ["linear"], HUB, 0, small, 1, hub]]),
+  ] as unknown as ExpressionSpecification;
 }
 
-/**
- * Combine zoom decluttering with the reach/journey highlight without nesting
- * `zoom` below another expression. MapLibre only accepts `zoom` as the input
- * to the outermost step or interpolate expression, so each zoom stop gets its
- * own zoom-free id match instead of multiplying the whole interpolation.
- */
-export function allStationOpacityExpression(
-  alwaysVisibleIds: string[],
-  fallbackOpacity: StationOpacityExpression,
-): ExpressionSpecification {
-  const opacityByZoom = stationDotOpacityByZoom();
-  if (alwaysVisibleIds.length === 0) return opacityByZoom;
-
-  return opacityByZoom.map((part, index) => {
-    // An interpolate expression has stop/output pairs starting at index 3;
-    // outputs are therefore the even indexes from 4 onward.
-    if (index < 4 || index % 2 !== 0) return part;
-    return [
-      "match", ["get", "id"], alwaysVisibleIds, 0.7,
-      ["*", part, fallbackOpacity],
-    ];
-  }) as ExpressionSpecification;
+/** Plain station dots: quiet specks from afar, clear targets close up. */
+export function dotRadiusExpression(): ExpressionSpecification {
+  return radiusByZoom([[4, 1, 5], [6, 1.8, 7], [9, 4.5, 11]]);
 }
 
-/**
- * Reach-destination dots share the hub scale but keep a higher floor so small
- * destinations stay clickable (they sit above the all-stations layer).
- */
+/** Reachable stations sit above the plain dots, so they are slightly larger. */
 export function reachDotRadiusExpression(): ExpressionSpecification {
+  return radiusByZoom([[4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);
+}
+
+/** The ring that separates touching dots: a hairline from afar. */
+export function dotStrokeWidthExpression(): ExpressionSpecification {
+  return ["interpolate", ["linear"], ["zoom"], 4, 0.4, 6, 0.8, 9, 2];
+}
+
+/** Line width from the number of destinations a stretch serves (1 to about
+ *  1000), so main corridors stand out from branches. */
+export function lineWidthExpression(): ExpressionSpecification {
+  const byWeight = (branch: number, trunk: number) =>
+    ["interpolate", ["linear"], ["ln", ["get", "weight"]], 0, branch, 6, trunk];
   return [
-    "interpolate",
-    ["linear"],
-    ["sqrt", ["max", ["get", "n_routes"], 0]],
-    0, 4.5,
-    Math.sqrt(74), 9,
-  ] as ExpressionSpecification;
+    "interpolate", ["linear"], ["zoom"],
+    4, byWeight(1.2, 4), 6, byWeight(1.5, 5.5), 9, byWeight(2, 8),
+  ] as unknown as ExpressionSpecification;
 }
 
 /**

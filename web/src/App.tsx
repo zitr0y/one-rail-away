@@ -10,10 +10,10 @@ import { api, latestOnly } from "./lib/api";
 import { buildCityLookup } from "./lib/cities";
 import { unionReach } from "./lib/cityunion";
 import { initialMaxTrains, type MaxTrains } from "./lib/geojson";
-import { smoothedLookupFor } from "./lib/smoothPaths";
 import type { FeaturePick } from "./lib/pickfeature";
 import type { CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
+import { useSmallStations } from "./lib/smallStations";
 import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout } from "./lib/mobileLayout";
 import Header from "./components/Header";
 
@@ -31,6 +31,7 @@ export default function App() {
   const [selectedDest, setSelectedDest] = useState<string | null>(null);
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
+  const [smallStations, setSmallStations] = useSmallStations();
   const mobile = useMobileLayout();
   const [sheetState, setSheetState] = useState<SheetState>("collapsed");
   const previousMobile = useRef(mobile);
@@ -43,16 +44,6 @@ export default function App() {
 
   const stationsById = useMemo(() => new Map(stations.map((s) => [s.id, s])), [stations]);
   const cities = useMemo(() => buildCityLookup(cityGroups), [cityGroups]);
-
-  // Smoothed hop geometry (backlog I): derived from the FULL reach file so
-  // the 1/2/3-trains and time filters hide lines but never reshape them.
-  // Memoized per reach identity (useMemo here + WeakMap in smoothedLookupFor)
-  // so filter/selection churn never recomputes. Never throws — a malformed
-  // reach file degrades to straight lines.
-  const hopGeometry = useMemo(
-    () => (reach ? smoothedLookupFor(reach, stationsById) : null),
-    [reach, stationsById],
-  );
 
   const loadStations = useCallback(() => {
     setStationsFailed(false);
@@ -229,8 +220,8 @@ export default function App() {
   return (
     <div className={appLayoutClassName(mobile, sheetState, hasContext)}>
       <MapView stations={stations} reach={reach} maxTrains={maxTrains} maxMinutes={filterMinutes}
-               selectedDest={selectedDest} theme={theme}
-               cityGroups={cityGroups} armed={armed} hopGeometry={hopGeometry}
+               selectedDest={selectedDest} theme={theme} smallStations={smallStations}
+               cityGroups={cityGroups} armed={armed}
                onStationClick={onStationClick} onSelectCityOrigin={selectCityOrigin}
                onEmptyClick={onEmptyClick} mobile={mobile}
                sheetState={sheetState} sheetHasContext={hasContext} />
@@ -254,6 +245,9 @@ export default function App() {
         onArm={setActiveField}
         onMaxTrains={setMaxTrains}
         onMaxMinutes={setMaxMinutes}
+        theme={theme}
+        smallStations={smallStations}
+        onSmallStations={setSmallStations}
       />
       <MessageArea message={message} />
       {aboutOpen && <AboutDialog onClose={closeAbout} />}

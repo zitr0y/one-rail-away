@@ -187,15 +187,15 @@ describe("linesGeoJSON per-leg splitting", () => {
 describe("segmentsGeoJSON", () => {
   it("draws each physical stop-to-stop segment exactly once (backlog X)", () => {
     // reach has A→C via B (120 min) and A→C via B then C→D (240 min): the shared
-    // A–B and B–C hops must appear once, tagged with the fastest/most-direct user.
+    // A–B and B–C hops must appear once, tagged with the fastest user and the number of users.
     const fc = segmentsGeoJSON(shown(reach, 3, Infinity), stationsById, null);
     expect(fc.features.map((f) => f.properties.id).sort()).toEqual(["A|B", "B|C", "C|D"]);
     const ab = fc.features.find((f) => f.properties.id === "A|B")!;
     expect(ab.properties.bucket).toBe(timeBucket(120)); // fastest journey through it
-    expect(ab.properties.trains).toBe(1);               // most direct journey through it
+    expect(ab.properties.weight).toBe(2);               // both destinations use it
     const cd = fc.features.find((f) => f.properties.id === "C|D")!;
     expect(cd.properties.bucket).toBe(timeBucket(240));
-    expect(cd.properties.trains).toBe(2);
+    expect(cd.properties.weight).toBe(1);
   });
 
   it("respects the train budget and max-minutes filters like linesGeoJSON", () => {

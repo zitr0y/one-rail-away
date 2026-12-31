@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StyleSpecification } from "maplibre-gl";
+import { BUCKET_COLORS } from "./colors";
 import { mergeCustomStyle } from "./themeswap";
 
 function fakePrevious(): StyleSpecification {
@@ -25,6 +26,7 @@ function fakePrevious(): StyleSpecification {
         paint: { "circle-color": "#003399", "circle-opacity": 0.25 } },
       { id: "reach-dots", type: "circle", source: "reach-dots",
         paint: { "circle-stroke-color": "#F2EFE9" } },
+      { id: "origin-dot", type: "circle", source: "all-stations", paint: {} },
       { id: "capital-stars", type: "symbol", source: "capitals", layout: {} },
       { id: "transfer-points", type: "symbol", source: "transfer-points",
         layout: { "icon-image": "stop-sign-icon", "icon-allow-overlap": true } },
@@ -57,11 +59,11 @@ describe("mergeCustomStyle", () => {
     expect((merged.sources.openmaptiles as { url: string }).url).toBe("https://new-basemap");
   });
 
-  it("appends the seven custom layers after the basemap layers, in order", () => {
+  it("appends the custom layers after the basemap layers, in order", () => {
     const merged = mergeCustomStyle(fakePrevious(), fakeNext(), "dark");
     expect(merged.layers.map((l) => l.id)).toEqual([
       "background", "coverage-veil", "reach-lines", "reach-lines-selected",
-      "all-stations", "reach-dots", "capital-stars", "transfer-points",
+      "all-stations", "reach-dots", "origin-dot", "capital-stars", "transfer-points",
     ]);
   });
 
@@ -76,6 +78,10 @@ describe("mergeCustomStyle", () => {
     expect(veil.paint["fill-opacity"]).toBe(0.5);
     const dots = byId.get("reach-dots") as { paint: Record<string, unknown> };
     expect(dots.paint["circle-stroke-color"]).toBe("#101C36");
+    expect(JSON.stringify(dots.paint["circle-color"])).toContain(BUCKET_COLORS.dark[0]);
+    const lines = byId.get("reach-lines") as { paint: Record<string, unknown> };
+    expect(JSON.stringify(lines.paint["line-color"])).toContain(BUCKET_COLORS.dark[0]);
+    expect(lines.paint["line-opacity"]).toBe(0.05);
     // transfer-points is a fixed-colour stop-sign symbol; carried across the
     // swap without retinting, its icon layout preserved.
     const transfers = byId.get("transfer-points") as { layout: Record<string, unknown> };

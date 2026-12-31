@@ -53,6 +53,7 @@ function Harness({
       onSetOrigin={vi.fn()} onClearOrigin={vi.fn()} onSetDest={vi.fn()}
       onClearDest={vi.fn()} onSwap={vi.fn()} onArm={vi.fn()}
       onMaxTrains={vi.fn()} onMaxMinutes={vi.fn()}
+      theme="light" smallStations={false} onSmallStations={vi.fn()}
     />
   );
 }

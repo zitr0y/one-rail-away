@@ -1,12 +1,12 @@
 import maplibregl from "maplibre-gl";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
-  destinationsGeoJSON, segmentsGeoJSON, selectedLineGeoJSON, shown, bestJourney, journeyLegPaths,
-  transferPoints, type MaxTrains, type HopGeometryLookup,
+  destinationsGeoJSON, journeyStopIds, segmentsGeoJSON, selectedLineGeoJSON, shown, bestJourney, journeyLegPaths,
+  transferPoints, type MaxTrains,
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
 import { riderSvg } from "../lib/ridersvg";
-import { BUCKET_COLORS, themeTokens } from "../lib/colors";
+import { bucketColorExpression, themeTokens } from "../lib/colors";
 import { mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { cityForStation } from "../lib/cities";
@@ -21,12 +21,14 @@ import { api } from "../lib/api";
 import {
   dotRadiusExpression,
   reachDotRadiusExpression,
+  dotStrokeWidthExpression,
+  lineWidthExpression,
   starSizeExpression,
-  stationDotOpacityByZoom,
-  allStationOpacityExpression,
   drawStarIcon,
   drawStopSignIcon,
 } from "../lib/dots";
+import { hiddenStations, overviewReach, type HiddenStations } from "../lib/smallStations";
+import { smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, ReachFile, Station } from "../lib/types";
@@ -43,7 +45,6 @@ const DATA_ATTRIBUTION =
   "Timetables: DB · SNCF · ÖBB · SBB · NS · Rejseplanen · FlixTrain · " +
   "CP – Comboios de Portugal · Trenitalia · Renfe · PKP PLK · " +
   "Stations: Trainline EU (ODbL)";
-const bucketColor = ["to-color", ["at", ["get", "bucket"], ["literal", BUCKET_COLORS]]];
 
 /**
  * Stock AttributionControl auto-expands (adds "maplibregl-compact-show") from
@@ -60,6 +61,17 @@ class CollapsedAttributionControl extends maplibregl.AttributionControl {
   };
 }
 
+function stationPoints(stations: Station[]) {
+  return {
+    type: "FeatureCollection",
+    features: stations.map((s) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+      properties: { id: s.id, name: s.name, n_routes: s.n_routes ?? 0 },
+    })),
+  };
+}
+
 interface Props {
   stations: Station[];
   reach: ReachFile | null;
@@ -67,9 +79,9 @@ interface Props {
   maxMinutes: number;
   selectedDest: string | null;
   theme: Theme;
+  smallStations: boolean;
   cityGroups: CityGroups;
   armed: "from" | "to";
-  hopGeometry: HopGeometryLookup | null;
   onStationClick: (pick: FeaturePick) => void;
   onSelectCityOrigin: (city: string, memberIds: string[]) => void;
   onEmptyClick: () => void;
@@ -86,6 +98,29 @@ export default function MapView(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
   const lastEasedOriginId = useRef<string | null>(null);
+
+  const { stations, reach, smallStations, selectedDest, maxTrains, maxMinutes } = props;
+  const stationsById = useMemo(() => new Map(stations.map((s) => [s.id, s])), [stations]);
+  const hidden = useMemo<HiddenStations>(
+    () => (smallStations ? new Map() : hiddenStations(stations)), [stations, smallStations]);
+  // The base lines are drawn from a copy without the hidden stations; the
+  // selected line and the mascot always follow the journey's real stops.
+  const overview = useMemo(
+    () => reach && overviewReach(reach, hidden, stationsById), [reach, hidden, stationsById]);
+  const overviewGeometry = useMemo(
+    () => overview && smoothedLookupFor(overview, stationsById), [overview, stationsById]);
+  const journey = useMemo(() => {
+    const dest = reach?.destinations.find((d) => d.id === selectedDest);
+    return dest ? bestJourney(dest, maxTrains, maxMinutes) : null;
+  }, [reach, selectedDest, maxTrains, maxMinutes]);
+  // Curves always come from the full reach file: the filters hide lines but
+  // never reshape them. The real stops are only needed once a line is selected.
+  const journeyGeometry = useMemo(
+    () => reach && selectedDest ? smoothedLookupFor(reach, stationsById) : null,
+    [reach, selectedDest, stationsById]);
+  const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
+  const view = useRef({ stationsById, hidden, overview, overviewGeometry, journeyStops, journeyGeometry });
+  view.current = { stationsById, hidden, overview, overviewGeometry, journeyStops, journeyGeometry };
 
   useEffect(() => {
     const coveragePromise = api.getCoverage();
@@ -105,6 +140,7 @@ export default function MapView(props: Props) {
     }));
     m.on("load", () => {
       const tokens = themeTokens(propsRef.current.theme);
+      const bucketColor = bucketColorExpression(propsRef.current.theme);
       m.addSource("all-stations", { type: "geojson", data: EMPTY as never });
       m.addSource("reach-lines", { type: "geojson", data: EMPTY as never });
       // Timetable credits ride on the source that draws the reach lines, so
@@ -133,10 +169,10 @@ export default function MapView(props: Props) {
       // per-destination lines from "reach-lines" so its filter-by-id still works.
       m.addLayer({
         id: "reach-lines", type: "line", source: "reach-segments",
-        layout: { "line-cap": "round", "line-join": "round" },
+        layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["get", "weight"] },
         paint: {
           "line-color": bucketColor as never,
-          "line-width": ["case", ["==", ["get", "trains"], 1], 2.5, 1.5] as never,
+          "line-width": lineWidthExpression(),
           "line-opacity": baseLineOpacity(false),
           // Dash patterns must be ["literal", …]: a bare array reads as an
           // expression, and MapLibre rejects the whole layer at addLayer time.
@@ -161,15 +197,25 @@ export default function MapView(props: Props) {
       m.addLayer({
         id: "all-stations", type: "circle", source: "all-stations",
         paint: {
-          "circle-radius": dotRadiusExpression() as never,
-          "circle-color": tokens.stationDot, "circle-opacity": stationDotOpacityByZoom() as never,
+          "circle-radius": dotRadiusExpression(),
+          "circle-color": tokens.stationDot, "circle-opacity": 0.6,
         },
       });
       m.addLayer({
         id: "reach-dots", type: "circle", source: "reach-dots",
+        layout: { "circle-sort-key": ["get", "n_routes"] }, // hubs on top
         paint: {
-          "circle-radius": reachDotRadiusExpression() as never, "circle-color": bucketColor as never,
-          "circle-stroke-width": 1, "circle-stroke-color": tokens.reachDotStroke,
+          "circle-radius": reachDotRadiusExpression(), "circle-color": bucketColor as never,
+          "circle-stroke-width": dotStrokeWidthExpression(),
+          "circle-stroke-color": tokens.reachDotStroke,
+        },
+      });
+      m.addLayer({
+        id: "origin-dot", type: "circle", source: "all-stations",
+        filter: selectedLineFilter(null) as never,
+        paint: {
+          "circle-radius": 7, "circle-color": "#FFCC00",
+          "circle-stroke-width": 3, "circle-stroke-color": tokens.stationDot,
         },
       });
       // A theme swap can drop runtime images; MapLibre asks for them again here.
@@ -328,7 +374,9 @@ export default function MapView(props: Props) {
       // and props that already arrived (stations resolve before remote tiles
       // on a warm cache) never re-fire those effects after load.
       syncData();
+      syncReachDots();
       syncStations();
+      syncCapitals();
       syncSelectedLine();
       syncHighlight();
       syncTransfers();
@@ -390,21 +438,16 @@ export default function MapView(props: Props) {
   function syncData() {
     const m = map.current;
     if (!m) return;
-    const { stations, reach, maxTrains, maxMinutes, hopGeometry } = propsRef.current;
-    const byId = new Map(stations.map((s) => [s.id, s]));
-    const shownList = reach ? shown(reach, maxTrains, maxMinutes) : [];
+    const { reach, maxTrains, maxMinutes } = propsRef.current;
+    const { stationsById, overview, overviewGeometry } = view.current;
+    (m.getSource("reach-segments") as maplibregl.GeoJSONSource).setData((overview
+      ? segmentsGeoJSON(shown(overview, maxTrains, maxMinutes), stationsById, overviewGeometry)
+      : EMPTY) as never);
 
-    (m.getSource("reach-segments") as maplibregl.GeoJSONSource).setData(
-      reach
-        ? (segmentsGeoJSON(shownList, byId, hopGeometry) as never)
-        : (EMPTY as never));
-    (m.getSource("reach-dots") as maplibregl.GeoJSONSource).setData(
-      reach ? (destinationsGeoJSON(shownList, byId) as never) : (EMPTY as never));
-    
     if (!reach) {
       lastEasedOriginId.current = null;
     } else if (reach.origin !== lastEasedOriginId.current) {
-      const origin = byId.get(reach.origin);
+      const origin = stationsById.get(reach.origin);
       if (origin) {
         m.easeTo({ center: [origin.lon, origin.lat], zoom: 5 });
         lastEasedOriginId.current = reach.origin;
@@ -412,40 +455,50 @@ export default function MapView(props: Props) {
     }
   }
 
-  useEffect(syncData, [
-    props.stations, props.reach, props.maxTrains, props.maxMinutes, props.hopGeometry,
+  useEffect(syncData, [overview, overviewGeometry, props.maxTrains, props.maxMinutes]);
+
+  function syncReachDots() {
+    const m = map.current;
+    if (!m) return;
+    const { reach, maxTrains, maxMinutes } = propsRef.current;
+    const { stationsById, hidden, journeyStops } = view.current;
+    const dots = reach ? shown(reach, maxTrains, maxMinutes)
+      .filter(({ d }) => !hidden.has(d.id) || journeyStops?.includes(d.id)) : [];
+    (m.getSource("reach-dots") as maplibregl.GeoJSONSource).setData(
+      destinationsGeoJSON(dots, stationsById) as never);
+  }
+
+  useEffect(syncReachDots, [
+    props.reach, props.maxTrains, props.maxMinutes, stationsById, hidden, journeyStops,
   ]);
 
-  // Static per-station sources: depend only on `stations`, not the slider —
-  // splitting them out of syncData stops a byte-identical re-tile on every
-  // maxTrains/maxMinutes tick (backlog AU).
+  // Independent of the slider: no re-tile on every maxTrains/maxMinutes tick
+  // (backlog AU).
   function syncStations() {
     const m = map.current;
     if (!m) return;
-    const { stations } = propsRef.current;
-
-    const nonCapitals = stations.filter((s) => s.has_reach && !s.is_capital);
-    (m.getSource("all-stations") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: nonCapitals.map((s) => ({
-        type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] },
-        properties: { id: s.id, name: s.name, n_dest: s.n_dest ?? 0, n_routes: s.n_routes ?? 0 },
-      })),
-    });
-
-    const capitalStations = stations.filter((s) => s.is_capital);
-    (m.getSource("capitals") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: capitalStations.map((s) => ({
-        type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] },
-        properties: { id: s.id, name: s.name, n_routes: s.n_routes ?? 0 },
-      })),
-    });
+    const { stations, reach, selectedDest } = propsRef.current;
+    const { hidden, journeyStops } = view.current;
+    const pinned = new Set([reach?.origin, selectedDest, ...(journeyStops ?? [])]);
+    (m.getSource("all-stations") as maplibregl.GeoJSONSource).setData(stationPoints(
+      stations.filter((s) =>
+        pinned.has(s.id) || (s.has_reach && !s.is_capital && !hidden.has(s.id)))) as never);
   }
 
-  useEffect(syncStations, [props.stations]);
+  useEffect(syncStations, [
+    props.stations, props.reach, props.selectedDest, hidden, journeyStops,
+  ]);
+
+  // Only when the stations change: MapLibre's queryRenderedFeatures (every
+  // click) throws while a symbol source is being re-tiled.
+  function syncCapitals() {
+    const m = map.current;
+    if (!m) return;
+    (m.getSource("capitals") as maplibregl.GeoJSONSource).setData(
+      stationPoints(propsRef.current.stations.filter((s) => s.is_capital)) as never);
+  }
+
+  useEffect(syncCapitals, [props.stations]);
 
   // Only the "reach-lines-selected" layer draws from "reach-lines", and it is
   // always filtered to a single destination id — so build just that one line
@@ -453,15 +506,16 @@ export default function MapView(props: Props) {
   function syncSelectedLine() {
     const m = map.current;
     if (!m) return;
-    const { stations, reach, selectedDest, maxTrains, maxMinutes, hopGeometry } = propsRef.current;
-    const byId = new Map(stations.map((s) => [s.id, s]));
+    const { reach, selectedDest, maxTrains, maxMinutes } = propsRef.current;
+    const { stationsById, journeyGeometry } = view.current;
     (m.getSource("reach-lines") as maplibregl.GeoJSONSource).setData(
-      selectedLineGeoJSON(reach, selectedDest, byId, maxTrains, maxMinutes, hopGeometry) as never);
+      selectedLineGeoJSON(
+        reach, selectedDest, stationsById, maxTrains, maxMinutes, journeyGeometry) as never);
   }
 
   useEffect(syncSelectedLine, [
     props.selectedDest, props.reach, props.maxTrains, props.maxMinutes,
-    props.stations, props.hopGeometry,
+    stationsById, journeyGeometry,
   ]);
 
   function syncTransfers() {
@@ -500,44 +554,22 @@ export default function MapView(props: Props) {
     const { selectedDest, reach, maxTrains, maxMinutes } = propsRef.current;
     m.setFilter("reach-lines-selected", selectedLineFilter(selectedDest) as never);
 
-    // Stays null when the filters hide the selected journey: then nothing dims.
-    let selectedStationIds: string[] | null = null;
-    if (reach && selectedDest) {
-      const dest = reach.destinations.find((d) => d.id === selectedDest);
-      const journey = dest ? bestJourney(dest, maxTrains, maxMinutes) : null;
-      if (journey) {
-        const ids = new Set<string>();
-        for (const leg of journey.legs) {
-          if (leg.type === "transfer") {
-            ids.add(leg.from_id);
-            ids.add(leg.to_id);
-          } else {
-            ids.add(leg.from);
-            ids.add(leg.to);
-            for (const v of leg.via ?? []) {
-              ids.add(v);
-            }
-          }
-        }
-        selectedStationIds = Array.from(ids);
-      }
-    }
+    m.setFilter("origin-dot", selectedLineFilter(reach?.origin ?? null) as never);
+    // Null when the filters hide the selected journey: then nothing dims.
+    const selectedStationIds = view.current.journeyStops;
     m.setPaintProperty(
       "reach-lines", "line-opacity", baseLineOpacity(selectedStationIds !== null));
 
     // With a reach shown, unreachable stations fade into the background: the
     // colored reach-dots already mark everything reachable (user calibration
     // 2026-07-11 round 2). Journey selection then dims via the match expression.
-    const normalOpacity = selectedStationIds || !reach ? 0.7 : 0.25;
-    const selectedOpacity = stationOpacityExpression(selectedStationIds, normalOpacity);
-    const alwaysVisibleIds = selectedStationIds ?? (reach ? [reach.origin] : []);
-    const allStationOpacity = allStationOpacityExpression(alwaysVisibleIds, selectedOpacity);
-    m.setPaintProperty("all-stations", "circle-opacity", allStationOpacity as never);
-    m.setPaintProperty(
-      "reach-dots",
-      "circle-opacity",
-      stationOpacityExpression(selectedStationIds, 1.0) as never,
-    );
+    const normalOpacity = selectedStationIds || !reach ? 0.6 : 0.2;
+    m.setPaintProperty("all-stations", "circle-opacity",
+      stationOpacityExpression(selectedStationIds, normalOpacity) as never);
+    for (const property of ["circle-opacity", "circle-stroke-opacity"]) {
+      m.setPaintProperty(
+        "reach-dots", property, stationOpacityExpression(selectedStationIds, 1.0) as never);
+    }
     // capital-stars is the topmost layer, but a 0.4-faded star still loses
     // visually to the full-opacity reach-dot beneath it — so during reach view
     // only UNREACHABLE capitals fade; reachable ones stay lit and cover their dot.
@@ -554,7 +586,7 @@ export default function MapView(props: Props) {
   }
 
   useEffect(syncHighlight, [
-    props.selectedDest, props.reach, props.maxTrains, props.maxMinutes,
+    props.selectedDest, props.reach, props.maxTrains, props.maxMinutes, journeyStops,
   ]);
 
   const rider = useRef<{ marker: maplibregl.Marker; raf: number } | null>(null);
@@ -570,14 +602,14 @@ export default function MapView(props: Props) {
     stopRider();
     const m = map.current;
     if (!m) return;
-    const { reach, selectedDest, maxTrains, maxMinutes, stations, theme } = propsRef.current;
+    const { reach, selectedDest, maxTrains, maxMinutes, theme } = propsRef.current;
+    const { stationsById, journeyGeometry } = view.current;
     if (!reach || !selectedDest) return;
     const dest = reach.destinations.find((d) => d.id === selectedDest);
     const journey = dest ? bestJourney(dest, maxTrains) : null;
     // Mirror shown()'s cutoff: no rider for a journey the line layer won't draw.
     if (!journey || journey.duration_min > maxMinutes) return;
-    const byId = new Map(stations.map((s) => [s.id, s]));
-    const timeline = buildRideTimeline(journeyLegPaths(journey, byId, propsRef.current.hopGeometry));
+    const timeline = buildRideTimeline(journeyLegPaths(journey, stationsById, journeyGeometry));
     if (!timeline) return;
 
     const tokens = themeTokens(theme);
@@ -634,7 +666,7 @@ export default function MapView(props: Props) {
 
   useEffect(syncRider, [
     props.selectedDest, props.reach, props.maxTrains, props.maxMinutes,
-    props.stations, props.theme, props.hopGeometry,
+    stationsById, props.theme, journeyGeometry,
   ]);
 
   const appliedTheme = useRef(props.theme);

@@ -1,0 +1,155 @@
+// Which stations the map leaves out by default, and how journeys are drawn
+// without them (backlog AI). Pure functions plus the remembered setting.
+import { useState } from "react";
+import { segmentKey } from "./geojson";
+import { distanceKm, expandHops } from "./smoothPaths";
+import type { Journey, Leg, ReachFile, Station } from "./types";
+
+/** TUNING POINTS. A station with hardly any routes needs MAX_SPACING_KM to the
+ *  next bigger one to be shown; the distance shrinks to MIN_SPACING_KM for a
+ *  hub. The rule is relative to the surroundings on purpose: a global
+ *  threshold emptied Spain while Poland stayed overfull. */
+const MAX_SPACING_KM = 60;
+const MIN_SPACING_KM = 10;
+const HUB_ROUTES = 40;
+
+const KM_PER_DEG = 111.32;
+
+/** Hidden station id → the shown station in the same city that stands in for
+ *  it on lines, or null when there is none. Capitals are never hidden. */
+export type HiddenStations = Map<string, string | null>;
+
+export function hiddenStations(stations: Station[]): HiddenStations {
+  const routes = (s: Station) => s.n_routes ?? 0;
+  const byImportance = [...stations].sort((a, b) =>
+    Number(b.is_capital ?? false) - Number(a.is_capital ?? false)
+    || routes(b) - routes(a)
+    || (b.n_dest ?? 0) - (a.n_dest ?? 0)
+    || a.id.localeCompare(b.id));
+  const kept: Station[] = [];
+  const hidden: HiddenStations = new Map();
+  for (const s of byImportance) {
+    const spacing = Math.max(
+      MIN_SPACING_KM, MAX_SPACING_KM * (1 - Math.sqrt(routes(s) / HUB_ROUTES)));
+    let nearest: Station | null = null;
+    let nearestKm = spacing;
+    for (const k of kept) {
+      if (Math.abs(k.lat - s.lat) * KM_PER_DEG >= nearestKm) continue;
+      const km = distanceKm(k, s);
+      if (km < nearestKm) {
+        nearest = k;
+        nearestKm = km;
+      }
+    }
+    if (s.is_capital || !nearest) kept.push(s);
+    else hidden.set(s.id, nearestKm <= MIN_SPACING_KM ? nearest.id : null);
+  }
+  return hidden;
+}
+
+/** How much longer than the direct line a corridor may be (TUNING POINT). */
+const MAX_DETOUR = 1.05;
+
+/** Fast trains skip stations that slower ones serve, which draws a second line
+ *  right beside the first. For every such hop: the stations of the slower
+ *  route between its ends, if that route is hardly longer. Keyed by
+ *  segmentKey(a, b), listed from a to b (a < b). */
+export function corridors(
+  reach: ReachFile, stationsById: Map<string, Station>,
+): Map<string, string[]> {
+  const hops = [...expandHops(reach).values()]
+    .flatMap(({ a, b }) => {
+      const from = stationsById.get(a);
+      const to = stationsById.get(b);
+      return from && to ? [{ a, b, to, km: distanceKm(from, to) }] : [];
+    })
+    .sort((x, y) => x.km - y.km);
+  const result = new Map<string, string[]>();
+  // Shortest first: `links` only ever holds shorter hops, already settled.
+  const links = new Map<string, { id: string; km: number }[]>();
+  for (const { a, b, to, km } of hops) {
+    // Cheapest-first search from a to b, dropping every too long detour.
+    const open = new Map([[a, { km: 0, path: [a] }]]);
+    const done = new Set<string>();
+    while (open.size > 0 && !done.has(b)) {
+      const [id, best] = [...open].reduce((x, y) => (y[1].km < x[1].km ? y : x));
+      open.delete(id);
+      done.add(id);
+      if (id === b) result.set(segmentKey(a, b), best.path);
+      for (const next of links.get(id) ?? []) {
+        const total = best.km + next.km;
+        if (done.has(next.id) || total >= (open.get(next.id)?.km ?? Infinity)
+          || total + distanceKm(stationsById.get(next.id)!, to) > km * MAX_DETOUR) continue;
+        const known = result.get(segmentKey(id, next.id)) ?? [id, next.id];
+        const stretch = known[0] === id ? known : [...known].reverse();
+        open.set(next.id, { km: total, path: [...best.path, ...stretch.slice(1)] });
+      }
+    }
+    links.set(a, [...(links.get(a) ?? []), { id: b, km }]);
+    links.set(b, [...(links.get(b) ?? []), { id: a, km }]);
+  }
+  return result;
+}
+
+/** The reach as the overview draws it: only shown destinations, every journey
+ *  as one run through the shown stations along the shared corridors. A change
+ *  at a hidden station leaves no gap. Trip details, search and the selected
+ *  line keep the real legs. */
+export function overviewReach(
+  reach: ReachFile, hidden: HiddenStations, stationsById: Map<string, Station>,
+): ReachFile {
+  if (hidden.size === 0) return reach;
+  const standIn = (id: string) =>
+    id === reach.origin || !hidden.has(id) ? id : hidden.get(id) ?? null;
+  const shownStops = (j: Journey): string[] => j.legs
+    .flatMap((leg) => leg.type === "transfer"
+      ? [leg.from_id, leg.to_id] : [leg.from, ...(leg.via ?? []), leg.to])
+    .map(standIn)
+    .filter((id): id is string => id !== null && stationsById.has(id))
+    .filter((id, i, stops) => id !== stops[i - 1]);
+  const withRoutes = (route: (stops: string[]) => string[]): ReachFile => ({
+    ...reach,
+    destinations: reach.destinations.filter((d) => !hidden.has(d.id)).map((d) => ({
+      ...d,
+      journeys: d.journeys.map((j) => {
+        const stops = route(shownStops(j));
+        const run: Leg = {
+          train: "", dep: "", arr: "",
+          from: stops[0], via: stops.slice(1, -1), to: stops[stops.length - 1],
+        };
+        return { ...j, legs: stops.length < 2 ? [] : [run] };
+      }),
+    })),
+  });
+  const direct = withRoutes((stops) => stops);
+  const routes = corridors(direct, stationsById);
+  return withRoutes((stops) => stops.flatMap((id, i) => {
+    if (i === 0) return [id];
+    const route = routes.get(segmentKey(stops[i - 1], id));
+    if (!route) return [id];
+    return (route[0] === stops[i - 1] ? route : [...route].reverse()).slice(1);
+  }));
+}
+
+const STORAGE_KEY = "ose-small-stations";
+
+/** The "Small stations" switch, off by default and remembered. Storage can be
+ *  blocked or full; the choice then just isn't remembered. */
+export function useSmallStations(): [boolean, (show: boolean) => void] {
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function change(next: boolean) {
+    setShow(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Not remembered, still applied.
+    }
+  }
+  return [show, change];
+}

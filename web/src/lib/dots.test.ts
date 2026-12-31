@@ -1,3 +1,4 @@
+import { createExpression, type ExpressionSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { describe, expect, it } from "vitest";
 
 // Mock canvas and document for headless node environment
@@ -36,99 +37,35 @@ import {
   dotRadiusExpression,
   reachDotRadiusExpression,
   starSizeExpression,
-  stationDotOpacityByZoom,
-  allStationOpacityExpression,
+  lineWidthExpression,
   drawStarIcon,
   drawStopSignIcon,
 } from "./dots";
-import { stationOpacityExpression } from "./highlight";
 
-describe("dotRadiusExpression", () => {
-  it("returns a MapLibre expression array", () => {
-    const expr = dotRadiusExpression();
-    expect(Array.isArray(expr)).toBe(true);
-    expect(expr[0]).toBe("interpolate");
+/** Pixel size of a zoom-interpolated expression at each zoom stop. */
+function sizes(expr: ExpressionSpecification, properties: Record<string, number>): number[] {
+  const parsed = createExpression(expr);
+  if (parsed.result === "error") throw new Error(JSON.stringify(parsed.value));
+  return [4, 6, 9].map((zoom) =>
+    parsed.value.evaluate({ zoom }, { type: "Point", properties }) as number);
+}
+
+describe("map sizes", () => {
+  it.each([
+    ["station dots", dotRadiusExpression(), { n_routes: 1 }, { n_routes: 60 }],
+    ["reach dots", reachDotRadiusExpression(), { n_routes: 1 }, { n_routes: 60 }],
+    ["lines", lineWidthExpression(), { weight: 1 }, { weight: 400 }],
+  ])("%s grow with zoom and with importance", (_, expr, minor, major) => {
+    const small = sizes(expr, minor);
+    const big = sizes(expr, major);
+    expect(small).toEqual([...small].sort((a, b) => a - b));
+    small.forEach((size, i) => expect(big[i]).toBeGreaterThan(size * 1.5));
   });
 
-  it("sizes by n_routes, small at 0, capped at 8", () => {
-    const expr = dotRadiusExpression();
-    expect(JSON.stringify(expr)).toContain('"n_routes"');
-    // Expression structure: ["interpolate", ["linear"], input, ...stop pairs]
-    const stops = expr.slice(3); // after interpolation type + input
-    expect(stops[0]).toBe(0);
-    expect(stops[1]).toBe(2); // most dots stay small (p50 n_routes = 3)
-    expect(stops[stops.length - 1]).toBe(9);
-  });
-
-  it("sizes reach dots by n_routes with a clickability floor of 4.5", () => {
-    const expr = reachDotRadiusExpression();
-    expect(JSON.stringify(expr)).toContain('"n_routes"');
-    const stops = expr.slice(3);
-    expect(stops[0]).toBe(0);
-    expect(stops[1]).toBe(4.5); // floor: never smaller than near the old uniform 5.5
-    expect(stops[stops.length - 1]).toBe(9);
-  });
-
-  it("scales capital stars by n_routes on the same sqrt scale", () => {
-    const expr = starSizeExpression();
-    expect(JSON.stringify(expr)).toContain('"n_routes"');
-    const stops = expr.slice(3);
+  it("scales capital stars by n_routes", () => {
+    const stops = starSizeExpression().slice(3);
     expect(stops[1]).toBe(0.55);
     expect(stops[stops.length - 1]).toBe(1.05);
-  });
-});
-
-describe("stationDotOpacityByZoom", () => {
-  it("reveals lower-destination stations at progressively closer zoom levels", () => {
-    expect(stationDotOpacityByZoom()).toEqual([
-      "interpolate", ["linear"], ["zoom"],
-      4, ["step", ["get", "n_dest"], 0, 150, 0.7],
-      5.5, ["step", ["get", "n_dest"], 0, 50, 0.7],
-      7, ["step", ["get", "n_dest"], 0, 10, 0.7],
-      9, 0.7,
-    ]);
-  });
-});
-
-describe("allStationOpacityExpression", () => {
-  function zoomIsOnlyTheTopLevelInput(expression: unknown): boolean {
-    if (!Array.isArray(expression) || expression[0] !== "interpolate") return false;
-    let zoomCount = 0;
-    const visit = (value: unknown, isTopLevelInput = false) => {
-      if (!Array.isArray(value)) return;
-      if (value[0] === "zoom") {
-        zoomCount += 1;
-        expect(isTopLevelInput).toBe(true);
-      }
-      value.forEach((child, index) => visit(child, value === expression && index === 2));
-    };
-    visit(expression);
-    return zoomCount === 1;
-  }
-
-  it("keeps zoom as the outer interpolate input when pinning reach stations", () => {
-    const expression = allStationOpacityExpression(["origin", "journey"], 0.25);
-    expect(zoomIsOnlyTheTopLevelInput(expression)).toBe(true);
-    expect(expression).toEqual([
-      "interpolate", ["linear"], ["zoom"],
-      4, ["match", ["get", "id"], ["origin", "journey"], 0.7,
-        ["*", ["step", ["get", "n_dest"], 0, 150, 0.7], 0.25]],
-      5.5, ["match", ["get", "id"], ["origin", "journey"], 0.7,
-        ["*", ["step", ["get", "n_dest"], 0, 50, 0.7], 0.25]],
-      7, ["match", ["get", "id"], ["origin", "journey"], 0.7,
-        ["*", ["step", ["get", "n_dest"], 0, 10, 0.7], 0.25]],
-      9, ["match", ["get", "id"], ["origin", "journey"], 0.7,
-        ["*", 0.7, 0.25]],
-    ]);
-  });
-
-  it("pins origin and journey ids while dimming all other stations", () => {
-    const journeyOpacity = stationOpacityExpression(["journey"], 0.7);
-    const expression = allStationOpacityExpression(["origin", "journey"], journeyOpacity);
-    const closeZoomOutput = expression[10] as unknown[];
-
-    expect(closeZoomOutput.slice(1, 4)).toEqual([["get", "id"], ["origin", "journey"], 0.7]);
-    expect(closeZoomOutput[4]).toEqual(["*", 0.7, journeyOpacity]);
   });
 });
 

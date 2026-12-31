@@ -138,7 +138,8 @@ const MIN_POINTS = 8;
 const MAX_POINTS = 40;
 const KM_PER_POINT = 12;
 
-function hopLengthKm(a: Station, b: Station): number {
+/** Equirectangular distance, plenty at map scale. */
+export function distanceKm(a: Station, b: Station): number {
   const midLat = ((a.lat + b.lat) / 2) * (Math.PI / 180);
   const dx = (b.lon - a.lon) * Math.cos(midLat) * KM_PER_DEG;
   const dy = (b.lat - a.lat) * KM_PER_DEG;
@@ -184,7 +185,7 @@ function dedupeConsecutive(coords: [number, number][]): [number, number][] {
  *  float drift). `ta`/`tb` are the stations' tangents, sign-corrected here to
  *  point along the a→b travel direction. */
 function hopCurve(a: Station, b: Station, ta: Vec, tb: Vec): [number, number][] {
-  const lengthKm = hopLengthKm(a, b);
+  const lengthKm = distanceKm(a, b);
   if (lengthKm === 0) return dedupeConsecutive([[a.lon, a.lat], [b.lon, b.lat]]);
   const dirAB = direction(a, b);
   const sa = flipAlong(ta, dirAB);
