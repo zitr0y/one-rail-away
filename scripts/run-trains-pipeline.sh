@@ -78,6 +78,12 @@ if [ "$n" -lt "$MIN_REACH_FILES" ]; then
   echo "ABORT: only $n reach files (floor $MIN_REACH_FILES). Keeping $active live."
   exit 1
 fi
+# A feed that silently vanished shrinks the set; ALLOW_SHRINK=1 publishes anyway.
+live=$(find "$DATA/$active/" -maxdepth 1 -name "reach_*.json" 2>/dev/null | wc -l || true)
+if [ "$((n * 100))" -lt "$((live * 80))" ] && [ "${ALLOW_SHRINK:-0}" != 1 ]; then
+  echo "ABORT: $n reach files, live has $live (under 80%). Keeping $active live. ALLOW_SHRINK=1 overrides."
+  exit 1
+fi
 
 # Atomic publish: rename(2) swaps the symlink in a single syscall. No window
 # exists in which /app/data/out is missing or points at a partial data set.
