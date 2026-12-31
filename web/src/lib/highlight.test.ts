@@ -26,6 +26,11 @@ describe("stationOpacityExpression", () => {
     expect(stationOpacityExpression(null, 0.7)).toBe(0.7);
   });
 
+  it("lists every id once, or MapLibre rejects the expression", () => {
+    expect(stationOpacityExpression(["a", "b", "a"], 1)).toEqual(
+      ["match", ["get", "id"], ["a", "b"], 1, 0.08]);
+  });
+
   it("returns normal opacity when selectedStationIds is empty", () => {
     expect(stationOpacityExpression([], 1.0)).toBe(1.0);
   });

@@ -23,6 +23,8 @@ export function stationOpacityExpression(
   if (!selectedStationIds || selectedStationIds.length === 0) {
     return normalOpacity;
   }
-  return ["match", ["get", "id"], selectedStationIds, normalOpacity, dimmedOpacity];
+  // MapLibre rejects a repeated id; a city origin is also a destination of its siblings.
+  const ids = [...new Set(selectedStationIds)];
+  return ["match", ["get", "id"], ids, normalOpacity, dimmedOpacity];
 }
 

@@ -174,7 +174,7 @@ body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--tex
 .time-slider .time-scale {
   display: flex; justify-content: space-between; font-size: 11px; color: var(--text-subtle);
 }
-.small-stations-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.small-stations-switch { display: flex; margin: 6px 0; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .small-stations-switch input {
   appearance: none; width: 30px; height: 18px; margin: 0; padding: 2px; border-radius: 999px;
   background: var(--text-subtle); cursor: pointer; transition: background 150ms ease;

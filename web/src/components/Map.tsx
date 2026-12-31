@@ -214,7 +214,7 @@ export default function MapView(props: Props) {
         id: "origin-dot", type: "circle", source: "all-stations",
         filter: selectedLineFilter(null) as never,
         paint: {
-          "circle-radius": 7, "circle-color": "#FFCC00",
+          "circle-radius": 7, "circle-color": "#fff",
           "circle-stroke-width": 3, "circle-stroke-color": tokens.stationDot,
         },
       });
