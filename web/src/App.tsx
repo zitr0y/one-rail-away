@@ -188,6 +188,7 @@ export default function App() {
   }, []);
 
   const selectOrigin = useCallback((id: string) => {
+    restored.current = true; // the visitor's pick wins over the address bar
     const station = stationsById.get(id);
     const name = station?.name ?? "this station";
     if (station && !station.has_reach) {
@@ -205,6 +206,7 @@ export default function App() {
   }, [stationsById, bus, loadReach, cancelReachLoad]);
 
   const selectCityOrigin = useCallback((city: string, memberIds: string[]) => {
+    restored.current = true;
     loadReach(city, () => fetchCityReach(city, memberIds, bus), () => {
       setCityOrigin({ city, memberIds });
       setSelectedDest(null);
@@ -316,20 +318,21 @@ export default function App() {
   }, [selectedDest, stationsById, clearSelection, selectOrigin]);
 
   const selectDest = useCallback((id: string) => {
-    // Picking a destination that needs more trains than the current filter bumps
-    // the stop filter to accommodate it (rather than showing "no route").
-    const d = reach?.destinations.find((x) => x.id === id);
-    const eff = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
-    if (d && !bestTrip(d, maxTrains, eff)) {
-      const within = journeysWithin(d, eff);
-      if (within.length) {
-        setMaxTrains(Math.min(...within.map((j) => j.trains)) as MaxTrains);
-      }
-    }
     setNotice(null);
     setSelectedDest(id);
     setByBus(false);
-  }, [reach, maxTrains, maxMinutes]);
+  }, []);
+
+  /** The search also lists trips with more trains than the stop filter allows:
+   *  picking one raises the filter. The map only offers trips within it. */
+  const pickSearchedDest = (id: string) => {
+    const d = reach?.destinations.find((x) => x.id === id);
+    const within = d ? journeysWithin(d, filterMinutes) : [];
+    if (within.length) {
+      setMaxTrains(Math.max(maxTrains, Math.min(...within.map((j) => j.trains))) as MaxTrains);
+    }
+    selectDest(id);
+  };
 
   const swapSelection = useCallback(() => {
     if (!selectedDest || !reach) return;
@@ -378,7 +381,8 @@ export default function App() {
   const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin ? linkName(origin) : null;
   const toName = destination ? linkName(destination) : null;
   const smallTrip = Boolean(origin?.small || destination?.small);
-  const isBusTrip = Boolean(origin?.only_bus || trip?.d.mode === "bus");
+  const onlyBus = dest?.journeys.length === 0; // still a bus trip when the filters hide it
+  const isBusTrip = Boolean(origin?.only_bus || onlyBus || trip?.d.mode === "bus");
   useEffect(() => {
     if (restoring) return;
     const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip, bus: isBusTrip });
@@ -457,7 +461,7 @@ export default function App() {
           else selectOrigin(option.station.id);
         }}
         onClearOrigin={onClearOrigin}
-        onSetDest={(s) => selectDest(s.id)}
+        onSetDest={(s) => pickSearchedDest(s.id)}
         onClearDest={clearDest}
         onSwap={swapSelection}
         onArm={setActiveField}

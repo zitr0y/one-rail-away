@@ -353,3 +353,55 @@ it("tells a bus stop from the train station with the same name in links", async 
   expect([map.reach?.origin, map.selectedDest]).toEqual(["bus:zob", "bus:x"]);
   expect(window.location.search).toBe(link);
 });
+
+it("raises the stop filter for a train picked in the search, but not for a bus clicked on the map", async () => {
+  useBuses();
+  const reach = reachFrom("ber");
+  reach.destinations[0].journeys[0].trains = 2;
+  api.getReach.mockResolvedValue(reach);
+  render(<App />);
+  await flush();
+  fireEvent.click(flixBus());
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  expect([map.selectedDest, map.maxTrains]).toEqual(["par", 1]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear To" }));
+  const to = screen.getByRole("combobox", { name: "To" });
+  fireEvent.focus(to);
+  fireEvent.change(to, { target: { value: "Paris" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Paris/ }));
+  await flush();
+  expect([map.selectedDest, map.maxTrains]).toEqual(["par", 2]);
+});
+
+it("keeps a bus trip's link a bus link when the filters hide the trip", async () => {
+  useBuses();
+  window.history.replaceState(null, "", "/?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&bus=1");
+  render(<App />);
+  await flush();
+  setSlider(4);
+  await flush();
+  expect(window.location.search).toBe("?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&hours=4&bus=1");
+});
+
+it("keeps a start picked while the bus stops were still loading", async () => {
+  useBuses();
+  const file = await api.getBusStations();
+  let deliver = (_: unknown) => {};
+  api.getBusStations.mockReturnValue(new Promise((resolve) => { deliver = resolve; }));
+  rememberFlixBus();
+  render(<App />);
+  await flush();
+  await click("ber");
+  let arrive = (_: ReachFile) => {};
+  api.getReach.mockImplementation((id: string) => id === "par"
+    ? new Promise((resolve) => { arrive = resolve; }) : Promise.resolve(reachFrom(id)));
+  fireEvent.click(screen.getByRole("button", { name: "Berlin" })); // the next map click fills From
+  await click("par");
+  await act(async () => deliver(file));
+  await act(async () => arrive(reachFrom("par")));
+  await flush();
+  expect(map.reach?.origin).toBe("par");
+});
