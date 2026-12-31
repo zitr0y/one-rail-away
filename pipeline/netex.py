@@ -25,6 +25,8 @@ does for GTFS.
 import gzip
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from copy import copy
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -56,11 +58,6 @@ def _ref(element: ET.Element | None, name: str) -> str:
         return ""
     child = element.find(f".//n:{name}", NS)
     return child.get("ref", "") if child is not None else ""
-
-
-def _root(path: Path) -> ET.Element:
-    with gzip.open(path, "rb") as source:
-        return ET.parse(source).getroot()
 
 
 def _coordinates(location: ET.Element | None) -> tuple[float | None, float | None]:
@@ -136,6 +133,27 @@ def _runs(parsed: _ParsedFeed, daytype: str, sample_date: date) -> bool:
     return bool(available) and all(available)
 
 
+_LOOKUPS = ("Line", "UicOperatingPeriod", "DayTypeAssignment", "StopPlace",
+            "ScheduledStopPoint", "ServiceJourneyPattern")
+
+
+def _stream(path: Path, *names: str) -> Iterator[ET.Element]:
+    """Every element with one of these names, in document order. All others are freed
+    while reading: the whole tree takes 1.8 GB, the server caps the build at 2.5 GB."""
+    wanted = {f"{{{NS['n']}}}{name}" for name in names}
+    depth = 0  # inside this many wanted elements
+    with gzip.open(path, "rb") as source:
+        for event, element in ET.iterparse(source, events=("start", "end")):
+            if event == "start":
+                depth += element.tag in wanted
+                continue
+            depth -= element.tag in wanted
+            if depth == 0:
+                if element.tag in wanted:
+                    yield element
+                element.clear()
+
+
 def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
     """Parse the gzipped XML publication and every static lookup table ONCE.
 
@@ -146,7 +164,9 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
     `_ParsedFeed.journeys` (already filtered to line-allowed, >=2-stop
     journeys, in document order).
     """
-    root = _root(path)
+    root = ET.Element("lookups")
+    for element in _stream(path, *_LOOKUPS):
+        root.append(copy(element))  # the original is freed
     allow = [re.compile(pattern) for pattern in cfg.route_allow]
     lines = {
         line.get("id", ""): (_text(line, "ShortName"), _text(line, "Name"))
@@ -199,7 +219,7 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
         patterns[pattern.get("id", "")] = (_ref(pattern, "LineRef"), point_to_stop)
 
     journeys: list[_ParsedJourney] = []
-    for journey in root.findall(".//n:ServiceJourney", NS):
+    for journey in _stream(path, "ServiceJourney"):
         daytypes = [item.get("ref", "") for item in journey.findall(".//n:DayTypeRef", NS)]
         line_id, point_to_stop = patterns.get(_ref(journey, "ServiceJourneyPatternRef"), ("", {}))
         if line_id not in selected_lines:
