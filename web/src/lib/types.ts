@@ -3,6 +3,7 @@ export interface Station {
   n_dest?: number; n_routes?: number; is_capital?: boolean;
   small?: SmallStation; // only on stations from feeders.json
   min_zoom?: number; // the map shows it from this zoom level on
+  only_bus?: boolean; // buses but no trains start here
 }
 /** A regional line between a small station and a main one ("hub"). */
 export interface Ride { hub: string; minutes: number; perDay: number; line: string }
@@ -15,12 +16,19 @@ export interface FeederFile {
     out: number[][]; in: number[][];
   }[];
 }
+/** /api/bus/stations. shared_ids are train stations with a bus stop of their own;
+ *  walks link the other bus stops to the nearest train station. */
+export interface BusFile {
+  stations: Station[]; shared_ids: string[];
+  walks: { bus_id: string; train_id: string; minutes: number }[];
+}
 export type TransferMode =
   | "walk" | "metro" | "tram" | "cercanias" | "rer" | "train-shuttle" | "bus";
 export interface Leg {
   type?: never;
   train: string; dep: string; arr: string; from: string; to: string; via?: string[] | null;
   estimate?: { minutes: number; perDay: number }; // a regional train without exact times
+  mode?: "bus"; // absent on trains
 }
 export interface TransferLeg {
   type: "transfer";
@@ -42,9 +50,12 @@ export type HistogramByTrains = Partial<Record<"1" | "2" | "3", HourlyHistogram>
 export interface Destination {
   id: string; direct_per_day: number; journeys: Journey[]; frequency?: Frequency | null;
   histogram_by_trains?: HistogramByTrains;
+  mode?: "bus"; // its journeys are bus trips
+  bus?: Destination; // the same place by bus; journeys is empty when no train goes there
 }
 export interface ReachFile {
   origin: string; computed_at: string; sample_date: string; destinations: Destination[];
+  bus?: "loaded" | "failed"; // whether the bus trips were added (lib/bus.ts)
 }
 export type CityGroups = Record<string, string[]>;
 

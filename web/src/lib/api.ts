@@ -1,4 +1,4 @@
-import type { CityGroups, CoverageCollection, FeederFile, ReachFile, Station } from "./types";
+import type { BusFile, CityGroups, CoverageCollection, FeederFile, ReachFile, Station } from "./types";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -13,13 +13,22 @@ async function get<T>(path: string): Promise<T> {
 // the same rejection forever.
 const reachCache = new Map<string, Promise<ReachFile>>();
 
-function getReachCached(id: string): Promise<ReachFile> {
-  const cached = reachCache.get(id);
+function getReachCached(id: string, base = "/api/reach"): Promise<ReachFile> {
+  const path = `${base}/${encodeURIComponent(id)}`;
+  const cached = reachCache.get(path);
   if (cached) return cached;
-  const promise = get<ReachFile>(`/api/reach/${encodeURIComponent(id)}`);
-  promise.catch(() => reachCache.delete(id));
-  reachCache.set(id, promise);
+  const promise = get<ReachFile>(path);
+  promise.catch(() => reachCache.delete(path));
+  reachCache.set(path, promise);
   return promise;
+}
+
+/** Null when the server has no bus data (404). */
+async function getBusStations(): Promise<BusFile | null> {
+  const res = await fetch("/api/bus/stations");
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/bus/stations: ${res.status}`);
+  return res.json() as Promise<BusFile>;
 }
 
 /** Test-only escape hatch — the cache has no public clear otherwise. */
@@ -44,7 +53,9 @@ export function __clearConfigCacheForTests(): void {
 
 export const api = {
   getStations: () => get<{ stations: Station[] }>("/api/stations"),
-  getReach: getReachCached,
+  getReach: (id: string) => getReachCached(id),
+  getBusStations,
+  getBusReach: (id: string) => getReachCached(id, "/api/bus/reach"),
   searchStations: (q: string) =>
     get<{ stations: Station[] }>(`/api/stations/search?q=${encodeURIComponent(q)}`),
   getCoverage: () => get<CoverageCollection>("/api/coverage"),

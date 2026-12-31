@@ -48,7 +48,7 @@ export function reachableMinTrains(
   const result = new Map<string, number>();
   if (!reach) return result;
   for (const d of reach.destinations) {
-    const eligible = d.journeys.filter(
+    const eligible = [...d.journeys, ...(d.bus?.journeys ?? [])].filter(
       (j) => j.trains <= maxTrains && j.duration_min <= maxMinutes);
     if (eligible.length) result.set(d.id, Math.min(...eligible.map((j) => j.trains)));
   }
@@ -60,9 +60,8 @@ export function rawMinTrains(reach: ReachFile | null): Map<string, number> {
   const result = new Map<string, number>();
   if (!reach) return result;
   for (const d of reach.destinations) {
-    if (d.journeys.length) {
-      result.set(d.id, Math.min(...d.journeys.map((j) => j.trains)));
-    }
+    const journeys = [...d.journeys, ...(d.bus?.journeys ?? [])];
+    if (journeys.length) result.set(d.id, Math.min(...journeys.map((j) => j.trains)));
   }
   return result;
 }

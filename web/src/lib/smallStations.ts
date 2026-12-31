@@ -57,6 +57,7 @@ export function hiddenStations(stations: Station[]): HiddenStations {
   const routes = (s: Station) => s.n_routes ?? 0;
   const byImportance = [...stations].sort((a, b) =>
     Number(b.is_capital ?? false) - Number(a.is_capital ?? false)
+    || Number(a.only_bus ?? false) - Number(b.only_bus ?? false) // a bus stop never hides a train station
     || routes(b) - routes(a)
     || (b.n_dest ?? 0) - (a.n_dest ?? 0)
     || a.id.localeCompare(b.id));
@@ -156,15 +157,13 @@ export function overviewReach(
   }));
 }
 
-const STORAGE_KEY = "ose-small-stations";
-
-/** The "Small stations" switch, off by default and remembered. Storage can be
- *  blocked or full; the choice then just isn't remembered. */
-export function useSmallStations(forced = false): [boolean, (show: boolean) => void] {
+/** A switch that is off by default and remembered. Storage can be blocked or
+ *  full; the choice then just isn't remembered. */
+export function useRememberedSwitch(storageKey: string, forced = false): [boolean, (show: boolean) => void] {
   const [show, setShow] = useState(() => {
-    if (forced) return true; // a shared link to a small station
+    if (forced) return true; // a shared link needs it
     try {
-      return localStorage.getItem(STORAGE_KEY) === "1";
+      return localStorage.getItem(storageKey) === "1";
     } catch {
       return false;
     }
@@ -172,10 +171,10 @@ export function useSmallStations(forced = false): [boolean, (show: boolean) => v
   const change = useCallback((next: boolean) => {
     setShow(next);
     try {
-      localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+      localStorage.setItem(storageKey, next ? "1" : "0");
     } catch {
       // Not remembered, still applied.
     }
-  }, []);
+  }, [storageKey]);
   return [show, change];
 }

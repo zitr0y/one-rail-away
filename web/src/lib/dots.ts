@@ -30,9 +30,26 @@ export function reachDotRadiusExpression(): ExpressionSpecification {
   return radiusByZoom([[4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);
 }
 
-/** The ring that separates touching dots: a hairline from afar. */
+/** The ring that separates touching dots: a hairline from afar. Places reached
+ *  by bus are drawn as the ring itself, so theirs is thicker. */
 export function dotStrokeWidthExpression(): ExpressionSpecification {
-  return ["interpolate", ["linear"], ["zoom"], 4, 0.4, 6, 0.8, 9, 2];
+  const width = (train: number, bus: number) =>
+    ["case", ["==", ["get", "frequency_class"], "bus"], bus, train];
+  return [
+    "interpolate", ["linear"], ["zoom"], 4, width(0.4, 1.6), 6, width(0.8, 2), 9, width(2, 3),
+  ] as unknown as ExpressionSpecification;
+}
+
+/** Solid for trains, dashed where they run on few days, dotted for buses.
+ *  Dash patterns must be ["literal", …]: a bare array reads as an expression,
+ *  and MapLibre rejects the whole layer at addLayer time. */
+export function lineDashExpression(): ExpressionSpecification {
+  return [
+    "match", ["get", "frequency_class"],
+    "infrequent", ["literal", [1.2, 1.8]],
+    "bus", ["literal", [0.01, 2]],
+    ["literal", [1, 0.01]],
+  ] as unknown as ExpressionSpecification;
 }
 
 /** Line width from the number of destinations a stretch serves (1 to about

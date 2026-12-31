@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { keyNav } from "../lib/keynav";
-import type { FieldOption } from "../lib/planner";
+import type { FieldOption, StationFieldOption } from "../lib/planner";
+
+const countryLabel = (o: StationFieldOption) =>
+  o.byBus ? `${o.station.country} · by bus` : o.station.country;
 
 interface Props {
   label: string; // accessible name, e.g. "From"
@@ -166,8 +169,8 @@ export default function StationField(
                   {header}
                   <li className="opt-row disabled" role="option" aria-disabled="true"
                       aria-selected={false}
-                      aria-label={`${o.station.name}, ${o.station.country}, ${o.group}`}>
-                    {o.station.name} <span className="country">{o.station.country}</span>
+                      aria-label={`${o.station.name}, ${countryLabel(o)}, ${o.group}`}>
+                    {o.station.name} <span className="country">{countryLabel(o)}</span>
                   </li>
                 </Fragment>
               );
@@ -184,7 +187,7 @@ export default function StationField(
                     id={`${listId}-${i}`}
                     aria-selected={i === active}
                     aria-label={[
-                      ...(o.kind === "city" ? [o.label] : [o.station.name, o.station.country]),
+                      ...(o.kind === "city" ? [o.label] : [o.station.name, countryLabel(o)]),
                       ...(o.group ? [o.group] : []), // the visible group header is aria-hidden
                     ].join(", ")}
                     tabIndex={-1}
@@ -193,7 +196,7 @@ export default function StationField(
                   >
                     {o.kind === "city"
                       ? o.label
-                      : <>{o.station.name} <span className="country">{o.station.country}</span></>}
+                      : <>{o.station.name} <span className="country">{countryLabel(o)}</span></>}
                   </button>
                 </li>
               </Fragment>

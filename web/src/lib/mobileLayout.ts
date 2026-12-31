@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { bestJourney, type MaxTrains } from "./geojson";
+import { bestTrip, type MaxTrains } from "./geojson";
 import { changesLabel } from "./planner";
 import type { Destination } from "./types";
 
@@ -43,16 +43,18 @@ export function collapsedJourneySummary(
   dest: Destination | undefined,
   maxTrains: MaxTrains,
   maxMinutes: number,
+  byBus = false,
 ): string | null {
   if (!dest) return null;
 
-  const journey = bestJourney(dest, maxTrains, maxMinutes);
-  if (!journey) return null;
+  const trip = bestTrip(dest, maxTrains, maxMinutes, byBus);
+  if (!trip) return null;
+  const journey = trip.j;
 
   const hours = Math.floor(journey.duration_min / 60);
   const minutes = journey.duration_min % 60;
   const duration = `${hours} h${minutes ? ` ${minutes} min` : ""}`;
-  return `${duration} · ${changesLabel(journey.trains)}`;
+  return `${duration} · ${changesLabel(journey.trains)}${trip.d.mode === "bus" ? " by bus" : ""}`;
 }
 
 export function sheetBottomInsetPx(

@@ -161,6 +161,7 @@ button, input { font-family: inherit; }
 .stop-toggle button { flex: 1; padding: 8px 4px; border: 0; background: var(--surface); cursor: pointer; font-size: 14px; color: var(--text); }
 .stop-toggle small { display: block; font-size: 11px; opacity: 0.8; }
 .stop-toggle button.active { background: #003399; color: #fff; }
+.trip-details .stop-toggle { margin-bottom: 8px; }
 .time-slider { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 /* Slider track carries the bucket-color gradient (set inline) — it is the legend. */
 .time-slider input[type="range"] {
@@ -185,17 +186,18 @@ button, input { font-family: inherit; }
 }
 .time-slider .time-scale [style] { position: absolute; transform: translateX(-50%); }
 .time-slider .time-legend { font-size: 12px; color: var(--text-muted); }
-.small-stations-switch { display: flex; margin: 6px 0; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.small-stations-switch input {
+.map-switch { display: flex; margin: 6px 0; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.map-switches { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.map-switch input {
   appearance: none; width: 30px; height: 18px; margin: 0; padding: 2px; border-radius: 999px;
   background: var(--text-subtle); cursor: pointer; transition: background 150ms ease;
 }
-.small-stations-switch input::before {
+.map-switch input::before {
   content: ""; display: block; width: 14px; height: 14px; border-radius: 50%;
   background: #fff; transition: transform 150ms ease;
 }
-.small-stations-switch input:checked { background: #003399; }
-.small-stations-switch input:checked::before { transform: translateX(12px); }
+.map-switch input:checked { background: #003399; }
+.map-switch input:checked::before { transform: translateX(12px); }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; }
 
 /* The city-origin and overlap-station map popups share one look. */
@@ -533,7 +535,7 @@ button, input { font-family: inherit; }
 .mobile-layout .station-field input,
 .mobile-layout .station-field .field-value,
 .mobile-layout .station-field .field-clear,
-.mobile-layout .small-stations-switch,
+.mobile-layout .map-switch,
 .mobile-layout .stop-toggle button,
 .mobile-layout .station-field li button,
 .mobile-layout .station-field li.opt-row.disabled,

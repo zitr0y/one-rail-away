@@ -3,11 +3,11 @@ import StationField from "./StationField";
 import TripDetails from "./TripDetails";
 import StopToggle from "./StopToggle";
 import TimeSlider from "./TimeSlider";
-import SmallStationsSwitch from "./SmallStationsSwitch";
+import MapSwitch from "./MapSwitch";
 import { api } from "../lib/api";
 import type { CityLookup } from "../lib/cities";
 import { cityOptions, destOptions, swapEnabled, smallOptions, toEnabled, toFieldOptions } from "../lib/planner";
-import type { MaxTrains } from "../lib/geojson";
+import { bestTrip, type MaxTrains, type ShownEntry } from "../lib/geojson";
 import type { CityGroups, Destination, ReachFile, Station } from "../lib/types";
 import type { FieldOption } from "../lib/planner";
 import type { Theme } from "../lib/theme";
@@ -37,6 +37,11 @@ interface Props {
   theme: Theme;
   smallStations: boolean;
   onSmallStations: (show: boolean) => void;
+  bus: boolean | null; // the FlixBus switch; null hides it
+  onBus: (show: boolean) => void;
+  byBus: boolean; // show the bus trip although a train goes there too
+  busTrip?: ShownEntry | null; // the bus alternative to the shown train
+  onByBus: (byBus: boolean) => void;
   mobile: boolean;
   sheetState: SheetState;
   collapsedSummary: string | null;
@@ -48,6 +53,7 @@ export default function JourneyPlanner(props: Props) {
     reach, stationsById, cities, cityGroups, origin, originLabel, destination, dest,
     maxTrains, maxMinutes, filterMinutes, armed,
   } = props;
+  const isBusTrip = dest && bestTrip(dest, maxTrains, filterMinutes, props.byBus)?.d.mode === "bus";
   const gestureStartY = useRef<number | null>(null);
   const suppressClick = useRef(false);
   const collapsed = props.mobile && props.sheetState === "collapsed";
@@ -72,6 +78,7 @@ export default function JourneyPlanner(props: Props) {
       ...cityOptions(cityGroups, q),
       ...toFieldOptions(r.stations),
       ...smallOptions([...stationsById.values()].filter((s) => s.small), q),
+      ...smallOptions([...stationsById.values()].filter((s) => s.only_bus), q),
     ]),
     [cityGroups, stationsById],
   );
@@ -182,7 +189,7 @@ export default function JourneyPlanner(props: Props) {
         <div className="sheet-context">
           <p role="status">{props.collapsedSummary}</p>
           <button type="button" onClick={() => props.onSheetStateChange("expanded")}>
-            Trains and tickets
+            {isBusTrip ? "Buses and tickets" : "Trains and tickets"}
           </button>
         </div>
       )}
@@ -191,14 +198,28 @@ export default function JourneyPlanner(props: Props) {
         <div className="planner-divider" />
         <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
         <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
-        <SmallStationsSwitch checked={props.smallStations} onChange={props.onSmallStations} />
+        <div className="map-switches">
+          <MapSwitch label="Small stations" checked={props.smallStations}
+                     onChange={props.onSmallStations} />
+          {props.bus !== null && (
+            <MapSwitch label="FlixBus" checked={props.bus} onChange={props.onBus} />
+          )}
+        </div>
+        {props.bus && (
+          <p className="hint">
+            {origin
+              ? "Dotted lines and rings: places only a bus reaches within your limits."
+              : "Coral dots: stops with buses only."}
+          </p>
+        )}
 
         {origin && destination && dest && (
           <>
           <div className="planner-divider" />
           <TripDetails origin={origin} destination={destination} dest={dest}
                        maxTrains={maxTrains} maxMinutes={filterMinutes}
-                       stationsById={stationsById} />
+                       stationsById={stationsById}
+                       byBus={props.byBus} busTrip={props.busTrip} onByBus={props.onByBus} />
           </>
         )}
       </div>

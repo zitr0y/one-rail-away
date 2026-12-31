@@ -14,6 +14,25 @@ export function bucketColorExpression(theme: "light" | "dark") {
   return ["to-color", ["at", ["get", "bucket"], ["literal", BUCKET_COLORS[theme]]]];
 }
 
+/** Coral, the bus mascot's accent: marks stops where only buses leave. */
+const BUS_COLOR = "#FF6B5E";
+
+/** Colour of the plain station dots. */
+export function stationDotColor(theme: "light" | "dark") {
+  return ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR, themeTokens(theme).stationDot];
+}
+
+/** Reached places in their travel-time colour: filled by train, a ring by bus. */
+export function reachDotColors(theme: "light" | "dark") {
+  const byBus = ["==", ["get", "frequency_class"], "bus"];
+  const bucket = bucketColorExpression(theme);
+  const paper = themeTokens(theme).reachDotStroke;
+  return {
+    "circle-color": ["case", byBus, paper, bucket],
+    "circle-stroke-color": ["case", byBus, bucket, paper],
+  };
+}
+
 export interface ThemeTokens {
   stationDot: string;
   reachDotStroke: string;

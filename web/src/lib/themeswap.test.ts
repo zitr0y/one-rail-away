@@ -71,13 +71,13 @@ describe("mergeCustomStyle", () => {
     const merged = mergeCustomStyle(fakePrevious(), fakeNext(), "dark");
     const byId = new Map(merged.layers.map((l) => [l.id, l]));
     const stations = byId.get("all-stations") as { paint: Record<string, unknown> };
-    expect(stations.paint["circle-color"]).toBe("#5B7FDB");
+    expect(stations.paint["circle-color"]).toContain("#5B7FDB");
     expect(stations.paint["circle-opacity"]).toBe(0.25); // live value carried, not reset
     const veil = byId.get("coverage-veil") as { paint: Record<string, unknown> };
     expect(veil.paint["fill-color"]).toBe("#6B7590");
     expect(veil.paint["fill-opacity"]).toBe(0.5);
     const dots = byId.get("reach-dots") as { paint: Record<string, unknown> };
-    expect(dots.paint["circle-stroke-color"]).toBe("#101C36");
+    expect(dots.paint["circle-stroke-color"]).toContain("#101C36");
     expect(JSON.stringify(dots.paint["circle-color"])).toContain(BUCKET_COLORS.dark[0]);
     const lines = byId.get("reach-lines") as { paint: Record<string, unknown> };
     expect(JSON.stringify(lines.paint["line-color"])).toContain(BUCKET_COLORS.dark[0]);
@@ -92,6 +92,6 @@ describe("mergeCustomStyle", () => {
     const merged = mergeCustomStyle(fakePrevious(), fakeNext(), "light");
     const stations = merged.layers.find((l) => l.id === "all-stations") as
       { paint: Record<string, unknown> };
-    expect(stations.paint["circle-color"]).toBe("#003399");
+    expect(stations.paint["circle-color"]).toContain("#003399");
   });
 });

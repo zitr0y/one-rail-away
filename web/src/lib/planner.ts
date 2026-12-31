@@ -2,6 +2,7 @@
 // Spec: docs/superpowers/specs/2026-07-12-unified-planner-panel-design.md.
 import type { CityGroups, ReachFile, Station } from "./types";
 import { CITY_EXONYMS, type CityLookup } from "./cities";
+import { journeysWithin } from "./geojson";
 
 /** Fold diacritics + lowercase so "zur" matches "Zürich", "munch" → "München".
  *  Mirrors the server's NFKD-to-base-letter folding (ö→o, not ö→oe). */
@@ -23,6 +24,7 @@ export interface StationFieldOption {
   station: Station;
   group: DestGroup | ""; // "" = ungrouped (the From field)
   disabled: boolean; // grayed + non-selectable (beyond current filter / unreachable)
+  byBus?: boolean; // only a bus goes there (To), or leaves from there (From)
 }
 
 export interface CityFieldOption {
@@ -39,7 +41,7 @@ export type FieldOption = StationFieldOption | CityFieldOption;
 /** Wrap plain search results (the From field) as ungrouped, selectable options. */
 export function toFieldOptions(stations: Station[]): FieldOption[] {
   return stations.map((station) => ({
-    kind: "station", station, group: "" as const, disabled: false,
+    kind: "station", station, group: "" as const, disabled: false, byBus: station.only_bus,
   }));
 }
 
@@ -54,7 +56,7 @@ export function cityLabel(city: string): string {
   return `${city} (All stations)`;
 }
 
-/** Small stations for the From field, names starting with the query first. */
+/** Small stations or bus stops for the From field, names starting with the query first. */
 export function smallOptions(small: Station[], query: string, limit = 6): FieldOption[] {
   const q = norm(query.trim());
   if (q.length < 2) return [];
@@ -115,6 +117,7 @@ export function destOptions(
     const d = destById.get(s.id);
     let group: DestGroup;
     let disabled: boolean;
+    let byBus = false;
     if (!d) {
       const originCity = cities?.cityForStation(reach.origin);
       if (fromSmall && s.small) {
@@ -128,23 +131,28 @@ export function destOptions(
         disabled = true;
       }
     } else {
-      const within = d.journeys.filter((j) => j.duration_min <= filterMinutes);
+      const within = journeysWithin(d, filterMinutes);
       if (within.length === 0) {
         group = "Not reachable"; // reachable, but not within the time cap
         disabled = true;
       } else {
         const minTrains = Math.min(...within.map((j) => j.trains));
         group = GROUP_BY_TRAINS[minTrains - 1] ?? "Two stops (2 changes)";
+        byBus = !d.journeys.includes(within[0]);
         disabled = false; // selectable; picking it bumps the stop filter in App
       }
     }
-    out.push({ kind: "station", station: s, group, disabled });
+    out.push({ kind: "station", station: s, group, disabled, byBus });
   }
 
-  // Small stations only take the places the others leave free.
-  const main = out.filter((o) => !o.station.small).sort(byGroup);
-  const small = out.filter((o) => o.station.small).sort(byGroup);
-  return [...main, ...small].slice(0, limit).sort(byGroup);
+  // Small stations and bus stops only take the places the others leave free;
+  // a bus stop within reach still goes before a train station out of reach.
+  const rank = (o: StationFieldOption) => {
+    if (o.station.small || (o.station.only_bus && o.disabled)) return 3;
+    if (o.group === "Not reachable") return 2;
+    return o.station.only_bus ? 1 : 0;
+  };
+  return out.sort((a, b) => rank(a) - rank(b) || byGroup(a, b)).slice(0, limit).sort(byGroup);
 }
 
 function byGroup(a: StationFieldOption, b: StationFieldOption): number {
