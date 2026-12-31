@@ -23,7 +23,7 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | merged |
 | 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | merged |
 | 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | merged: full routing doesn't fit, one feeder hop does |
-| 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | running (Opus) |
+| 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | merged |
 | 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | merged |
 | 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | merged |
 | 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
@@ -64,3 +64,5 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
   days than the rest of Europe and had no connections to it. 2027 files checked with our filters: SBB 1480 trains on a Tuesday (2026: 1481),
   ÖBB 496 (2026: 547 on a holiday). The same date gap reordered the feeds in the merge and left about 15 duplicate stations.
   Both go to task 11; no deploy before a clean build.
+- Task 6: dots shown at the start view 2040 -> 481, Berlin with one change 1063 -> 304; map settled 1.8 -> 1.7 s.
+- White strip under the map in headless screenshots: capture artefact, the canvas itself is drawn to the last row.
