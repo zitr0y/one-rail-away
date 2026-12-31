@@ -22,18 +22,20 @@ function radiusByZoom(stops: [number, number, number][]): ExpressionSpecificatio
 
 /** Plain station dots: quiet specks from afar, clear targets close up. */
 export function dotRadiusExpression(): ExpressionSpecification {
-  return radiusByZoom([[4, 1, 5], [6, 1.8, 7], [9, 4.5, 11]]);
+  return radiusByZoom([[4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]]);
 }
 
-/** Stations with this many routes are drawn as a white dot with an outline. */
+/** Hubs are white dots with an outline: from afar only the biggest, so the
+ *  start map stays calm. Zoom must be the outermost input, hence the wrapper. */
 const HUB_DOT_ROUTES = 12;
-export const IS_HUB = [">=", ["get", "n_routes"], HUB_DOT_ROUTES];
+const HUB_DOT_ROUTES_AFAR = 50;
+export function forHubs(hub: unknown, other: unknown) {
+  const from = (routes: number) => ["case", [">=", ["get", "n_routes"], routes], hub, other];
+  return ["step", ["zoom"], from(HUB_DOT_ROUTES_AFAR), 5.2, from(HUB_DOT_ROUTES)];
+}
 
 export function hubStrokeWidthExpression(): ExpressionSpecification {
-  const width = (hub: number) => ["case", IS_HUB, hub, 0];
-  return [
-    "interpolate", ["linear"], ["zoom"], 4, width(1.2), 6, width(1.8), 9, width(3),
-  ] as unknown as ExpressionSpecification;
+  return forHubs(1.6, 0) as unknown as ExpressionSpecification;
 }
 
 /** Reachable stations sit above the plain dots, so they are slightly larger. */

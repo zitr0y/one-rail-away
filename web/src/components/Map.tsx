@@ -77,7 +77,7 @@ function nameZoom(s: Station): number {
   if (s.is_capital) return 0;
   if (routes >= HUB_ROUTES) return dot + 0.4;
   if (s.only_bus) return Math.max(dot + 3, 7);
-  return Math.max(dot + 1.4, routes >= 40 ? 0 : 5.2);
+  return Math.max(dot + 1.4, 5.2);
 }
 
 function stationPoints(stations: Station[], pinned = new Set<string | null | undefined>()) {
@@ -244,7 +244,7 @@ export default function MapView(props: Props) {
           "line-color": mainLineColor(propsRef.current.theme) as never,
           "line-width": [
             "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "fast"], 2, 1], 8, ["case", ["get", "fast"], 4, 2],
+            4, ["case", ["get", "fast"], 1.1, 0.5], 8, ["case", ["get", "fast"], 2.5, 1.2],
           ] as never,
         },
       }, belowLabels);
@@ -336,12 +336,13 @@ export default function MapView(props: Props) {
             ["literal", ["Noto Sans Bold"]], ["literal", ["Noto Sans Regular"]]],
           "text-size": [
             "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "major"], 13, 11], 9, ["case", ["get", "major"], 17, 14],
+            4, ["case", ["get", "major"], 12, 11], 9, ["case", ["get", "major"], 17, 14],
           ],
-          "text-variable-anchor": ["left", "right", "bottom", "top"],
-          "text-radial-offset": ["case", ["get", "major"], 0.8, 0.6],
-          "text-justify": "auto",
-          "text-padding": 5,
+          "text-anchor": "left", // always right of the dot
+          "text-offset": ["case", ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
+          "text-justify": "left",
+          "text-max-width": 12,
+          "text-padding": 6,
           "symbol-sort-key": ["-", 0, ["get", "importance"]],
         } as never,
         paint: { ...stationNameColors(propsRef.current.theme), "text-halo-width": 1.5 },

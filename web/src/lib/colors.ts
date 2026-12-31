@@ -1,6 +1,6 @@
 // Data-palette and theme colors.
 // Spec: docs/superpowers/specs/2026-07-11-branding-design.md §Color tokens.
-import { IS_HUB } from "./dots";
+import { forHubs } from "./dots";
 
 /** Travel-time colours, short to long, for the map and the slider legend. One
  *  lightness ramp per theme so every step stays visible on its background and
@@ -27,7 +27,7 @@ export function lineColor(theme: "light" | "dark") {
 /** Plain station dots: hubs white with an outline, the rest one flat colour. */
 export function stationDotColors(theme: "light" | "dark") {
   const color = ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR[theme], themeTokens(theme).stationDot];
-  return { "circle-color": ["case", IS_HUB, "#fff", color], "circle-stroke-color": color };
+  return { "circle-color": forHubs("#fff", color), "circle-stroke-color": color };
 }
 
 /** Station names, readable on top of lines and dots. */
