@@ -1,7 +1,7 @@
 from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
-from server.booking import HOMEPAGE, booking_target
+from server.booking import HOMEPAGE, booking_target, is_allowed_redirect
 
 IDS = {"x:berlin": "7630", "x:munich": "7480"}
 TODAY = date(2026, 9, 23)
@@ -53,3 +53,45 @@ def test_prefix_wraps_and_encodes_target():
 
 def test_same_origin_and_destination_falls_back_to_homepage():
     assert booking_target("x:berlin", "x:berlin", "2026-09-29", IDS, TODAY, "") == (HOMEPAGE, False)
+
+
+def test_omio_homepage_and_travelpayouts_links():
+    assert booking_target("x:berlin", "x:munich", "2026-09-29", IDS, TODAY, "", partner="omio") == (
+        "https://www.omio.com/", False,
+    )
+    wrapped, matched = booking_target(
+        "x:berlin", "x:munich", "2026-09-29", IDS, TODAY,
+        "https://tp.media/r?marker=123&trs=456&p=2078&u=", partner="omio",
+    )
+    assert matched is False
+    assert wrapped == "https://tp.media/r?marker=123&trs=456&p=2078&u=https%3A%2F%2Fwww.omio.com%2F"
+    short, matched = booking_target(
+        "x:berlin", "x:munich", "2026-09-29", IDS, TODAY,
+        "https://omio.tp.st/AbCdEf", partner="omio",
+    )
+    assert (short, matched) == ("https://omio.tp.st/AbCdEf", False)
+
+
+def test_raileurope_and_unknown_partner_fallback():
+    assert booking_target("x:berlin", "x:munich", "2026-09-29", IDS, TODAY, "",
+                          partner="rail-europe") == ("https://www.raileurope.com/", False)
+    url, matched = booking_target("x:berlin", "x:munich", "2026-09-29", IDS, TODAY, "",
+                                  partner="unknown-partner")
+    assert matched is True
+    assert url.startswith("https://www.thetrainline.com/book/results?")
+
+
+def test_disallowed_redirect_hosts_are_rejected():
+    bad = [
+        "https://evil.example/?u=",
+        "http://www.omio.com/",
+        "//evil.example/",
+        "https://www.omio.com@evil.example/",
+        "https://www.omio.com.evil.example/",
+        "https://tp.media/r\r\nX-Inject: 1",
+        "javascript:alert(1)",
+    ]
+    for candidate in bad:
+        assert is_allowed_redirect(candidate) is False
+        assert booking_target("x:berlin", "x:munich", "2026-09-29", IDS, TODAY,
+                              candidate, partner="omio") == ("https://www.omio.com/", False)
