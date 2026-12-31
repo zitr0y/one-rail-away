@@ -200,7 +200,7 @@ export default function JourneyPlanner(props: Props) {
           <MapSwitch label="Small stations" checked={props.smallStations}
                      onChange={props.onSmallStations} />
           {props.bus !== null && (
-            <MapSwitch label="FlixBus" checked={props.bus} onChange={props.onBus} />
+            <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
           )}
         </div>
         {!origin && (
@@ -209,8 +209,8 @@ export default function JourneyPlanner(props: Props) {
         {props.bus && (
           <p className="hint">
             {origin
-              ? "Dotted lines and rings: places only a bus reaches within your limits."
-              : "Coral dots: stops with buses only."}
+              ? "Green dotted lines and green rings: places only a bus reaches within your limits."
+              : "Green dots: stops with buses only."}
           </p>
         )}
 

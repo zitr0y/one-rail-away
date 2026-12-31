@@ -6,7 +6,7 @@ import {
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { bucketColorExpression, railTrackColor, reachDotColors, stationDotColors, themeTokens } from "../lib/colors";
+import { lineColor, railTrackColor, reachDotColors, stationDotColors, themeTokens } from "../lib/colors";
 import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { cityForStation } from "../lib/cities";
@@ -186,7 +186,6 @@ export default function MapView(props: Props) {
     }));
     m.on("load", () => {
       const tokens = themeTokens(propsRef.current.theme);
-      const bucketColor = bucketColorExpression(propsRef.current.theme);
       m.addSource("all-stations", { type: "geojson", data: EMPTY as never });
       m.addSource("reach-lines", { type: "geojson", data: EMPTY as never });
       // Timetable credits ride on the source that draws the reach lines, so
@@ -234,7 +233,7 @@ export default function MapView(props: Props) {
         id: "reach-lines", type: "line", source: "reach-segments",
         layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["get", "weight"] },
         paint: {
-          "line-color": bucketColor as never,
+          "line-color": lineColor(propsRef.current.theme) as never,
           "line-width": lineWidthExpression(),
           "line-opacity": baseLineOpacity(false),
           "line-dasharray": lineDashExpression(),
@@ -245,7 +244,7 @@ export default function MapView(props: Props) {
         layout: { "line-cap": "round", "line-join": "round" },
         filter: selectedLineFilter(null) as never,
         paint: {
-          "line-color": bucketColor as never,
+          "line-color": lineColor(propsRef.current.theme) as never,
           "line-width": 6.5,
           "line-opacity": 1,
           "line-dasharray": lineDashExpression(),

@@ -42,7 +42,7 @@ export function reachDotRadiusExpression(): ExpressionSpecification {
 }
 
 /** The ring that separates touching dots: a hairline from afar. Places reached
- *  by bus are drawn as the ring itself, so theirs is thicker. */
+ *  by bus have a green ring, so theirs is thicker. */
 export function dotStrokeWidthExpression(): ExpressionSpecification {
   const width = (train: number, bus: number) =>
     ["case", ["==", ["get", "frequency_class"], "bus"], bus, train];

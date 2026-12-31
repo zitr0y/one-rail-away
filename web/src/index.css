@@ -197,6 +197,7 @@ button, input { font-family: inherit; }
   background: #fff; transition: transform 150ms ease;
 }
 .map-switch input:checked { background: #003399; }
+.map-switch.flixbus input:checked { background: #73D700; }
 .map-switch input:checked::before { transform: translateX(12px); }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; }
 

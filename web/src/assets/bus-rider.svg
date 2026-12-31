@@ -5,8 +5,8 @@
   <g stroke="var(--rider-stroke, #003399)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
     <path d="M38 76 V36 Q38 26 48 26 H138 Q150 26 152 37 L156 60 V70 Q156 76 150 76 Z"
           fill="var(--rider-hollow, #F2EFE9)"/>
-    <!-- Coral skirt, the bus's own accent -->
-    <path d="M38 64 H156 V70 Q156 76 150 76 H38 Z" fill="#FF6B5E"/>
+    <!-- FlixBus green skirt, the bus's own accent -->
+    <path d="M38 64 H156 V70 Q156 76 150 76 H38 Z" fill="#73D700"/>
     <g fill="var(--rider-hollow, #F2EFE9)" stroke-width="3">
       <rect x="46" y="35" width="15" height="15" rx="3"/>
       <rect x="67" y="35" width="15" height="15" rx="3"/>

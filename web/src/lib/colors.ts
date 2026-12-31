@@ -15,12 +15,18 @@ export function bucketColorExpression(theme: "light" | "dark") {
   return ["to-color", ["at", ["get", "bucket"], ["literal", BUCKET_COLORS[theme]]]];
 }
 
-/** Coral, the bus mascot's accent: marks stops where only buses leave. */
-const BUS_COLOR = "#FF6B5E";
+/** FlixBus green for everything that goes by bus; darker on the light map to stay visible. */
+const BUS_COLOR = { light: "#4E9F00", dark: "#73D700" } as const;
+const BY_BUS = ["==", ["get", "frequency_class"], "bus"];
+
+/** Journey lines: travel-time colours by train, green by bus. */
+export function lineColor(theme: "light" | "dark") {
+  return ["case", BY_BUS, BUS_COLOR[theme], bucketColorExpression(theme)];
+}
 
 /** Plain station dots: hubs white with an outline, the rest one flat colour. */
 export function stationDotColors(theme: "light" | "dark") {
-  const color = ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR, themeTokens(theme).stationDot];
+  const color = ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR[theme], themeTokens(theme).stationDot];
   return { "circle-color": ["case", IS_HUB, "#fff", color], "circle-stroke-color": color };
 }
 
@@ -30,14 +36,11 @@ export function railTrackColor(theme: "light" | "dark") {
   return ["case", ["get", "fast"], fast, ordinary];
 }
 
-/** Reached places in their travel-time colour: filled by train, a ring by bus. */
+/** Reached places in their travel-time colour, with a green ring if only a bus goes there. */
 export function reachDotColors(theme: "light" | "dark") {
-  const byBus = ["==", ["get", "frequency_class"], "bus"];
-  const bucket = bucketColorExpression(theme);
-  const paper = themeTokens(theme).reachDotStroke;
   return {
-    "circle-color": ["case", byBus, paper, bucket],
-    "circle-stroke-color": ["case", byBus, bucket, paper],
+    "circle-color": bucketColorExpression(theme),
+    "circle-stroke-color": ["case", BY_BUS, BUS_COLOR[theme], themeTokens(theme).reachDotStroke],
   };
 }
 
