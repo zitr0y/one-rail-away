@@ -26,10 +26,10 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | merged |
 | 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | merged |
 | 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | merged |
-| 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | backend done on `on/flixbus`, web after 12 |
+| 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | backend done, web running (Opus) on `on/busweb` |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/booking.py`, research doc | merged, waits for Aaron's partner link |
 | 11 | Backend audit fixes | `pipeline/`, `server/app.py` | merged |
-| 12 | Small German stations through one regional feeder hop, behind the small stations switch (option D of the study) | pipeline, server, web | running (Opus) |
+| 12 | Small German stations through one regional feeder hop, behind the small stations switch (option D of the study) | pipeline, server, web | done on `on/regional2`, goes live with the next data set |
 
 Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default behind a setting; real-track geometry
 stays out (it did not work well), fewer stops per line is the way to calmer lines.
@@ -71,3 +71,7 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
 - Compute under the same limits: killed before; now 1104 MB with 2 workers (timetable loaded once, then forked).
 - Build with the 2027 timetables: all feeds sample 4-10 January; pairs under 400 m 137 (live) -> 10, one real duplicate left (Neumarkt am Wallersee).
 - Task 10: Omio and Rail Europe can be switched on with two settings; both block automated checks, so they open their start page, not a prefilled search.
+- First deploy 06:56: web and API live with the old data. Old images are tagged `before-2026-12-31` on the VPS. GitHub push still open (keyring locked).
+- Held the first new data set back: DB cuts border EC trains into differently named pieces (no direct München-Zürich train, also before tonight)
+  and København H counted as DE. Fixed; the rebuild has 16 direct München-Zürich trains a day.
+- Task 12: 3603 small German stations, 142 KB gzipped, 6 s and about 110 MB under the VPS limits.
