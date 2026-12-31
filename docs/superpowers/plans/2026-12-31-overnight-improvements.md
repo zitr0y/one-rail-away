@@ -34,6 +34,15 @@ Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default 
 stays out (it did not work well), fewer stops per line is the way to calmer lines.
 The station circles look cheap, worst when zoomed out with many on screen: task 6 redesigns them.
 
+## Server limits (measured 2026-12-31)
+
+VPS: 2 cores, 3.9 GB RAM (about 2.7 GB free), 62 GB disk (37 GB free), shared with other sites. The weekly pipeline runs in a
+container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB and two are kept. Hard limits for every task:
+
+- Pipeline peak memory stays under 2.2 GB, a full refresh under 90 minutes, one data set under 6 GB.
+- The API does no heavy work per request. Big computations and test loads run on the workstation, never on the VPS.
+- A feature that doesn't fit is built smaller or not shipped.
+
 ## Worker rules
 
 - Work only in your own worktree and branch, only in the files your task names. Never push, deploy, merge or contact any server.
