@@ -6,7 +6,7 @@ export type TransferMode =
   | "walk" | "metro" | "tram" | "cercanias" | "rer" | "train-shuttle" | "bus";
 export interface Leg {
   type?: never;
-  train: string; dep: string; arr: string; from: string; to: string; via: string[];
+  train: string; dep: string; arr: string; from: string; to: string; via?: string[] | null;
 }
 export interface TransferLeg {
   type: "transfer";

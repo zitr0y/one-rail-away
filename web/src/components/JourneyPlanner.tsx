@@ -84,8 +84,11 @@ export default function JourneyPlanner(props: Props) {
           aria-controls="planner-sheet-content"
           aria-label={props.sheetState === "collapsed" ? "Expand journey planner" : "Collapse journey planner"}
           onPointerDown={(event) => {
+            // Keep receiving the drag after the finger leaves the 32px handle.
+            event.currentTarget.setPointerCapture(event.pointerId);
             gestureStartY.current = event.clientY;
           }}
+          onPointerCancel={() => { gestureStartY.current = null; }}
           onPointerUp={(event) => {
             if (gestureStartY.current === null) return;
             props.onSheetStateChange(
@@ -123,6 +126,7 @@ export default function JourneyPlanner(props: Props) {
       <div className="planner-fields">
         <span className="fields-gutter" aria-hidden="true" hidden={collapsed} />
         <StationField
+          label="From"
           placeholder="Start from…"
           armed={armed === "from"}
           value={originLabel ?? origin?.name ?? ""}
@@ -138,9 +142,10 @@ export default function JourneyPlanner(props: Props) {
           onAutoEditDone={clearPendingEdit}
         />
         <button className="swap-btn" onClick={props.onSwap}
-                disabled={!swapEnabled(!!origin, !!destination)}
+                disabled={!swapEnabled(!!origin, !!destination?.has_reach)}
                 aria-label="Swap From and To" hidden={collapsed}>⇄</button>
         <StationField
+          label="To"
           placeholder="To… (or click the map)"
           disabled={!toEnabled(!!origin)}
           armed={armed === "to"}
@@ -176,7 +181,8 @@ export default function JourneyPlanner(props: Props) {
           <>
           <div className="planner-divider" />
           <TripDetails origin={origin} destination={destination} dest={dest}
-                       maxTrains={maxTrains} stationsById={stationsById} />
+                       maxTrains={maxTrains} maxMinutes={filterMinutes}
+                       stationsById={stationsById} />
           </>
         )}
       </div>

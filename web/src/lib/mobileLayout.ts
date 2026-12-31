@@ -41,10 +41,11 @@ export function sheetStateAfterGesture(
 export function collapsedJourneySummary(
   dest: Destination | undefined,
   maxTrains: MaxTrains,
+  maxMinutes: number,
 ): string | null {
   if (!dest) return null;
 
-  const journey = bestJourney(dest, maxTrains);
+  const journey = bestJourney(dest, maxTrains, maxMinutes);
   if (!journey) return null;
 
   const hours = Math.floor(journey.duration_min / 60);

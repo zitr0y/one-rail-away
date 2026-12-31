@@ -24,11 +24,11 @@ export default function TimeSlider(props: { value: number; onChange: (v: number)
   return (
     <label className="time-slider">
       Max travel time: <strong>{label}</strong>
-      <input type="range" min={MIN} max={TIME_MAX} step={60}
+      <input type="range" aria-valuetext={label} min={MIN} max={TIME_MAX} step={60}
              value={Math.min(props.value, TIME_MAX)}
              onChange={(e) => props.onChange(Number(e.target.value))}
              style={{ background: GRADIENT }} />
-      <span className="time-scale"><span>1 h</span><span>max</span></span>
+      <span className="time-scale" aria-hidden="true"><span>1 h</span><span>max</span></span>
     </label>
   );
 }

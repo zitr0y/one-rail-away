@@ -5,12 +5,22 @@ interface Props { onClose: () => void }
 
 export default function AboutDialog({ onClose }: Props) {
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     closeRef.current?.focus();
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
+      if (e.key !== "Tab") return;
+      // Keep focus inside the dialog: wrap at both ends.
+      const panel = panelRef.current!;
+      const items = [...panel.querySelectorAll<HTMLElement>("a[href], button")];
+      const edge = e.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === edge || !panel.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? items.at(-1) : items[0])?.focus();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -18,7 +28,7 @@ export default function AboutDialog({ onClose }: Props) {
 
   return (
     <div className="about-backdrop" onClick={onClose}>
-      <div className="about-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      <div ref={panelRef} className="about-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}
            onClick={(e) => e.stopPropagation()}>
         <div className="about-head">
           <h2 id={titleId}>About onestopeurope</h2>

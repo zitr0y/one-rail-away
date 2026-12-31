@@ -46,6 +46,17 @@ describe("AboutDialog", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Close");
   });
 
+  it("wraps Tab focus inside the dialog", () => {
+    const close = document.activeElement;
+    const press = (shiftKey: boolean) => act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, cancelable: true }));
+    });
+    press(true);
+    expect(document.activeElement?.getAttribute("href")).toBe("/privacy.html");
+    press(false);
+    expect(document.activeElement).toBe(close);
+  });
+
   it("closes on the close button, Escape and backdrop, not on panel clicks", () => {
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
     expect(onClose).toHaveBeenCalledTimes(1);

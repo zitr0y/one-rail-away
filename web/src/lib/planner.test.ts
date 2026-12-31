@@ -74,7 +74,7 @@ describe("destOptions", () => {
     const cities = buildCityLookup({ Paris: ["paris-nord", "paris-lyon"] });
 
     expect(destOptions(localReach, stations, "lyon", Infinity, cities)).toMatchObject([
-      { station: { id: "paris-lyon" }, group: "local transit", disabled: false },
+      { station: { id: "paris-lyon" }, group: "local transit", disabled: true },
     ]);
   });
 

@@ -10,6 +10,7 @@ export type KeyNavResult =
   | { type: "pass" };
 
 export function keyNav(key: string, state: KeyNavState): KeyNavResult {
+  if (key === "Escape") return { type: "close" };
   if (state.count === 0) return { type: "pass" };
   if (key === "ArrowDown") return { type: "move", index: (state.index + 1) % state.count };
   if (key === "ArrowUp") {
@@ -17,6 +18,5 @@ export function keyNav(key: string, state: KeyNavState): KeyNavResult {
     return { type: "move", index: (from - 1 + state.count) % state.count };
   }
   if (key === "Enter") return { type: "select", index: Math.max(0, state.index) };
-  if (key === "Escape") return { type: "close" };
   return { type: "pass" };
 }

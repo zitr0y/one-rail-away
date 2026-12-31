@@ -172,6 +172,11 @@ export default function MapView(props: Props) {
           "circle-stroke-width": 1, "circle-stroke-color": tokens.reachDotStroke,
         },
       });
+      // A theme swap can drop runtime images; MapLibre asks for them again here.
+      m.on("styleimagemissing", (e) => {
+        if (e.id === "star-icon") m.addImage(e.id, drawStarIcon(44), { pixelRatio: 2 });
+        if (e.id === "stop-sign-icon") m.addImage(e.id, drawStopSignIcon(44), { pixelRatio: 2 });
+      });
       m.addImage("star-icon", drawStarIcon(44), { pixelRatio: 2 });
       m.addLayer({
         id: "capital-stars", type: "symbol", source: "capitals",
@@ -328,6 +333,7 @@ export default function MapView(props: Props) {
       syncHighlight();
       syncTransfers();
       syncRider();
+      syncTheme();
     });
     return () => {
       stopRider();
@@ -424,7 +430,7 @@ export default function MapView(props: Props) {
       features: nonCapitals.map((s) => ({
         type: "Feature" as const,
         geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] },
-        properties: { id: s.id, name: s.name, n_dest: s.n_dest, n_routes: s.n_routes },
+        properties: { id: s.id, name: s.name, n_dest: s.n_dest ?? 0, n_routes: s.n_routes ?? 0 },
       })),
     });
 
@@ -434,7 +440,7 @@ export default function MapView(props: Props) {
       features: capitalStations.map((s) => ({
         type: "Feature" as const,
         geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] },
-        properties: { id: s.id, name: s.name, n_routes: s.n_routes },
+        properties: { id: s.id, name: s.name, n_routes: s.n_routes ?? 0 },
       })),
     });
   }
@@ -493,15 +499,14 @@ export default function MapView(props: Props) {
     if (!m) return;
     const { selectedDest, reach, maxTrains, maxMinutes } = propsRef.current;
     m.setFilter("reach-lines-selected", selectedLineFilter(selectedDest) as never);
-    m.setPaintProperty("reach-lines", "line-opacity", baseLineOpacity(selectedDest !== null));
 
+    // Stays null when the filters hide the selected journey: then nothing dims.
     let selectedStationIds: string[] | null = null;
     if (reach && selectedDest) {
       const dest = reach.destinations.find((d) => d.id === selectedDest);
-      const journey = dest ? bestJourney(dest, maxTrains) : null;
+      const journey = dest ? bestJourney(dest, maxTrains, maxMinutes) : null;
       if (journey) {
         const ids = new Set<string>();
-        ids.add(reach.origin);
         for (const leg of journey.legs) {
           if (leg.type === "transfer") {
             ids.add(leg.from_id);
@@ -509,7 +514,7 @@ export default function MapView(props: Props) {
           } else {
             ids.add(leg.from);
             ids.add(leg.to);
-            for (const v of leg.via) {
+            for (const v of leg.via ?? []) {
               ids.add(v);
             }
           }
@@ -517,16 +522,15 @@ export default function MapView(props: Props) {
         selectedStationIds = Array.from(ids);
       }
     }
+    m.setPaintProperty(
+      "reach-lines", "line-opacity", baseLineOpacity(selectedStationIds !== null));
 
     // With a reach shown, unreachable stations fade into the background: the
     // colored reach-dots already mark everything reachable (user calibration
     // 2026-07-11 round 2). Journey selection then dims via the match expression.
     const normalOpacity = selectedStationIds || !reach ? 0.7 : 0.25;
     const selectedOpacity = stationOpacityExpression(selectedStationIds, normalOpacity);
-    const alwaysVisibleIds = Array.from(new Set([
-      ...(selectedStationIds ?? []),
-      ...(reach ? [reach.origin] : []),
-    ]));
+    const alwaysVisibleIds = selectedStationIds ?? (reach ? [reach.origin] : []);
     const allStationOpacity = allStationOpacityExpression(alwaysVisibleIds, selectedOpacity);
     m.setPaintProperty("all-stations", "circle-opacity", allStationOpacity as never);
     m.setPaintProperty(
@@ -541,7 +545,9 @@ export default function MapView(props: Props) {
     if (selectedStationIds) {
       starOpacity = stationOpacityExpression(selectedStationIds, 1.0);
     } else if (reach) {
-      const reachableIds = shown(reach, maxTrains, maxMinutes).map((x) => x.d.id);
+      const reachableIds = [
+        reach.origin, ...shown(reach, maxTrains, maxMinutes).map((x) => x.d.id),
+      ];
       starOpacity = stationOpacityExpression(reachableIds, 1.0, 0.4);
     }
     m.setPaintProperty("capital-stars", "icon-opacity", starOpacity as never);
@@ -632,19 +638,17 @@ export default function MapView(props: Props) {
   ]);
 
   const appliedTheme = useRef(props.theme);
-  useEffect(() => {
+  function syncTheme() {
     const m = map.current;
-    const { theme } = props;
+    const { theme } = propsRef.current;
     if (!m || appliedTheme.current === theme) return;
     appliedTheme.current = theme;
     m.setStyle(styleUrl(theme), {
       transformStyle: (prev, next) => mergeCustomStyle(prev, next, theme),
     });
-    m.once("styledata", () => {
-      if (!m.hasImage("star-icon")) m.addImage("star-icon", drawStarIcon(44), { pixelRatio: 2 });
-      if (!m.hasImage("stop-sign-icon")) m.addImage("stop-sign-icon", drawStopSignIcon(44), { pixelRatio: 2 });
-    });
-  }, [props.theme]);
+  }
+
+  useEffect(syncTheme, [props.theme]);
 
   return <div ref={container} style={{ position: "absolute", inset: 0 }} />;
 }

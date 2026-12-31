@@ -10,6 +10,9 @@ vi.mock("../lib/api", () => ({
   api: { searchStations: vi.fn(), getConfig: vi.fn(() => Promise.resolve({ affiliate_links: false })) },
 }));
 
+const setPointerCapture = vi.fn();
+Element.prototype.setPointerCapture = setPointerCapture; // not in jsdom
+
 afterEach(cleanup);
 
 const origin = { id: "A", name: "Amsterdam Centraal", lat: 52.4, lon: 4.9, country: "NL", has_reach: true };
@@ -70,11 +73,21 @@ describe("JourneyPlanner mobile sheet", () => {
     render(<Harness />);
     const handle = screen.getByRole("button", { name: "Expand journey planner" });
     fireEvent.pointerDown(handle, { clientY: 200 });
+    expect(setPointerCapture).toHaveBeenCalled();
     fireEvent.pointerUp(handle, { clientY: 150 });
     expect(screen.getByRole("button", { name: "Collapse journey planner" }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Collapse journey planner" }), { clientY: 150 });
     fireEvent.pointerUp(screen.getByRole("button", { name: "Collapse journey planner" }), { clientY: 200 });
     expect(screen.getByRole("button", { name: "Expand journey planner" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("forgets_a_cancelled_drag", () => {
+    render(<Harness />);
+    const handle = screen.getByRole("button", { name: "Expand journey planner" });
+    fireEvent.pointerDown(handle, { clientY: 200 });
+    fireEvent.pointerCancel(handle);
+    fireEvent.pointerUp(handle, { clientY: 100 });
+    expect(handle.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("collapsed_bar_shows_only_the_active_origin_chooser_before_an_origin_exists", () => {

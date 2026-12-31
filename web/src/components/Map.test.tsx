@@ -18,6 +18,9 @@ const mockSetPadding = vi.fn();
 const mockNavigationControl = vi.fn();
 const mockAttributionControl = vi.fn();
 
+const mockSetPaintProperty = vi.fn();
+const mockSetStyle = vi.fn();
+
 const handlers: Record<string, () => void> = {};
 const sources = new Map<string, { setData: ReturnType<typeof vi.fn> }>();
 
@@ -28,15 +31,13 @@ vi.mock("maplibre-gl", () => {
       else if (typeof b === "function") handlers[`${event}:${a as string}`] = b as () => void;
       return this;
     }
-    once() { return this; }
     addSource(id: string) { sources.set(id, { setData: vi.fn() }); }
     addLayer() {}
     addImage() {}
-    hasImage() { return true; }
     getSource(id: string) { return sources.get(id); }
     setFilter() {}
-    setPaintProperty() {}
-    setStyle() {}
+    setPaintProperty(...args: unknown[]) { mockSetPaintProperty(...args); }
+    setStyle(url: string) { mockSetStyle(url); }
     easeTo(options: any) { mockEaseTo(options); }
     addControl(control: unknown, position: string) { mockAddControl(control, position); }
     removeControl(control: unknown) { mockRemoveControl(control); }
@@ -86,19 +87,18 @@ const stations: Station[] = [
     has_reach: true, is_capital: true, n_dest: 400, n_routes: 60 },
 ] as never;
 
+const baseProps: ComponentProps<typeof MapView> = {
+  stations, reach: null, maxTrains: 1, maxMinutes: Infinity, selectedDest: null, theme: "light",
+  cityGroups: {}, armed: "from", hopGeometry: null, onStationClick: () => {},
+  onSelectCityOrigin: () => {}, onEmptyClick: () => {},
+  mobile: false, sheetState: "collapsed", sheetHasContext: false,
+};
+
 function renderMap(props: Partial<ComponentProps<typeof MapView>> = {}): Root {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => {
-    root.render(
-      <MapView stations={stations} reach={null} maxTrains={1} maxMinutes={Infinity}
-               selectedDest={null} theme="light" cityGroups={{}} armed="from"
-               hopGeometry={null} onStationClick={() => {}}
-               onSelectCityOrigin={() => {}} onEmptyClick={() => {}}
-               mobile={false} sheetState="collapsed" sheetHasContext={false} {...props} />,
-    );
-  });
+  act(() => root.render(<MapView {...baseProps} {...props} />));
   return root;
 }
 
@@ -111,6 +111,8 @@ describe("MapView station sources", () => {
     mockSetPadding.mockClear();
     mockNavigationControl.mockClear();
     mockAttributionControl.mockClear();
+    mockSetPaintProperty.mockClear();
+    mockSetStyle.mockClear();
     for (const key of Object.keys(handlers)) delete handlers[key];
   });
 
@@ -130,6 +132,36 @@ describe("MapView station sources", () => {
     expect(stars.features).toHaveLength(1); // the capital
 
     act(() => root.unmount());
+  });
+
+  it("applies a theme that was toggled before the map loaded", () => {
+    const root = renderMap();
+    act(() => root.render(<MapView {...baseProps} theme="dark" />));
+    expect(mockSetStyle).not.toHaveBeenCalled();
+    act(() => handlers["load"]());
+    expect(mockSetStyle).toHaveBeenCalledWith("/mapstyle-dark.json");
+    act(() => root.unmount());
+  });
+
+  it("dims other lines only while the selected journey is within the time limit", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true })); // reduced motion: no rider animation
+    const leg = { train: "ICE", dep: "", arr: "", from: "A", to: "B" }; // no via
+    const reach = { origin: "A", computed_at: "", sample_date: "", destinations: [
+      { id: "B", direct_per_day: 1, journeys: [{ trains: 1, duration_min: 360, legs: [leg] }] },
+    ] };
+    const lastPaint = (layer: string) =>
+      mockSetPaintProperty.mock.calls.filter((call) => call[0] === layer).at(-1)![2];
+    const root = renderMap({ reach, selectedDest: "B" });
+    act(() => handlers["load"]());
+    expect(lastPaint("reach-lines")).toBe(0.05);
+
+    act(() => root.render(
+      <MapView {...baseProps} reach={reach} selectedDest="B" maxMinutes={240} />));
+    expect(lastPaint("reach-lines")).toBe(0.75);
+    // Nothing reachable: only the origin's own star stays lit.
+    expect(lastPaint("capital-stars")).toEqual(["match", ["get", "id"], ["A"], 1, 0.4]);
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   it("only calls easeTo when origin actually changes", () => {
