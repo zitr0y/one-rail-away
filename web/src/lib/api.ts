@@ -27,7 +27,7 @@ export function __clearReachCacheForTests(): void {
   reachCache.clear();
 }
 
-export interface SiteConfig { affiliate_links: boolean }
+export interface SiteConfig { affiliate_links: boolean; booking_partner?: string }
 
 // Fetched once per session; any failure means "no affiliate label", never an error.
 let configPromise: Promise<SiteConfig> | null = null;
