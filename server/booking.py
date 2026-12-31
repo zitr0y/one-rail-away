@@ -59,7 +59,7 @@ def booking_partner() -> str:
 def booking_prefix() -> str:
     """Configured affiliate prefix/link if on an allowed partner host, else ''."""
     raw = os.environ.get("BOOKING_LINK_PREFIX", "").strip()
-    if not raw:
+    if not raw and booking_partner() == DEFAULT_PARTNER:
         raw = os.environ.get("TRAINLINE_LINK_PREFIX", "").strip()
     return raw if is_allowed_redirect(raw) else ""
 

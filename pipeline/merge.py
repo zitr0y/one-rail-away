@@ -147,7 +147,7 @@ _STATION_WORDS = {
 
 def _name_variants(name: str) -> list[list[str]]:
     """Words of a station name without station words, umlauts and their ue/oe/ae
-    spelling folded; a bilingual "A/B" yields the whole name, A and B."""
+    spelling folded; a bilingual "A/B" also yields the name with only A or only B."""
     name = name.translate(_STROKE_MAP).lower()
     name = re.sub(r"\((flixtrain|ch|i|f|s|cz|pl|slo)\)$", "", name)  # feed/country suffix
     name = re.sub(r"^.*, stazione di ", "", name)  # oebb "City, Stazione di City"
@@ -156,7 +156,10 @@ def _name_variants(name: str) -> list[list[str]]:
     name = re.sub(r"(bahnhof|hbf) \d+$", r"\1", name)  # oebb platform number
     name = re.sub(r"([aou])e", r"\1", name)
     variants = []
-    for part in dict.fromkeys([name, *name.split("/")]):
+    # "Linz/Donau Hbf" -> also "Linz Hbf", "Donau Hbf"; the other words always stay, so
+    # "Frankfurt/DE Flughafen" never shrinks to "Frankfurt".
+    slash = r"(\S+)/(\S+)"
+    for part in dict.fromkeys([name, re.sub(slash, r"\1", name), re.sub(slash, r"\2", name)]):
         words = [w for w in re.findall(r"[a-z0-9]+", part) if w not in _STATION_WORDS]
         words = [w.removesuffix("bahnhof") for w in words]  # "Ostbahnhof" -> "ost"
         if words and words[-1] == "st":  # Danish "København Syd St."

@@ -109,3 +109,12 @@ def test_db_ec_pieces_stay_apart_when_several_fit_or_in_other_feeds():
     assert len(join_through_services([a, b, c])) == 3
     b.feeds = a.feeds = ["sbb"]
     assert len(join_through_services([a, b])) == 2
+
+
+def test_db_ec_trains_with_different_numbers_or_mixed_feeds_stay_apart():
+    a = _db("A", "EC 170", ("praha", 0, 0), ("hamburg", 60, 60))
+    b = _db("B", "EC 396", ("hamburg", 60, 64), ("koebenhavn", 300, 300))
+    assert len(join_through_services([a, b])) == 2
+    b.train = "EC"
+    a.feeds = ["sbb", "db_fern"]
+    assert len(join_through_services([a, b])) == 2

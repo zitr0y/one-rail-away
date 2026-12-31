@@ -25,9 +25,9 @@ LINE labels shared by every run of the line and by both directions:
   warnings were ~11M lines per production build, 2026-09).
 
 Exception for db_fern, which cuts EC trains at the border and names the pieces
-differently ("ECE 88" + "EC 88" + "EC EC" is one Zürich-München train): its
+differently ("ECE 88" + "EC 88" + "EC" is one Zürich-München train): its
 EC/ECE pieces also join under different labels when the next one leaves within
-EC_GAP_MIN minutes and is the only one that fits. All such joins of a January
+EC_GAP_MIN minutes, has no other number and is the only one that fits. All such joins of a January
 2027 week were read by hand; in the sbb feed the same rule joined unrelated
 trains at Zürich HB, so it stays limited to db_fern.
 
@@ -53,7 +53,7 @@ def _ec_candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
     """Joinable db_fern EC/ECE pieces (see module docstring), unique matches only."""
     pieces = [
         i for i, t in enumerate(trips)
-        if "db_fern" in t.feeds and t.train.split(" ")[0] in ("EC", "ECE")
+        if t.feeds == ["db_fern"] and t.train.split(" ")[0] in ("EC", "ECE")
     ]
     starts: dict[str, list[int]] = {}
     for i in pieces:
@@ -65,7 +65,8 @@ def _ec_candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
             b = trips[j]
             gap = b.stops[0].dep - a.stops[-1].arr
             revisits = {s.station for s in a.stops[:-1]} & {s.station for s in b.stops[1:]}
-            if i != j and 0 <= gap <= EC_GAP_MIN and not revisits:
+            numbers = {n for t in (a, b) for n in re.findall(r"\d+", t.train)}
+            if i != j and 0 <= gap <= EC_GAP_MIN and not revisits and len(numbers) <= 1:
                 out.append((gap, i, j))
     before, after = Counter(i for _, i, _ in out), Counter(j for _, _, j in out)
     return [(gap, i, j) for gap, i, j in out if before[i] == after[j] == 1]

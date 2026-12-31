@@ -442,6 +442,8 @@ def _compute_buses_inner(
             tasks = [(sid, str(out_dir), sample_date_str, now) for sid in origins]
             for sid, n in pool.map(_bus_compute_one, tasks, chunksize=8):
                 results[sid] = n
+        gc.unfreeze()
+        _worker_trips_by_date, _worker_extra_trips = {}, []
 
     n_routes = _bus_route_counts(trips_by_date)
     written: set[str] = set()

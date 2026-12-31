@@ -12,6 +12,7 @@ from pipeline.fetch import (
     fetch_trainline_stations,
     timetable_year,
 )
+from pipeline.gtfs import next_tuesday
 from tests.fixtures import LANDIA, _zip
 
 
@@ -74,7 +75,7 @@ def test_fetch_fills_timetable_year_in_url(tmp_path):
         lambda request: seen.append(str(request.url)) or httpx.Response(404)
     ))
     fetch_all({"a": _cfg("https://x/{timetable_year}.zip")}, tmp_path, client)
-    assert seen == [f"https://x/{timetable_year(date.today())}.zip"]
+    assert seen == [f"https://x/{timetable_year(next_tuesday(date.today()))}.zip"]
 
 
 @pytest.mark.parametrize(("fmt", "body"), [

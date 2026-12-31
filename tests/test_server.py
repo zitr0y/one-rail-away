@@ -320,3 +320,12 @@ def test_accept_encoding_variants(client, url, accept, encoding):
     response = client.get(url, headers={"Accept-Encoding": accept})
     assert response.status_code == 200
     assert response.headers.get("content-encoding") == encoding
+
+
+def test_trainline_prefix_is_not_used_for_another_partner(client, monkeypatch):
+    monkeypatch.setenv("BOOKING_PARTNER", "omio")
+    monkeypatch.setenv("TRAINLINE_LINK_PREFIX", "https://prf.hn/click/camref:ABC/destination:")
+    monkeypatch.delenv("BOOKING_LINK_PREFIX", raising=False)
+    assert client.get("/api/config").json()["affiliate_links"] is False
+    r = client.get("/api/book?from=x&to=y&date=2099-01-01", follow_redirects=False)
+    assert r.headers["location"] == "https://www.omio.com/"

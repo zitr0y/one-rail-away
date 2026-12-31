@@ -731,3 +731,15 @@ def test_bare_hauptbahnhof_merges_and_takes_the_full_name():
     stations, mapping = merge_stations(per_feed, {})
     assert [s.name for s in stations] == ["Stuttgart Hbf", "Stuttgart Nord"]
     assert mapping[("db", "1")] == mapping[("fr", "2")] != mapping[("at", "3")]
+
+
+def test_slash_in_a_name_keeps_the_other_words():
+    per_feed = {
+        "a": ([RawStop("1", "Frankfurt Hbf", 50.05, 8.57), RawStop("2", "Linz Hbf", 48.29, 14.29)],
+              _cfg()),
+        "b": ([RawStop("3", "Frankfurt/DE Flughafen Regiobf", 50.0501, 8.5701),
+               RawStop("4", "Linz/Donau Hauptbahnhof", 48.2901, 14.2901)], _cfg()),
+    }
+    _, mapping = merge_stations(per_feed, {})
+    assert mapping[("a", "1")] != mapping[("b", "3")]
+    assert mapping[("a", "2")] == mapping[("b", "4")]

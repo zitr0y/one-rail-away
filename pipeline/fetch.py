@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from pipeline.config import FeedConfig
+from pipeline.gtfs import next_tuesday
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +61,8 @@ def fetch_all(
             tmp = raw_dir / f"{name}.zip.tmp"
             stamp = datetime.now(UTC).isoformat()
             try:
-                resp = client.get(
-                    cfg.url.replace("{timetable_year}", str(timetable_year(date.today())))
-                )
+                year = timetable_year(next_tuesday(date.today()))  # the day `ose build` samples
+                resp = client.get(cfg.url.replace("{timetable_year}", str(year)))
                 resp.raise_for_status()
                 tmp.write_bytes(resp.content)
                 _check_archive(tmp, cfg.format)
