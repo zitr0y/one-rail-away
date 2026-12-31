@@ -50,18 +50,14 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
   Fixed, NL 25 → 147 stations; Eurocity Direct and AVE Euromed added too. The refresh now warns when a country loses
   over 30% of its stations.
 
-- Quieter again after phone feedback: thin lines, white dots only for the biggest hubs from afar, names always right of
-  the dot, big cities win where names compete.
+- The smooth main lines looked ugly and disjoint on the phone (Aaron) and were **replaced by cartoon railway tracks**
+  between hand-picked big cities (`[map] hubs` in `cities.toml`). From afar only these cities show, names right of the dot.
+- Changes are marked with two arrows instead of a stop sign.
+- **Belgium and Czechia added** (task 4): 604 new stations, none lost, no duplicates left.
 
 ## Next, in this order
 
-1. **Belgium and Czechia** (task 4). Both sources rechecked 2026-12-31 and usable now:
-   - Belgium: official SNCB file, 7.7 MB, all stops with coordinates, valid to 30 Sep 2027, products IC, EC, NJ.
-     `https://api-management-discovery-production.azure-api.net/api/gtfs/feed/nmbssncb/static`
-   - Czechia: community conversion of the official timetable (Oběhy project), listed as CC0 by Transitous, 21 MB, all
-     stops with coordinates, valid to 11 Dec 2027, products Ex, R, RJ, IC, LE; includes RegioJet and Leo Express.
-     `https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip`
-   - To check when adding: duplicate stations at the borders, and refresh time on the server (limit 90 min).
+1. (done) Belgium and Czechia.
 2. **Great Britain.** Two sources, checked 2026-12-31:
    - Preferred: Network Rail's own schedule feed (CIF/JSON). Its licence page points to the Open Government Licence.
      publicdatafeeds.networkrail.co.uk takes no new users (31 Dec 2026); the Rail Data Marketplace

@@ -19,10 +19,12 @@ export const IN_USE: { operator: string; country: string }[] = [
   { operator: "Trenitalia", country: "Italy" },
   { operator: "Renfe", country: "Spain" },
   { operator: "PKP", country: "Poland" },
+  { operator: "SNCB/NMBS", country: "Belgium" },
+  { operator: "ČD, RegioJet, Leo Express and others", country: "Czechia" },
 ];
 
 export const WANTED_COUNTRIES: string[] = [
-  "Czechia", "Slovakia", "Hungary", "Slovenia", "Croatia", "Belgium",
+  "Slovakia", "Hungary", "Slovenia", "Croatia",
   "Luxembourg", "Great Britain", "Ukraine", "Romania", "Lithuania",
 ];
 
@@ -31,6 +33,4 @@ export const WANTED_OPERATORS: { operator: string; where: string }[] = [
   { operator: "Ouigo España", where: "Spain" },
   { operator: "iryo", where: "Spain" },
   { operator: "WESTbahn", where: "Austria" },
-  { operator: "RegioJet", where: "Czechia/Slovakia" },
-  { operator: "Leo Express", where: "Czechia/Slovakia" },
 ];

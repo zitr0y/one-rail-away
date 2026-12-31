@@ -47,7 +47,7 @@ const EMPTY = { type: "FeatureCollection", features: [] } as const;
  */
 const DATA_ATTRIBUTION =
   "Timetable data: DELFI e.V. via GTFS.DE, CC BY 4.0 (modified) · SNCF · ÖBB · SBB · NS · Rejseplanen · FlixTrain, FlixBus · " +
-  "CP – Comboios de Portugal · Trenitalia · Renfe · PKP PLK · " +
+  "CP – Comboios de Portugal · Trenitalia · Renfe · PKP PLK · SNCB/NMBS (CC BY 4.0) · CZPTT via Oběhy · " +
   "Stations: Trainline EU (ODbL)";
 
 /**

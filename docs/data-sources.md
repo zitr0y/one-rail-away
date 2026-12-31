@@ -21,12 +21,14 @@ metro, tram, bus and ferry.
 | `sncf` | FR | TGV INOUI, OUIGO, Lyria, Intercités (+ de nuit), ICE, IC | ODbL |
 | `oebb` | AT | RJX, RJ, ICE, EC, IC, EN, NJ, D | CC BY 4.0 |
 | `sbb` | CH | ICE, EC, TGV, RJ, NJ, IC/IR (incl. domestic IC1/IR16) | Open data (opentransportdata.swiss) |
-| `ns` | NL | Intercity, ICE, Eurostar, Nightjet | CC0 |
+| `ns` | NL | Intercity (IC…, ICD…), Eurocity Direct, ICE, Eurostar, Nightjet | CC0 |
 | `rejseplanen` | DK | IC, ICL, ECE, RJ, RE | Open data — *verify reuse terms* |
 | `cp` | PT | AP, IC, IR, R | "No licence – No contract" (PT NAP) — *attribution: CP* |
 | `trenitalia` | IT | FR, FA, FB, EC, IC, ICN, EN, EXP | "No licence – No contract" (IT NAP) — *attribution: Trenitalia* |
 | `renfe` | ES | AVE, AVE INT, ALVIA, AVLO, Intercity, EUROMED, TRENCELTA | Spanish public-sector reuse — *attribution: Renfe* |
 | `pkp` | PL | EIP, EIC, IC, TLK, LEO, RJ, EC, EN | CC BY 4.0 / PKP PLK (mkuran.pl) |
+| `sncb` | BE | IC | CC BY 4.0 (Belgian Mobility portal) — *attribution: SNCB/NMBS* |
+| `czptt` | CZ | Ex, EC, RJ, LE, IC, R, night trains, all operators | CC0 (Oběhy project, listed so by Transitous) |
 
 One more feed never enters the main graph: `db_regional` (GTFS.DE regional rail without
 S-Bahn, CC BY 4.0, `[feeder_feeds]` in `feeds.toml`). `pipeline/feeders.py` reduces it to
@@ -62,9 +64,8 @@ them, but we cannot compute journeys *from* them.
 
 | | | | |
 |---|---|---|---|
-| CZ 42 stations | SI 20 | HU 14 | UA 13 |
-| BE 10 | SK 8 | HR 5 | LU 1 |
-| RO 1 | LI 1 | LT 1 | **GB 1** |
+| HU 20 stations | SI 12 | UA 12 | LU 12 |
+| LT 8 | SK 7 | HR 3 | **GB 1** |
 
 **Great Britain is the biggest hole**: the only GB station on the map is London
 St Pancras, leaked via Eurostar. No British national rail feed is integrated.
@@ -85,7 +86,6 @@ Verified single-operator sources (checked in the live feeds' `agency.txt` / NeTE
 | ES | Renfe | iryo | no public GTFS (checked 2026-07-10) |
 | AT | ÖBB | WESTbahn (Vienna–Salzburg) | not researched |
 | FR | SNCF | Trenitalia France (Frecciarossa Paris–Lyon–Milan) | not researched |
-| CZ/SK | *(no feed)* | RegioJet, Leo Express | not researched |
 
 "Not researched" means exactly that — nobody has checked whether a usable feed exists.
 These are the cheapest wins on this page.
@@ -102,8 +102,7 @@ Full verdicts in the table at the end of `docs/superpowers/new-feed-recipe.md`.
   rail-replacement buses *inside* the rail routes with no trip-level mode marker we
   can filter on, so shipping it would draw bus diversions as train corridors.
   Revisit if Entur exposes a rail-only feed or a usable trip-level marker.
-- **Czechia**, **Hungary**, **Belgium** — researched 2026-07-14, each rejected for
-  source-specific reasons; see the recipe's verdict table.
+- **Hungary** — researched 2026-07-14 and rejected; see the recipe's verdict table.
 - **Ouigo España** — GTFS exists on the Spanish NAP; not yet integrated.
 - **iryo** (ES) — publishes no public GTFS. No scraping or proprietary APIs attempted.
 
