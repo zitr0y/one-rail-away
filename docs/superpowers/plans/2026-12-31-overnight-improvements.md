@@ -60,3 +60,7 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
 
 - Task 1: local data 2608 -> 2548 stations, cross-feed pairs under 400 m 67 -> 3; all 60 merges read by hand, none wrong.
 - Task 3: 15 of 15 audit findings confirmed and fixed; web tests 259 -> 281 (with task 4).
+- Fresh feeds, first build: ÖBB and SBB links still pointed at the 2026 timetable (ended mid December), so both were sampled on other
+  days than the rest of Europe and had no connections to it. 2027 files checked with our filters: SBB 1480 trains on a Tuesday (2026: 1481),
+  ÖBB 496 (2026: 547 on a holiday). The same date gap reordered the feeds in the merge and left about 15 duplicate stations.
+  Both go to task 11; no deploy before a clean build.
