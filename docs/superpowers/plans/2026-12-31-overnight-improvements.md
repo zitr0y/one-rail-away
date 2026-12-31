@@ -77,3 +77,9 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
 - Task 12: 3603 small German stations, 142 KB gzipped, 6 s and about 110 MB under the VPS limits.
 - 07:13 new data set live (slot `out-b`, previous one in `out-a`): München-Zürich 368 -> 216 min direct, Zürich-Roma found again (426 min).
 - Task 9: 2198 bus reach files, 757 MB; bus step peaks at 906 MB with 2 workers under the VPS limits. One data set is now about 3.1 GB.
+- 07:23 small stations and FlixBus live. A race in shared links (bus list before station list) was found on the live site and fixed at 07:25.
+- Final review (`research/2026-12-31-final-review.md`): 10 findings, all confirmed and fixed, live since 07:42. The stricter merge and join
+  rules leave today's data unchanged (2451 stations, same trips).
+- Tests: Python 296 -> about 400, web 259 -> 340.
+- Full refresh in Docker with the VPS limits: download 118 s, build 124 s. `docker --cpus=2` still shows 16 cores to Python, use
+  `--cpuset-cpus`. Compute result: see below.
