@@ -275,6 +275,36 @@ def test_config_reports_affiliate_links_on(client, monkeypatch):
     assert client.get("/api/config").json() == {"affiliate_links": True}
 
 
+def test_book_and_config_switch_to_omio(client, monkeypatch):
+    monkeypatch.setenv("BOOKING_PARTNER", "omio")
+    monkeypatch.delenv("BOOKING_LINK_PREFIX", raising=False)
+    monkeypatch.delenv("TRAINLINE_LINK_PREFIX", raising=False)
+
+    resp = client.get("/api/book", params={"from": "a", "to": "b", "date": "2099-01-05"},
+                      follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers["location"] == "https://www.omio.com/"
+    assert client.get("/api/config").json() == {"affiliate_links": False, "booking_partner": "Omio"}
+
+    monkeypatch.setenv("BOOKING_LINK_PREFIX", "https://tp.media/r?marker=1&trs=2&p=2078&u=")
+    resp = client.get("/api/book", params={"from": "a", "to": "b", "date": "2099-01-05"},
+                      follow_redirects=False)
+    assert resp.headers["location"] == (
+        "https://tp.media/r?marker=1&trs=2&p=2078&u=https%3A%2F%2Fwww.omio.com%2F"
+    )
+    assert client.get("/api/config").json() == {"affiliate_links": True, "booking_partner": "Omio"}
+
+
+def test_book_rejects_disallowed_prefix_host(client, monkeypatch):
+    monkeypatch.setenv("BOOKING_PARTNER", "omio")
+    monkeypatch.setenv("BOOKING_LINK_PREFIX", "https://evil.example/?u=")
+    resp = client.get("/api/book", params={"from": "a", "to": "b", "date": "2099-01-05"},
+                      follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers["location"] == "https://www.omio.com/"
+    assert client.get("/api/config").json() == {"affiliate_links": False, "booking_partner": "Omio"}
+
+
 def test_overlong_input_is_rejected(client):
     long = "a" * 300
     assert client.get(f"/api/reach/{long}").status_code == 404
