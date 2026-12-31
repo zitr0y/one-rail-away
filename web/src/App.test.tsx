@@ -11,6 +11,7 @@ vi.mock("./components/Map", () => ({
 }));
 const api = vi.hoisted(() => ({
   getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(), getFeeders: vi.fn(),
+  getBusStations: vi.fn(), getBusReach: vi.fn(),
 }));
 vi.mock("./lib/api", async (original) => ({ ...(await original<object>()), api }));
 
@@ -213,4 +214,102 @@ it("keeps working without the regional stations", async () => {
   expect(screen.getByRole("status").textContent).toContain("aren’t available");
   await click("ber");
   expect(map.reach?.origin).toBe("ber");
+});
+
+const busReach = (...ids: string[]): ReachFile => ({
+  origin: "bus:zob", computed_at: "", sample_date: "",
+  destinations: ids.map((id) => ({
+    id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 400, legs: [
+      { train: "FlixBus 1", dep: "", arr: "", from: "bus:zob", to: id, via: [], mode: "bus" },
+    ] }],
+  })),
+});
+const useBuses = () => {
+  api.getBusStations.mockReset().mockResolvedValue({
+    stations: [station("bus:zob", "Berlin ZOB"), station("bus:x", "Dorf (Markt)")],
+    shared_ids: ["par"], walks: [{ bus_id: "bus:zob", train_id: "ber", minutes: 5 }],
+  });
+  api.getBusReach.mockReset().mockResolvedValue(busReach("par", "bus:x"));
+};
+const flixBus = () => screen.getByRole("switch", { name: "FlixBus" });
+
+it("loads buses only with the switch on, and keeps the train trip first", async () => {
+  useBuses();
+  render(<App />);
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  expect(api.getBusStations).not.toHaveBeenCalled();
+  const before = map.reach;
+
+  fireEvent.click(flixBus());
+  await flush();
+  expect(map.stations).toHaveLength(5);
+  expect(map.reach?.destinations.map((d) => d.id)).toEqual(["par", "lon", "bus:x"]);
+  expect(document.querySelector("a.book")!.textContent).toContain("Trainline");
+  fireEvent.click(screen.getByRole("button", { name: "Bus 6 h 45 min" }));
+  expect(map.byBus).toBe(true);
+  expect(document.querySelector(".legs")!.textContent).toContain("5 min walk to Berlin ZOB");
+  expect(document.querySelector("a.book")!.getAttribute("href")).toBe("https://www.flixbus.com/");
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=1&bus=1");
+
+  fireEvent.click(flixBus());
+  await flush();
+  expect(map.reach).toEqual(before);
+  expect(map.stations).toHaveLength(3);
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=1");
+});
+
+it("opens a shared bus trip with the switch still off", async () => {
+  useBuses();
+  const link = "?from=Berlin&to=Dorf+%28Markt%29&trains=1&bus=1";
+  window.history.replaceState(null, "", `/${link}`);
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "bus:x"]);
+  expect(window.location.search).toBe(link);
+});
+
+it("starts from a bus stop, and walks back to a train trip", async () => {
+  useBuses();
+  window.history.replaceState(null, "", "/?from=Paris&trains=1");
+  render(<App />);
+  await flush();
+  fireEvent.click(flixBus());
+  await flush();
+  act(() => map.onStationClick({ type: "origin", id: "bus:zob" }));
+  await flush();
+  expect(map.reach?.origin).toBe("par"); // the map click fills To; that stop is not reachable
+  fireEvent.click(screen.getByRole("button", { name: "Clear From" }));
+  await flush();
+  await click("bus:zob");
+  expect(map.reach?.destinations.map((d) => d.id)).toContain("bus:x");
+  expect(api.getReach).not.toHaveBeenCalledWith("bus:zob");
+  expect(window.location.search).toBe("?from=Berlin+ZOB&trains=1&bus=1");
+  fireEvent.click(flixBus());
+  await flush();
+  expect(map.reach).toBeNull();
+});
+
+it("hides the FlixBus switch when the server has no bus data", async () => {
+  api.getBusStations.mockReset().mockResolvedValue(null);
+  render(<App />);
+  await flush();
+  fireEvent.click(flixBus());
+  await flush();
+  expect(screen.queryByRole("switch", { name: "FlixBus" })).toBeNull();
+  await click("ber");
+  expect(map.reach?.origin).toBe("ber");
+});
+
+it("still shows the trains when the bus routes fail to load", async () => {
+  useBuses();
+  api.getBusReach.mockRejectedValue(new Error("500"));
+  render(<App />);
+  await flush();
+  fireEvent.click(flixBus());
+  await flush();
+  await click("ber");
+  expect(map.reach?.destinations.map((d) => d.id)).toEqual(["par", "lon"]);
+  expect(screen.getByRole("status").textContent).toContain("Couldn’t load the FlixBus routes");
 });

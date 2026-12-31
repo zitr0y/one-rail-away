@@ -33,17 +33,22 @@ function regionalLeg(ride: Ride, from: string, to: string): Leg {
 }
 
 /** A journey, and the main destination its long-distance part comes from. */
-interface Way { journey: Journey; via?: Destination }
+export interface Way { journey: Journey; via?: Destination }
 
-/** One destination from several ways to get there; a journey with more trains
- *  only counts if it is faster. Null when there is none. */
-function destination(id: string, ways: Way[]): Destination | null {
+/** The ways worth showing: one with more changes only counts if it is faster. */
+export function bestWays(ways: Way[]): Way[] {
   const kept: Way[] = [];
   for (const way of [...ways].sort((a, b) =>
     a.journey.trains - b.journey.trains || a.journey.duration_min - b.journey.duration_min)) {
     const fastest = kept[kept.length - 1]?.journey.duration_min ?? Infinity;
     if (way.journey.duration_min < fastest) kept.push(way);
   }
+  return kept;
+}
+
+/** One destination from several ways to get there. Null when there is none. */
+function destination(id: string, ways: Way[]): Destination | null {
+  const kept = bestWays(ways);
   if (kept.length === 0) return null;
   // How often the long-distance part runs. Its direct trains are not direct trains to here.
   const frequency = kept[kept.length - 1].via?.frequency;

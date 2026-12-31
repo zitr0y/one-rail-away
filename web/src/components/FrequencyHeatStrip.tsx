@@ -97,10 +97,11 @@ function DaypartIcon({ part }: { part: (typeof DAYPARTS)[number]["name"] }) {
 interface Props {
   rows: HistogramRow[];
   maxTrains: MaxTrains;
+  byBus?: boolean;
 }
 
-export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
-  const counted = COUNTED[maxTrains];
+export default function FrequencyHeatStrip({ rows, maxTrains, byBus }: Props) {
+  const counted = byBus && maxTrains === 1 ? "direct buses" : COUNTED[maxTrains];
   const maximum = Math.max(...rows.flatMap((row) => row.dayparts));
   return (
     <>

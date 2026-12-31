@@ -32,6 +32,10 @@ One more feed never enters the main graph: `db_regional` (GTFS.DE regional rail 
 S-Bahn, CC BY 4.0, `[feeder_feeds]` in `feeds.toml`). `pipeline/feeders.py` reduces it to
 typical ride times between small German stations and the main network (`feeders.json`).
 
+The same `flix` zip also carries **FlixBus** (coaches, all of Europe, ODbL 1.0). `pipeline/flixbus.py`
+turns it into a separate, optional layer (`bus_stations.json`, `bus_reach_*.json`) behind the FlixBus
+switch; buses are never mixed with trains in one journey.
+
 `trenitalia` is NeTEx L1 (gzipped XML); every other feed is a GTFS zip.
 
 **Several licences are not settled for commercial use** (`db_fern`, `rejseplanen`,

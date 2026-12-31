@@ -3,7 +3,7 @@ import StationField from "./StationField";
 import TripDetails from "./TripDetails";
 import StopToggle from "./StopToggle";
 import TimeSlider from "./TimeSlider";
-import SmallStationsSwitch from "./SmallStationsSwitch";
+import MapSwitch from "./MapSwitch";
 import { api } from "../lib/api";
 import type { CityLookup } from "../lib/cities";
 import { cityOptions, destOptions, swapEnabled, smallOptions, toEnabled, toFieldOptions } from "../lib/planner";
@@ -37,6 +37,10 @@ interface Props {
   theme: Theme;
   smallStations: boolean;
   onSmallStations: (show: boolean) => void;
+  bus: boolean | null; // the FlixBus switch; null hides it
+  onBus: (show: boolean) => void;
+  byBus: boolean; // show the bus trip although a train goes there too
+  onByBus: (byBus: boolean) => void;
   mobile: boolean;
   sheetState: SheetState;
   collapsedSummary: string | null;
@@ -72,6 +76,7 @@ export default function JourneyPlanner(props: Props) {
       ...cityOptions(cityGroups, q),
       ...toFieldOptions(r.stations),
       ...smallOptions([...stationsById.values()].filter((s) => s.small), q),
+      ...smallOptions([...stationsById.values()].filter((s) => s.only_bus), q),
     ]),
     [cityGroups, stationsById],
   );
@@ -191,14 +196,24 @@ export default function JourneyPlanner(props: Props) {
         <div className="planner-divider" />
         <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
         <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
-        <SmallStationsSwitch checked={props.smallStations} onChange={props.onSmallStations} />
+        <div className="map-switches">
+          <MapSwitch label="Small stations" checked={props.smallStations}
+                     onChange={props.onSmallStations} />
+          {props.bus !== null && (
+            <MapSwitch label="FlixBus" checked={props.bus} onChange={props.onBus} />
+          )}
+        </div>
+        {props.bus && (
+          <p className="hint">Dotted lines and rings: places only a bus reaches within your limits.</p>
+        )}
 
         {origin && destination && dest && (
           <>
           <div className="planner-divider" />
           <TripDetails origin={origin} destination={destination} dest={dest}
                        maxTrains={maxTrains} maxMinutes={filterMinutes}
-                       stationsById={stationsById} />
+                       stationsById={stationsById}
+                       byBus={props.byBus} onByBus={props.onByBus} />
           </>
         )}
       </div>

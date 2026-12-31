@@ -6,36 +6,57 @@ import JourneyPlanner from "./components/JourneyPlanner";
 import AboutDialog from "./components/AboutDialog";
 import MessageArea, { type Message } from "./components/MessageArea";
 import { TIME_MAX } from "./components/TimeSlider";
+import { busStarts, withBus, withBusStops, withoutBus } from "./lib/bus";
 import { api, latestOnly } from "./lib/api";
 import { buildCityLookup } from "./lib/cities";
 import { unionReach } from "./lib/cityunion";
-import type { MaxTrains } from "./lib/geojson";
+import { bestTrip, journeysWithin, type MaxTrains } from "./lib/geojson";
 import { cityLabel } from "./lib/planner";
 import { findOrigin, findStation, readTrip, writeTrip, type Trip } from "./lib/urlState";
 import type { FeaturePick } from "./lib/pickfeature";
-import type { CityGroups, ReachFile, Station } from "./lib/types";
+import type { BusFile, CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
-import { useSmallStations, withMinZoom } from "./lib/smallStations";
+import { useRememberedSwitch, withMinZoom } from "./lib/smallStations";
 import { smallStationList, smallStationReach, withSmallStations } from "./lib/feeders";
 import { appLayoutClassName, collapsedJourneySummary, type SheetState, useMobileLayout, useVisibleHeight } from "./lib/mobileLayout";
 import Header from "./components/Header";
 
-async function fetchCityReach(city: string, memberIds: string[]): Promise<ReachFile> {
+/** The reach with the bus trips from `ids` added. Without them the trains still show. */
+async function addBus(reach: ReachFile, ids: string[], bus: BusFile | null): Promise<ReachFile> {
+  if (!bus) return reach;
+  const starts = busStarts(ids, bus);
+  try {
+    return withBus(reach, starts, await Promise.all(starts.map((s) => api.getBusReach(s.id))), bus);
+  } catch (error) {
+    if (reach.destinations.length === 0) throw error; // nothing but buses here
+    console.error(error);
+    return { ...reach, bus: "failed" };
+  }
+}
+
+async function fetchCityReach(
+  city: string, memberIds: string[], bus: BusFile | null,
+): Promise<ReachFile> {
   const results = await Promise.allSettled(memberIds.map((id) => api.getReach(id)));
   const reaches = results.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
   if (reaches.length === 0) throw new Error(`No reach data for ${city}`);
-  return unionReach(reaches);
+  return addBus(unionReach(reaches), memberIds, bus);
 }
 
-async function fetchReach(station: Station): Promise<ReachFile> {
-  if (!station.small) return api.getReach(station.id);
+async function fetchReach(station: Station, bus: BusFile | null): Promise<ReachFile> {
+  if (!station.small) {
+    const trains = station.only_bus
+      ? { origin: station.id, computed_at: "", sample_date: "", destinations: [] }
+      : await api.getReach(station.id);
+    return addBus(trains, [station.id], bus);
+  }
   const hubs = station.small.out.map((ride) => api.getReach(ride.hub));
   const reaches = (await Promise.allSettled(hubs)).flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : []);
   if (reaches.length === 0) throw new Error(`No reach data for ${station.name}`);
-  return smallStationReach(station, reaches);
+  return addBus(smallStationReach(station, reaches), [], bus);
 }
 
 const queryFor = (trip: Trip) => writeTrip(window.location.search, window.location.hostname, trip);
@@ -45,6 +66,8 @@ export default function App() {
   const [mainStations, setStations] = useState<Station[]>([]);
   // The regional stations: loaded the first time the switch is on.
   const [regional, setRegional] = useState<Station[] | "failed" | null>(null);
+  // The bus stops, likewise; "missing" when the server has none.
+  const [busFile, setBusFile] = useState<BusFile | "failed" | "missing" | null>(null);
   const [cityGroups, setCityGroups] = useState<CityGroups>({});
   const [cityOrigin, setCityOrigin] = useState<{ city: string; memberIds: string[] } | null>(null);
   const [mainReach, setReach] = useState<ReachFile | null>(null);
@@ -58,9 +81,11 @@ export default function App() {
   const [loadingReach, setLoadingReach] = useState(false);
   const [notice, setNotice] = useState<Message | null>(null);
   const [selectedDest, setSelectedDest] = useState<string | null>(null);
+  const [byBus, setByBus] = useState(false); // the bus was chosen although a train goes there
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
-  const [smallStations, setSmallStations] = useSmallStations(initialTrip.small);
+  const [smallStations, setSmallStations] = useRememberedSwitch("ose-small-stations", initialTrip.small);
+  const [busOn, setBusOn] = useRememberedSwitch("ose-flixbus", initialTrip.bus);
   const mobile = useMobileLayout();
   useVisibleHeight();
   const [sheetState, setSheetState] = useState<SheetState>("collapsed");
@@ -75,11 +100,14 @@ export default function App() {
   const small = useMemo(
     () => smallStations && Array.isArray(regional) ? withMinZoom(regional, mainStations) : [],
     [smallStations, regional, mainStations]);
-  const stations = useMemo(() => [...mainStations, ...small], [mainStations, small]);
+  const bus = busOn && busFile !== null && typeof busFile === "object" ? busFile : null;
+  const stations = useMemo(
+    () => [...(bus ? withBusStops(mainStations, bus) : mainStations), ...small],
+    [mainStations, small, bus]);
   const reach = useMemo(
-    () => mainReach
-      && withSmallStations(mainReach, small, cityOrigin?.memberIds ?? [mainReach.origin]),
-    [mainReach, small, cityOrigin]);
+    () => mainReach && withSmallStations(
+      bus ? mainReach : withoutBus(mainReach), small, cityOrigin?.memberIds ?? [mainReach.origin]),
+    [mainReach, bus, small, cityOrigin]);
   const stationsById = useMemo(() => new Map(stations.map((s) => [s.id, s])), [stations]);
   const cities = useMemo(() => buildCityLookup(cityGroups), [cityGroups]);
 
@@ -107,6 +135,21 @@ export default function App() {
       setNotice({ text: "Stations with only regional trains aren’t available right now." });
     });
   }, [smallStations, regional]);
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!busOn || busFile !== null) return;
+    api.getBusStations().then((file) => file ?? "missing" as const).catch((error) => {
+      console.error(error);
+      return "failed" as const;
+    }).then((file) => {
+      setBusFile(file);
+      // A visitor who left the switch on isn't told on every visit that it is gone.
+      if (file === "failed" || (file === "missing" && restored.current)) {
+        setNotice({ text: "FlixBus routes aren’t available right now." });
+      }
+    });
+  }, [busOn, busFile]);
 
   // Shared by every reach-fetching handler below so only the latest selection's
   // result is ever applied, even if an older fetch resolves after a newer one
@@ -153,26 +196,43 @@ export default function App() {
       return;
     }
     if (!station) return;
-    loadReach(name, () => fetchReach(station), () => {
+    loadReach(name, () => fetchReach(station, bus), () => {
       setCityOrigin(null);
       setSelectedDest(null);
+      setByBus(false);
       setActiveField("to"); // auto-advance arming to To
     });
-  }, [stationsById, loadReach, cancelReachLoad]);
+  }, [stationsById, bus, loadReach, cancelReachLoad]);
 
   const selectCityOrigin = useCallback((city: string, memberIds: string[]) => {
-    loadReach(city, () => fetchCityReach(city, memberIds), () => {
+    loadReach(city, () => fetchCityReach(city, memberIds, bus), () => {
       setCityOrigin({ city, memberIds });
       setSelectedDest(null);
+      setByBus(false);
       setActiveField("to");
     });
-  }, [loadReach]);
+  }, [bus, loadReach]);
+
+  // The switch was turned on after the start was picked: load its buses too.
+  useEffect(() => {
+    if (!bus || !mainReach || mainReach.bus || loadingReach) return;
+    const station = stationsById.get(mainReach.origin);
+    if (cityOrigin) {
+      const { city, memberIds } = cityOrigin;
+      loadReach(city, () => fetchCityReach(city, memberIds, bus), () => {});
+    } else if (station) {
+      loadReach(station.name, () => fetchReach(station, bus), () => {});
+    }
+    // loadingReach is left out: a failed load must wait for Retry, not loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bus, mainReach]);
 
   const clearSelection = useCallback(() => {
     cancelReachLoad();
     setCityOrigin(null);
     setReach(null);
     setSelectedDest(null);
+    setByBus(false);
     setActiveField(null);
   }, [cancelReachLoad]);
 
@@ -192,9 +252,10 @@ export default function App() {
     };
 
     if (!trip.from) return showStartPage();
-    if (trip.small && !smallStations) { // Back to a small station: load them first
+    if ((trip.small && !smallStations) || (trip.bus && !busOn)) { // Back to one: load them first
       restored.current = false;
-      setSmallStations(true);
+      if (trip.small) setSmallStations(true);
+      if (trip.bus) setBusOn(true);
       return;
     }
     const from = findOrigin(trip.from, stations, cityGroups);
@@ -206,7 +267,7 @@ export default function App() {
     setRestoring(true);
     loadReach(
       fromName,
-      () => from.kind === "city" ? fetchCityReach(from.city, from.memberIds) : fetchReach(from.station),
+      () => from.kind === "city" ? fetchCityReach(from.city, from.memberIds, bus) : fetchReach(from.station, bus),
       (r) => {
         const origins = from.kind === "city" ? from.memberIds : [r.origin];
         const reachable = withSmallStations(r, small, origins).destinations.flatMap((d) => stationsById.get(d.id) ?? []);
@@ -214,19 +275,21 @@ export default function App() {
         fixUrl({
           ...trip, from: fromName, to: to?.name ?? null,
           small: Boolean(to?.small || (from.kind === "station" && from.station.small)),
+          bus: trip.bus && r.bus !== undefined,
         });
         setCityOrigin(from.kind === "city" ? from : null);
         setSelectedDest(to?.id ?? null);
+        setByBus(trip.bus);
         setActiveField("to");
         applyFilters();
-        if (trip.to && !to) setNotice({ text: `No train trip found from ${fromName} to “${trip.to}”.` });
+        if (trip.to && !to) setNotice({ text: `No ${bus ? "" : "train "}trip found from ${fromName} to “${trip.to}”.` });
       },
     );
-  }, [stations, stationsById, cityGroups, small, smallStations, setSmallStations, loadReach,
-    clearSelection]);
+  }, [stations, stationsById, cityGroups, small, smallStations, setSmallStations, bus, busOn,
+    setBusOn, loadReach, clearSelection]);
 
-  const restored = useRef(false);
-  const dataReady = stations.length > 0 && citiesLoaded && (!smallStations || regional !== null);
+  const dataReady = stations.length > 0 && citiesLoaded && (!smallStations || regional !== null)
+    && (!busOn || busFile !== null);
   useEffect(() => {
     if (!dataReady) return;
     if (!restored.current) {
@@ -255,28 +318,28 @@ export default function App() {
     // Picking a destination that needs more trains than the current filter bumps
     // the stop filter to accommodate it (rather than showing "no route").
     const d = reach?.destinations.find((x) => x.id === id);
-    if (d) {
-      const eff = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
-      const within = d.journeys.filter((j) => j.duration_min <= eff);
+    const eff = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
+    if (d && !bestTrip(d, maxTrains, eff)) {
+      const within = journeysWithin(d, eff);
       if (within.length) {
-        const need = Math.min(...within.map((j) => j.trains)) as MaxTrains;
-        setMaxTrains((cur) => (need > cur ? need : cur));
+        setMaxTrains(Math.min(...within.map((j) => j.trains)) as MaxTrains);
       }
     }
     setNotice(null);
     setSelectedDest(id);
-  }, [reach, maxMinutes]);
+    setByBus(false);
+  }, [reach, maxTrains, maxMinutes]);
 
   const swapSelection = useCallback(() => {
     if (!selectedDest || !reach) return;
     const station = stationsById.get(selectedDest);
     if (!station) return;
-    loadReach(station.name, () => fetchReach(station), (newReach) => {
+    loadReach(station.name, () => fetchReach(station, bus), (newReach) => {
       setCityOrigin(null);
       const { destinations } = withSmallStations(newReach, small, [newReach.origin]);
       setSelectedDest(swapDest(destinations, reach.origin));
     });
-  }, [selectedDest, reach, stationsById, small, loadReach]);
+  }, [selectedDest, reach, stationsById, small, bus, loadReach]);
 
   // At the top of the slider ("max") there is no upper time limit.
   const filterMinutes = maxMinutes >= TIME_MAX ? Infinity : maxMinutes;
@@ -286,6 +349,7 @@ export default function App() {
   const dest = selectedDest && reach
     ? reach.destinations.find((d) => d.id === selectedDest) : undefined;
   const destination = dest ? stationsById.get(dest.id) : undefined;
+  const trip = dest && bestTrip(dest, maxTrains, filterMinutes, byBus);
 
   const switchSmallStations = (show: boolean) => {
     if (!show && loadingReach) cancelReachLoad(); // it may be for a small station
@@ -295,21 +359,31 @@ export default function App() {
     setSmallStations(show);
   };
 
+  const switchBus = (show: boolean) => {
+    if (!show && loadingReach) cancelReachLoad(); // it may be for a bus stop
+    if (show && busFile === "failed") setBusFile(null); // try again
+    if (!show && origin?.only_bus) clearSelection();
+    else if (!show && dest?.journeys.length === 0) clearDest();
+    setByBus(false);
+    setBusOn(show);
+  };
+
   // Keep the address bar shareable: a new origin or destination adds a Back
   // step, moving a filter only updates the current one.
   const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin?.name ?? null;
   const toName = destination?.name ?? null;
   const smallTrip = Boolean(origin?.small || destination?.small);
+  const busTrip = Boolean(origin?.only_bus || trip?.d.mode === "bus");
   useEffect(() => {
     if (restoring) return;
-    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip });
+    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip, bus: busTrip });
     if (query === window.location.search) return;
     const shown = readTrip(window.location.search, window.location.hostname);
     const newTrip = shown.from !== fromName || shown.to !== toName;
     window.history[newTrip ? "pushState" : "replaceState"](null, "", urlFor(query));
-  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip]);
+  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip, busTrip]);
 
-  const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes);
+  const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes, byBus);
   const hasContext = collapsedSummary !== null;
 
   useEffect(() => {
@@ -349,13 +423,16 @@ export default function App() {
   }, [aboutOpen, reach, loadingReach, selectedDest, clearDest, clearSelection]);
 
   let message: Message | null = notice && { ...notice, onDismiss: () => setNotice(null) };
+  if (!message && reach?.bus === "failed") {
+    message = { text: "Couldn’t load the FlixBus routes. Trains are shown." };
+  }
   if (loadingReach) message = { text: "Loading routes…" };
   if (stationsFailed) message = { text: "Couldn’t load the stations.", onRetry: loadStations };
 
   return (
     <div className={appLayoutClassName(mobile, sheetState, hasContext)}>
       <MapView stations={stations} reach={reach} maxTrains={maxTrains} maxMinutes={filterMinutes}
-               selectedDest={selectedDest} theme={theme} smallStations={smallStations}
+               selectedDest={selectedDest} byBus={byBus} theme={theme} smallStations={smallStations}
                cityGroups={cityGroups} armed={armed}
                onStationClick={onStationClick} onSelectCityOrigin={selectCityOrigin}
                onEmptyClick={onEmptyClick} mobile={mobile}
@@ -384,6 +461,10 @@ export default function App() {
         theme={theme}
         smallStations={smallStations}
         onSmallStations={switchSmallStations}
+        bus={busFile === "missing" ? null : busOn}
+        onBus={switchBus}
+        byBus={byBus}
+        onByBus={setByBus}
       />
       <MessageArea message={message} />
       {aboutOpen && <AboutDialog onClose={closeAbout} />}

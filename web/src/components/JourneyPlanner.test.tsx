@@ -54,6 +54,7 @@ function Harness({
       onClearDest={vi.fn()} onSwap={vi.fn()} onArm={vi.fn()}
       onMaxTrains={vi.fn()} onMaxMinutes={vi.fn()}
       theme="light" smallStations={false} onSmallStations={vi.fn()}
+      bus={false} onBus={vi.fn()} byBus={false} onByBus={vi.fn()}
     />
   );
 }

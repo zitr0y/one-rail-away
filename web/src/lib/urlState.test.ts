@@ -6,12 +6,12 @@ import { findOrigin, findStation, readTrip, writeTrip, type Trip } from "./urlSt
 const station = (id: string, name: string, n_dest = 0, has_reach = true): Station =>
   ({ id, name, lat: 0, lon: 0, country: "XX", has_reach, n_dest });
 const host = "onestopeurope.eu"; // defaults to 2 trains
-const start: Trip = { from: null, to: null, maxTrains: 2, maxMinutes: TIME_MAX, small: false };
+const start: Trip = { from: null, to: null, maxTrains: 2, maxMinutes: TIME_MAX, small: false, bus: false };
 
 describe("readTrip / writeTrip", () => {
   it("round-trips a full trip, including special characters", () => {
     const trip: Trip = {
-      from: "Berlin (All stations)", to: "Łódź Fabryczna & Süd", maxTrains: 1, maxMinutes: 360, small: true,
+      from: "Berlin (All stations)", to: "Łódź Fabryczna & Süd", maxTrains: 1, maxMinutes: 360, small: true, bus: true,
     };
     expect(readTrip(writeTrip("", host, trip), host)).toEqual(trip);
   });

@@ -9,6 +9,7 @@ export const DATA_SOURCES_URL =
 export const IN_USE: { operator: string; country: string }[] = [
   { operator: "DB", country: "Germany" },
   { operator: "FlixTrain", country: "Germany" },
+  { operator: "FlixBus", country: "Europe, optional; ODbL 1.0" },
   { operator: "SNCF", country: "France" },
   { operator: "ÖBB", country: "Austria" },
   { operator: "SBB", country: "Switzerland" },

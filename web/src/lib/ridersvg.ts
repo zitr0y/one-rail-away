@@ -1,3 +1,5 @@
+import busRider from "../assets/bus-rider.svg?raw";
+
 // The C0 mascot as a rider: train only — the real journey line replaces the
 // logo's baked-in route line and station dots. Returned as a markup string so
 // the Marker element can be filled via innerHTML with theme colors baked in.
@@ -19,4 +21,9 @@ export function riderSvg(stroke: string, hollow: string): string {
   <text x="84.42" y="70" font-size="15" fill="#ffcc00" stroke="#eab308"
         stroke-width="0.5">★</text>
 </svg>`;
+}
+
+/** The bus mascot, coloured through its CSS variables. */
+export function busRiderSvg(stroke: string, hollow: string): string {
+  return busRider.replace("<svg ", `<svg style="--rider-stroke:${stroke};--rider-hollow:${hollow}" `);
 }

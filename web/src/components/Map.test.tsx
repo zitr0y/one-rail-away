@@ -89,7 +89,7 @@ const stations: Station[] = [
 
 const baseProps: ComponentProps<typeof MapView> = {
   stations, reach: null, maxTrains: 1, maxMinutes: Infinity, selectedDest: null, theme: "light",
-  cityGroups: {}, armed: "from", smallStations: false, onStationClick: () => {},
+  cityGroups: {}, armed: "from", smallStations: false, byBus: false, onStationClick: () => {},
   onSelectCityOrigin: () => {}, onEmptyClick: () => {},
   mobile: false, sheetState: "collapsed", sheetHasContext: false,
 };
@@ -206,7 +206,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={null} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -220,7 +220,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -234,7 +234,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -246,7 +246,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={null} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -259,7 +259,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -274,7 +274,7 @@ describe("MapView station sources", () => {
       root.render(
         <MapView stations={stations} reach={reachB} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
-                 smallStations={false} onStationClick={onStationClick}
+                 smallStations={false} byBus={false} onStationClick={onStationClick}
                  onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
@@ -314,7 +314,7 @@ describe("MapView station sources", () => {
     const commonProps = {
       stations, reach: null, maxTrains: 1 as const, maxMinutes: Infinity,
       selectedDest: null, theme: "light" as const, cityGroups: {}, armed: "from" as const,
-      smallStations: false, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {},
+      smallStations: false, byBus: false, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {},
     };
 
     act(() => {

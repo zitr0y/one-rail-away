@@ -6,18 +6,36 @@ export function isTrainLeg(leg: JourneyLeg): leg is Leg {
   return leg.type !== "transfer";
 }
 
-export function bestJourney(
-  d: Destination, maxTrains: MaxTrains, maxMinutes = Infinity,
-): Journey | null {
+export interface ShownEntry { d: Destination; j: Journey }
+
+/** The trip to show for a destination: the fastest train within the filters.
+ *  The bus (then `d` is the destination's bus part) steps in when no train
+ *  fits, or when the user asked for it with `byBus`. */
+export function bestTrip(
+  d: Destination, maxTrains: MaxTrains, maxMinutes = Infinity, byBus = false,
+): ShownEntry | null {
   const eligible = d.journeys.filter((j) => j.trains <= maxTrains && j.duration_min <= maxMinutes);
-  return eligible.length
-    ? eligible.reduce((a, b) => (b.duration_min < a.duration_min ? b : a))
-    : null;
+  const bus = d.bus && (byBus || !eligible.length) ? bestTrip(d.bus, maxTrains, maxMinutes) : null;
+  if (bus || !eligible.length) return bus;
+  return { d, j: eligible.reduce((a, b) => (b.duration_min < a.duration_min ? b : a)) };
+}
+
+export function bestJourney(
+  d: Destination, maxTrains: MaxTrains, maxMinutes = Infinity, byBus = false,
+): Journey | null {
+  return bestTrip(d, maxTrains, maxMinutes, byBus)?.j ?? null;
+}
+
+/** The journeys within a time cap; those by bus only when no train makes it. */
+export function journeysWithin(d: Destination, maxMinutes: number): Journey[] {
+  const within = d.journeys.filter((j) => j.duration_min <= maxMinutes);
+  return within.length || !d.bus ? within : journeysWithin(d.bus, maxMinutes);
 }
 
 /** Old reach files have no evidence metadata (or carry a retired availability
  *  value), so anything but the honest "limited" signal renders solid. */
-export function frequencyClass(d: Destination): "frequent" | "infrequent" {
+export function frequencyClass(d: Destination): "frequent" | "infrequent" | "bus" {
+  if (d.mode === "bus") return "bus";
   return d.frequency?.availability === "limited" ? "infrequent" : "frequent";
 }
 
@@ -49,15 +67,11 @@ type Feature<G> = { type: "Feature"; geometry: G; properties: Record<string, unk
 type Point = { type: "Point"; coordinates: [number, number] };
 type LineString = { type: "LineString"; coordinates: [number, number][] };
 
-export interface ShownEntry { d: Destination; j: Journey }
-
 /** Which destinations are within the current train/time filter — computed
  *  once per update (backlog AU) and threaded into the builders below instead
  *  of each one recomputing it from scratch. */
 export function shown(reach: ReachFile, maxTrains: MaxTrains, maxMinutes: number): ShownEntry[] {
-  return reach.destinations
-    .map((d) => ({ d, j: bestJourney(d, maxTrains) }))
-    .filter((x): x is ShownEntry => x.j !== null && x.j.duration_min <= maxMinutes);
+  return reach.destinations.flatMap((d) => bestTrip(d, maxTrains, maxMinutes) ?? []);
 }
 
 export function destinationsGeoJSON(
@@ -220,14 +234,14 @@ export function linesGeoJSON(
  *  filtered to that id — proven by test, not just by inspection. */
 export function selectedLineGeoJSON(
   reach: ReachFile | null, selectedDest: string | null, stationsById: Map<string, Station>,
-  maxTrains: MaxTrains, maxMinutes: number, hopGeometry: HopGeometryLookup | null,
+  maxTrains: MaxTrains, maxMinutes: number, hopGeometry: HopGeometryLookup | null, byBus = false,
 ): FC<LineString> {
   const empty: FC<LineString> = { type: "FeatureCollection", features: [] };
   if (!reach || !selectedDest) return empty;
-  const d = reach.destinations.find((x) => x.id === selectedDest);
-  if (!d) return empty;
-  const j = bestJourney(d, maxTrains);
-  if (!j || j.duration_min > maxMinutes) return empty;
+  const dest = reach.destinations.find((x) => x.id === selectedDest);
+  const trip = dest && bestTrip(dest, maxTrains, maxMinutes, byBus);
+  if (!trip) return empty;
+  const { d, j } = trip;
   const coords = journeyLegPaths(j, stationsById, hopGeometry)
     .flatMap((c, i) => (i === 0 ? c : c.slice(1)));
   if (coords.length < 2) return empty;

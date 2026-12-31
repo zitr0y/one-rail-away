@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hiddenStations, overviewReach, useSmallStations, withMinZoom } from "./smallStations";
+import { hiddenStations, overviewReach, useRememberedSwitch, withMinZoom } from "./smallStations";
 import type { ReachFile, Station } from "./types";
 
 /** Stations on one parallel; 0.1 degrees of longitude is about 7 km. */
@@ -59,7 +59,7 @@ describe("overviewReach", () => {
   });
 });
 
-describe("useSmallStations", () => {
+describe("useRememberedSwitch", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("is off by default and remembers the choice", () => {
@@ -68,16 +68,16 @@ describe("useSmallStations", () => {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
     });
-    const first = renderHook(() => useSmallStations());
+    const first = renderHook(() => useRememberedSwitch("key"));
     expect(first.result.current[0]).toBe(false);
     act(() => first.result.current[1](true));
-    expect(renderHook(() => useSmallStations()).result.current[0]).toBe(true);
+    expect(renderHook(() => useRememberedSwitch("key")).result.current[0]).toBe(true);
   });
 
   it("still switches when storage is blocked", () => {
     const blocked = () => { throw new Error("blocked"); };
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
-    const { result } = renderHook(() => useSmallStations());
+    const { result } = renderHook(() => useRememberedSwitch("key"));
     act(() => result.current[1](true));
     expect(result.current[0]).toBe(true);
   });
