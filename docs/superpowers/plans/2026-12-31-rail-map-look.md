@@ -50,6 +50,18 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
   Fixed, NL 25 → 147 stations; Eurocity Direct and AVE Euromed added too. The refresh now warns when a country loses
   over 30% of its stations.
 
+- Quieter again after phone feedback: thin lines, white dots only for the biggest hubs from afar, names always right of
+  the dot, big cities win where names compete.
+
 ## Next, in this order
 
-Task 3 (station pages) needs its own short design first, then 4, 5 and 6.
+1. **Belgium and Czechia** (task 4). Both sources rechecked 2026-12-31 and usable now:
+   - Belgium: official SNCB file, 7.7 MB, all stops with coordinates, valid to 30 Sep 2027, products IC, EC, NJ.
+     `https://api-management-discovery-production.azure-api.net/api/gtfs/feed/nmbssncb/static`
+   - Czechia: community conversion of the official timetable (Oběhy project), listed as CC0 by Transitous, 21 MB, all
+     stops with coordinates, valid to 11 Dec 2027, products Ex, R, RJ, IC, LE; includes RegioJet and Leo Express.
+     `https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip`
+   - To check when adding: duplicate stations at the borders, and refresh time on the server (limit 90 min).
+2. **Station pages** (task 3), with a short design first.
+3. **Known gaps per country** (task 5).
+4. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
