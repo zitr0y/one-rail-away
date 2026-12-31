@@ -12,11 +12,15 @@
 # its canonical id (first-registered id wins), silently regressing anything
 # keyed by the old id (station_countries.toml overrides -- Konstanz precedent).
 # Cross-language name twins ("Sarrebruck" vs "Saarbruecken Hbf") still need
-# aliases -- the fallback requires normalized-name equality.
+# aliases. Since 2026-12-31 a similar name within 250 m also merges across feeds
+# (merge._similar: "X Hbf"/"X Central Station (FlixTrain)", "hl. n."/"hlavní
+# nádraží", ue/ü, "A/B"), and platforms of one IFOPT station follow each other.
 #
 # Format:  "<feed>:<stop_id>" = "<canonical UIC id>"
 # Example: "borderia:bs-3333333" = "3333333"
 #
+# oebb ids change too (yearly timetable feed): key oebb stops by name unless the
+# name is ambiguous.
 # db_fern stop ids rotate with EVERY export (a stale id aborted the weekly
 # refresh 2026-07 -> 09 and left ghost twins of Berlin/München Hbf), so db_fern
 # stops are referenced by name, never id: "db_fern@<stop name>" works as a key
@@ -50,13 +54,8 @@
 # UIC-registered ids (same pattern as Mulhouse/Frasne above).
 "db_fern@Konstanz" = "8014586"              # Konstanz (sbb IR75)
 
-# oebb carries a handful of Austrian stops BOTH as a 7-digit-UIC-id stop and
-# as an unparented platform stop; the UIC one registers first, so proximity
-# never fires for the platform twin.
-"oebb:at:48:585:0:3" = "8102329"          # Dornbirn
-"oebb:at:48:817:0:4" = "8101236"          # Feldkirch
 # db_fern's 2026-07-14 feed switched these two Austrian station ids from the
-# ones above to 464324/335019. They are the same physical UIC stations; without
+# UIC ones to 464324/335019. They are the same physical UIC stations; without
 # these aliases the production build fails duplicate validation before compute.
 "db_fern@Dornbirn" = "8102329"               # Dornbirn (oebb UIC)
 "db_fern@Feldkirch" = "8101236"               # Feldkirch (oebb UIC)
@@ -70,42 +69,30 @@
 # "Francfort sur le Main", "Linz/Donau Hauptbahnhof", "Brussel-Zuid", ...).
 # Target is the already-registered canonical id: the UIC id where one side has
 # one, else the first-registered feed's fresh id ("x:<feed>:<stop_id>").
-"oebb:de:08111:6115:1:1" = "db_fern@Stuttgart Hbf"      # Stuttgart Hbf (unparented oebb platform)
-"oebb:de:08111:6115:5:10" = "db_fern@Stuttgart Hbf"     # Stuttgart Hbf (unparented oebb platform)
-"oebb:Pch:23016:20309" = "db_fern@St. Margrethen SG"        # St. Margrethen SG
+"oebb@St.Margrethen Bahnhof" = "db_fern@St. Margrethen SG"        # St. Margrethen SG
 "sncf:StopArea:OCE85030007" = "db_fern@Zürich HB"    # Zuerich HB -> Zürich HB
 "sbb:Parentch:1:sloid:1008" = "x:sncf:StopArea:OCE85010082"  # Genève (Cornavin)
 "sncf:StopArea:OCE80253914" = "db_fern@Saarbrücken Hbf"   # Sarrebruck -> Saarbrücken Hbf
-"oebb:Ppl:51020" = "db_fern@Katowice"              # Katowice
 "ns:stoparea:17987" = "db_fern@Frankfurt(M) Flughafen Fernbf"           # Frankfurt Flughafen Fernb
-"oebb:Pat:42:3648" = "db_fern@Pörtschach am Wörther See"            # Pörtschach am Wörther See
-"oebb:Pat:42:3650" = "db_fern@Velden am Wörther See"            # Velden am Wörther See
+"oebb@Pörtschach/Wörthersee Bahnhof" = "db_fern@Pörtschach am Wörther See"            # Pörtschach am Wörther See
+"oebb@Velden/Wörthersee Bahnhof" = "db_fern@Velden am Wörther See"            # Velden am Wörther See
 "db_fern@Decin hl.n." = "5455659"                       # Decin hl.n. (oebb UIC)
-"oebb:Psi:63:5948" = "db_fern@Jesenice(SLO)"            # Jesenice (SLO)
+"oebb@Jesenice (SI) železniška posta" = "db_fern@Jesenice(SLO)"            # Jesenice (SLO)
 "oebb:Pat:45:52385" = "db_fern@St. Johann im Pongau"               # St. Johann im Pongau
 "sncf:StopArea:OCE80143255" = "db_fern@Ringsheim/Europa-Park"   # Ringsheim/Europa-Park
 "ns:stoparea:489928" = "db_fern@Siegburg Bf"          # Siegburg/Bonn
 "db_fern@Brno hl.n." = "5433295"                       # Brno hl.n. (oebb UIC)
-"oebb:Pch:23026:20038" = "db_fern@Winterthur"        # Winterthur
-"oebb:Psk:56:1" = "db_fern@Bratislava hl.st."               # Bratislava hl.st.
 "ns:stoparea:18180" = "x:sncf:StopArea:OCE87271007" # Paris-Nord -> Paris Gare du Nord
-"oebb:Pch:23016:20307" = "db_fern@St. Gallen(CH)"        # St. Gallen
-"oebb:Pcz:55100:NVBW_99212" = "db_fern@Praha hl.n."   # Praha hl.n.
 "sncf:StopArea:OCE80110684" = "db_fern@Frankfurt(Main)Hbf"   # Francfort -> Frankfurt(Main)Hbf
 "ns:stoparea:17791" = "db_fern@Frankfurt(Main)Hbf"           # Frankfurt (M) Hbf
-"oebb:Pde:02000:80953" = "db_fern@Hamburg-Altona(S)"        # Hamburg-Altona
-"oebb:Pde:09162:5" = "db_fern@Ostbahnhof~48.127,11.604"            # München Ostbahnhof
+"oebb@München Ostbahnhof" = "db_fern@Ostbahnhof~48.127,11.604"            # München Ostbahnhof
 "ns:stoparea:589649" = "db_fern@Ostbahnhof~48.127,11.604"          # München Ost (ns (0,0) stub)
 "sncf:StopArea:OCE80143503" = "db_fern@Freiburg Hauptbahnhof"   # Freiburg (Breisgau) Hbf
 "sncf:StopArea:OCE80203471" = "db_fern@München Hbf"   # Munich -> München Hbf
 "sncf:StopArea:OCE80160432" = "db_fern@Hauptbahnhof~50.972,11.037"   # Erfurt Hbf
 "pkp:145422" = "db_fern@Hauptbahnhof~50.972,11.037"   # Erfurt Hauptbahnhof (db_fern names it bare "Hauptbahnhof"; renamed after merge)
 "ns:stoparea:482359" = "8814001"                   # Brussel-Zuid -> Bruxelles Midi
-"oebb:Pat:46:3040" = "db_fern@Graz Hbf"            # Graz Hbf
 "sncf:StopArea:OCE87193003" = "db_fern@Forbach(F)"   # Forbach(F)
-"oebb:Pat:44:41164" = "db_fern@Linz/Donau Hbf"           # Linz/Donau Hbf -> Linz Hbf
-"oebb:si:63:311:0:3" = "db_fern@Ljubljana"          # Ljubljana
-"oebb:Phu:17905:27000493" = "db_fern@Hegyeshalom"     # Hegyeshalom
 "sncf:StopArea:OCE87745000" = "8774500"            # Bellegarde(-sur-Valserine) (sbb UIC)
 "sbb:Parentch:1:sloid:6302" = "db_fern@St. Gallen(CH)"   # St. Gallen
 "ns:stoparea:18158" = "db_fern@Freiburg Hauptbahnhof"           # Freiburg (Breisgau) Hbf
@@ -213,3 +200,19 @@
 "flix:ee967467-b7c5-457f-b71e-f81a430dc959" = "db_fern@Heidelberg Hbf"  # Heidelberg Hbf
 "flix:f6d07c4e-fa7e-4ab6-86bc-71b34ffb8cca" = "db_fern@Stuttgart Hbf"  # Stuttgart Hbf
 "flix:8492e27a-1647-4abf-8cff-6cecdf2329c6" = "x:flix:4a2656a8-5fd2-45c8-8cef-9a4b55cb1577"
+
+# Leftovers <110 m apart whose names merge._similar cannot match (exonyms, other
+# styling). Found by the <400 m cross-feed scan, 2026-12-31.
+"flix@Cologne Central Station (FlixTrain)" = "db_fern@Köln Hbf"
+"flix@Hanover Central Station (FlixTrain)" = "db_fern@Hannover Hbf"
+"trenitalia@MUENCHEN OST" = "db_fern@Ostbahnhof~48.127,11.604"
+"sbb@Freiburg(Breisgau) Hbf" = "db_fern@Freiburg Hauptbahnhof"
+"trenitalia@Freiburg (Brsg) Hbf" = "db_fern@Freiburg Hauptbahnhof"
+"sbb@Müllheim im Markgräflerland" = "db_fern@Müllheim (Baden) Bahnhof"
+"rejseplanen@CPH Lufthavn" = "db_fern@Koebenhavns Lufthavn st"
+"sbb@Buchs SG" = "oebb@Buchs Bahnhof~47.168,9.478"
+"trenitalia@GENEVE" = "sncf@Genève Cornavin"
+"trenitalia@TORINO PORTA SUSA" = "sncf@Turin Porta Susa"
+"sbb@Paris Gare de Lyon" = "sncf@Paris Gare de Lyon Hall 1 - 2"
+"trenitalia@Paris Gare de Lyon" = "sncf@Paris Gare de Lyon Hall 1 - 2"
+"ns@Airport Charles de Gaulle" = "sncf@Aéroport Charles de Gaulle 2 TGV"
