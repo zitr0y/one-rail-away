@@ -122,7 +122,7 @@ def test_foreign_station_countries_are_geographic():
 def test_exonym_targets_exist():
     names = [normalize(s["name"]) for s in _stations()]
     missing = [t for t in sorted(set(EXONYMS.values())) if not any(t in n for n in names)]
-    # A few places drop out of single timetables (București in 2027); more means a typo or lost data.
+    # Some places drop out of a timetable (București in 2027); more means a typo or lost data.
     assert len(missing) <= 3, f"exonym targets match no station: {missing}"
 
 
