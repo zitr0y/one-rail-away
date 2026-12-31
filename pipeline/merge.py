@@ -12,8 +12,13 @@ Canonical id precedence (first match wins):
                         falls back to the rule-3 proximity check (#7)
   3. proximity       -- an already-registered station <500 m away AND with the same
                         normalized name (accent-transliterated, lowercase, alphanumeric
-                        only -- see `_norm`)
+                        only -- see `_norm`); failing that, a station of OTHER
+                        feeds <250 m away with a similar name (see `_similar`)
   4. fresh id        -- "x:<feed>:<stop_id>" (never merges with anything)
+
+Platforms: a stop whose IFOPT id ("de:08111:6115:3:5" = country:area:station:
+quay:platform) shares its first three parts with an earlier stop of the same feed
+is a platform of that station and follows it. Only an alias on the stop beats this.
 
 The FIRST feed to register a canonical id wins its display name, coordinates, and
 country; later feeds only contribute their mapping entry.
@@ -51,7 +56,7 @@ carrying the same code lands on the same station regardless of its coordinates
 or spelling, and on a miss the code is minted as canonical exactly as before.
 The fallback may merge onto a DIFFERENT UIC canonical (dual-code border
 stations; symmetric with rule 3 -- user decision 2026-07-10). Cross-language
-name twins ("Sarrebruck" vs "Saarbruecken Hbf") do not normalize equal and
+name twins ("Sarrebruck" vs "Saarbruecken Hbf") are not similar either and
 still need explicit aliases.
 
 Name-keyed references (2026-09-22): db_fern stop ids rotate with EVERY export,
@@ -74,6 +79,7 @@ from pipeline.gtfs import RawStop
 from pipeline.models import Station
 
 PROXIMITY_M = 500
+SIMILAR_M = 250
 
 
 def _dist_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -116,8 +122,7 @@ def _norm(name: str) -> str:
 
     Known limit: German ue/oe/ae digraph spellings ("Muenchen") are NOT
     equivalent to their umlaut form ("München") under this normalization --
-    "muenchenhbf" != "munchenhbf". Those variants need an explicit
-    station_aliases.toml entry.
+    "muenchenhbf" != "munchenhbf". `_similar` covers those across feeds.
 
     Unlike German ue/oe/ae digraphs, stroke letters (ł/Ł, ø/Ø, đ/Đ, œ/Œ, æ/Æ)
     do not decompose under NFKD and are mapped explicitly beforehand.
@@ -131,6 +136,49 @@ def _norm(name: str) -> str:
     collapsed = re.sub(r"[^a-z0-9]", "", ascii_only.lower())
     collapsed = collapsed.replace("hauptbahnhof", "hbf")
     return re.sub(r"(?<=.)bahnhof$", "", collapsed)
+
+
+# Words that only say "station", in the feeds' languages.
+_STATION_WORDS = {
+    "hbf", "hauptbahnhof", "bahnhof", "bf", "station", "stazione", "stanica",
+    "stacja", "kolejowa", "zelezniska", "postaja", "palyaudvar",
+}
+
+
+def _name_variants(name: str) -> list[list[str]]:
+    """Words of a station name without station words, umlauts and their ue/oe/ae
+    spelling folded; a bilingual "A/B" yields the whole name, A and B."""
+    name = name.translate(_STROKE_MAP).lower()
+    name = re.sub(r"\((flixtrain|ch|i|f|s|cz|pl|slo)\)$", "", name)  # feed/country suffix
+    name = re.sub(r"^.*, stazione di ", "", name)  # oebb "City, Stazione di City"
+    name = name.replace("central station", "hbf").replace("c.le", "centrale")
+    name = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    name = re.sub(r"(bahnhof|hbf) \d+$", r"\1", name)  # oebb platform number
+    name = re.sub(r"([aou])e", r"\1", name)
+    variants = []
+    for part in dict.fromkeys([name, *name.split("/")]):
+        words = [w for w in re.findall(r"[a-z0-9]+", part) if w not in _STATION_WORDS]
+        words = [w.removesuffix("bahnhof") for w in words]  # "Ostbahnhof" -> "ost"
+        if words and words[-1] == "st":  # Danish "København Syd St."
+            words.pop()
+        if words:
+            variants.append(words)
+    return variants
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Equal, or one abbreviates the other to 1-2 letters ("hl." = "hlavní")."""
+    short, long = sorted((a, b), key=len)
+    return a == b or (len(short) <= 2 and long.startswith(short))
+
+
+def _similar(a: str, b: str) -> bool:
+    """Do two feeds' names mean the same station? Only safe for nearby stops."""
+    return any(
+        len(va) == len(vb) and all(map(_same_word, va, vb))
+        for va in _name_variants(a)
+        for vb in _name_variants(b)
+    )
 
 
 def _uic_match(uic_re: re.Pattern[str] | None, stop_id: str) -> str | None:
@@ -240,6 +288,8 @@ def merge_stations(
     used_name_keys: set[tuple[str, str]] = set()
     # (feed, normalized stop name) -> canonicals its stops landed on, in order.
     canon_by_name: dict[tuple[str, str], list[str]] = {}
+    feeds_at: dict[str, set[str]] = {}  # canonical -> feeds with a stop there
+    ifopt_stations: dict[tuple[str, str], str] = {}  # (feed, IFOPT station) -> canonical
 
     def alias_for(feed: str, stop_id: str, name: str) -> str | None:
         target = aliases.get(f"{feed}:{stop_id}")
@@ -263,6 +313,22 @@ def merge_stations(
             )
         return hits[0]
 
+    def nearby(feed: str, stop: RawStop) -> str | None:
+        """Rule 3: an equal name within PROXIMITY_M, else the closest similar name
+        within SIMILAR_M on a station this feed has no stop at yet."""
+        equal = _proximity_match(registry, by_norm, stop.name, stop.lat, stop.lon)
+        if equal is not None:
+            return equal
+        similar = [
+            (dist, sid)
+            for sid, s in registry.items()
+            if abs(s.lat - stop.lat) < 0.01  # cheap pre-filter, ~1 km
+            and (dist := _dist_m(s.lat, s.lon, stop.lat, stop.lon)) < SIMILAR_M
+            and feed not in feeds_at[sid]
+            and _similar(s.name, stop.name)
+        ]
+        return min(similar)[1] if similar else None
+
     # Pass 1: real (coordinate-bearing) stops. Stubs (lat/lon None) are deferred so
     # they can only resolve ONTO settled real stations, never seed one themselves.
     for feed, (stops, cfg) in per_feed.items():
@@ -272,6 +338,9 @@ def merge_stations(
                 stubs.append((feed, stop.stop_id, stop.name, cfg))
                 continue
             canonical = alias_for(feed, stop.stop_id, stop.name)
+            platform = re.match(r"([a-z]{2}:\d+:\d+):", stop.stop_id)
+            if canonical is None and platform:
+                canonical = ifopt_stations.get((feed, platform.group(1)))
             if canonical is not None and canonical not in registry:
                 # Alias targets embed volatile feed ids (x:db_fern:<id> churns
                 # on every DB export). When the target's own feed has already
@@ -283,7 +352,7 @@ def merge_stations(
                 # an explicit override must still beat proximity (rule 1).
                 target_feed = re.match(r"x:([^:]+):", canonical)
                 if target_feed is not None and target_feed.group(1) in done_feeds:
-                    near = _proximity_match(registry, by_norm, stop.name, stop.lat, stop.lon)
+                    near = nearby(feed, stop)
                     if near is not None:
                         canonical = near
             if canonical is None:
@@ -294,15 +363,12 @@ def merge_stations(
                     else:
                         # Unknown code: run the same proximity+name check as
                         # rule 3 before minting it as canonical (#7).
-                        near = _proximity_match(registry, by_norm, stop.name, stop.lat, stop.lon)
+                        near = nearby(feed, stop)
                         if near is not None:
                             uic_aliases[code] = near
                         canonical = near or code
             if canonical is None:
-                canonical = (
-                    _proximity_match(registry, by_norm, stop.name, stop.lat, stop.lon)
-                    or f"x:{feed}:{stop.stop_id}"
-                )
+                canonical = nearby(feed, stop) or f"x:{feed}:{stop.stop_id}"
             if canonical not in registry:
                 registry[canonical] = Station(
                     id=canonical,
@@ -313,6 +379,9 @@ def merge_stations(
                 )
                 by_norm.setdefault(_norm(stop.name), []).append(canonical)
             mapping[(feed, stop.stop_id)] = canonical
+            feeds_at.setdefault(canonical, set()).add(feed)
+            if platform:
+                ifopt_stations.setdefault((feed, platform.group(1)), canonical)
             hits = canon_by_name.setdefault((feed, _norm(stop.name)), [])
             if canonical not in hits:
                 hits.append(canonical)
