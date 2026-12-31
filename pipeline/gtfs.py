@@ -372,6 +372,7 @@ def _parse_feed_once(
     correct to compute once and reuse for every requested date.
     """
     allow = [re.compile(p) for p in cfg.route_allow]
+    route_types = set(cfg.route_types) if cfg.route_types else None
     trip_allow = [re.compile(p) for p in cfg.trip_allow] if cfg.trip_allow else None
     brand_patterns = (
         [(re.compile(p), b) for p, b in cfg.stop_id_brand.items()] if cfg.stop_id_brand else None
@@ -388,6 +389,8 @@ def _parse_feed_once(
     col, rows = _row_reader(zf, "routes.txt")
     if col is not None:
         for row in rows:
+            if route_types is not None and _get(row, col, "route_type") not in route_types:
+                continue
             short = _get(row, col, "route_short_name")
             long = _get(row, col, "route_long_name")
             # Match patterns against BOTH names: some feeds put the brand only in

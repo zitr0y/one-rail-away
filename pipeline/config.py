@@ -10,6 +10,8 @@ class FeedConfig(BaseModel):
     country: str
     license: str
     route_allow: list[str]  # regexes matched against route short/long name
+    # Optional GTFS route_type allowlist (e.g. ["3"] for buses).
+    route_types: list[str] | None = None
     # The Italian national access point publishes the Trenitalia timetable as
     # NeTEx L1 gzipped XML; all other current feeds are GTFS zip archives.
     format: Literal["gtfs", "netex"] = "gtfs"

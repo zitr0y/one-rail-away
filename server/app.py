@@ -422,6 +422,25 @@ def _query_variants(nq: str) -> set[str]:
     return variants
 
 
+_bus_reach_ids_cache: dict[Path, tuple[float, set[str]]] = {}
+
+
+def _bus_reach_ids_on_disk(data_dir: Path) -> set[str]:
+    if not data_dir.is_dir():
+        return set()
+    return {p.stem.removeprefix("bus_reach_") for p in data_dir.glob("bus_reach_*.json")}
+
+
+def _cached_bus_reach_ids(data_dir: Path) -> set[str]:
+    if not data_dir.is_dir():
+        return set()
+    mtime = data_dir.stat().st_mtime
+    cached = _bus_reach_ids_cache.get(data_dir)
+    if cached is None or cached[0] != mtime:
+        _bus_reach_ids_cache[data_dir] = (mtime, _bus_reach_ids_on_disk(data_dir))
+    return _bus_reach_ids_cache[data_dir][1]
+
+
 def _reach_ids_on_disk(data_dir: Path) -> set[str]:
     """Station ids with an actual reach_*.json file present.
 
@@ -527,6 +546,21 @@ def create_app(data_dir: Path) -> FastAPI:
     @app.get("/api/feeders")
     def feeders(request: Request) -> Response:
         return _artifact_response(request, data_dir / "feeders.json", 404, "No small stations")
+
+    @app.get("/api/bus/stations")
+    def bus_stations(request: Request) -> Response:
+        return _artifact_response(
+            request, data_dir / "bus_stations.json", 404, "No bus data available",
+        )
+
+    @app.get("/api/bus/reach/{station_id}")
+    def bus_reach(request: Request, station_id: str) -> Response:
+        if station_id not in _cached_bus_reach_ids(data_dir):
+            raise HTTPException(status_code=404, detail=f"No bus data for station {station_id}")
+        return _artifact_response(
+            request, data_dir / f"bus_reach_{station_id}.json",
+            404, f"No bus data for station {station_id}",
+        )
 
     @app.get("/api/book")
     def book(

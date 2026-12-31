@@ -293,6 +293,7 @@ def _build_legs(parent, k, dest, origin, display_offsets):
                 to=st,
                 via=[x.station for x in p.trip.stops[p.board_idx + 1 : p.alight_idx]],
                 feeds=p.trip.feeds,
+                mode=p.trip.mode,
             )
         )
         if p.footpath is not None:
