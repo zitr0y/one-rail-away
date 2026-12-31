@@ -21,7 +21,7 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py` | merged |
 | 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | tests, `.github/`, `scripts/` | merged |
 | 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | running (Opus) |
-| 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | running (Opus) |
+| 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | merged |
 | 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | running (Gemini) |
 | 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | after 3 |
 | 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | after 3 |
