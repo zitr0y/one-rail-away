@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { busStarts, withBus, withoutBus } from "./bus";
+import { busAlternative, busStarts, withBus, withoutBus } from "./bus";
 import { bestTrip } from "./geojson";
 import { destOptions } from "./planner";
 import { hiddenStations } from "./smallStations";
@@ -54,4 +54,11 @@ it("marks places only a bus reaches in the To field", () => {
 it("never hides a train station behind a busier bus stop", () => {
   const stations = [stop("bus:zob", { only_bus: true, n_routes: 90 }), stop("A", { n_routes: 1 })];
   expect([...hiddenStations(stations)]).toEqual([["bus:zob", "A"]]);
+});
+
+it("compares a train with the bus to another stop in the same city", () => {
+  const to = stop("C2", { lat: 50.05 }); // 5.5 km from C, where only the bus goes nonstop
+  const byId = new Map([to, stop("C"), stop("bus:far", { lat: 52 })].map((s) => [s.id, s]));
+  expect(busAlternative(both, to, byId, 1, Infinity)?.d.id).toBe("C");
+  expect(busAlternative(both, to, byId, 1, 300)).toBeNull();
 });

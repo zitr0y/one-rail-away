@@ -161,6 +161,7 @@ button, input { font-family: inherit; }
 .stop-toggle button { flex: 1; padding: 8px 4px; border: 0; background: var(--surface); cursor: pointer; font-size: 14px; color: var(--text); }
 .stop-toggle small { display: block; font-size: 11px; opacity: 0.8; }
 .stop-toggle button.active { background: #003399; color: #fff; }
+.trip-details .stop-toggle { margin-bottom: 8px; }
 .time-slider { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 /* Slider track carries the bucket-color gradient (set inline) — it is the legend. */
 .time-slider input[type="range"] {

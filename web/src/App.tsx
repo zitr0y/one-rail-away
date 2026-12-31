@@ -6,7 +6,7 @@ import JourneyPlanner from "./components/JourneyPlanner";
 import AboutDialog from "./components/AboutDialog";
 import MessageArea, { type Message } from "./components/MessageArea";
 import { TIME_MAX } from "./components/TimeSlider";
-import { busStarts, withBus, withBusStops, withoutBus } from "./lib/bus";
+import { busAlternative, busStarts, withBus, withBusStops, withoutBus } from "./lib/bus";
 import { api, latestOnly } from "./lib/api";
 import { buildCityLookup } from "./lib/cities";
 import { unionReach } from "./lib/cityunion";
@@ -350,6 +350,10 @@ export default function App() {
     ? reach.destinations.find((d) => d.id === selectedDest) : undefined;
   const destination = dest ? stationsById.get(dest.id) : undefined;
   const trip = dest && bestTrip(dest, maxTrains, filterMinutes, byBus);
+  const busTrip = useMemo(
+    () => bus && reach && destination
+      ? busAlternative(reach, destination, stationsById, maxTrains, filterMinutes) : null,
+    [bus, reach, destination, stationsById, maxTrains, filterMinutes]);
 
   const switchSmallStations = (show: boolean) => {
     if (!show && loadingReach) cancelReachLoad(); // it may be for a small station
@@ -373,15 +377,15 @@ export default function App() {
   const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin?.name ?? null;
   const toName = destination?.name ?? null;
   const smallTrip = Boolean(origin?.small || destination?.small);
-  const busTrip = Boolean(origin?.only_bus || trip?.d.mode === "bus");
+  const isBusTrip = Boolean(origin?.only_bus || trip?.d.mode === "bus");
   useEffect(() => {
     if (restoring) return;
-    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip, bus: busTrip });
+    const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip, bus: isBusTrip });
     if (query === window.location.search) return;
     const shown = readTrip(window.location.search, window.location.hostname);
     const newTrip = shown.from !== fromName || shown.to !== toName;
     window.history[newTrip ? "pushState" : "replaceState"](null, "", urlFor(query));
-  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip, busTrip]);
+  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip, isBusTrip]);
 
   const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes, byBus);
   const hasContext = collapsedSummary !== null;
@@ -464,7 +468,11 @@ export default function App() {
         bus={busFile === "missing" ? null : busOn}
         onBus={switchBus}
         byBus={byBus}
-        onByBus={setByBus}
+        busTrip={busTrip}
+        onByBus={(next) => {
+          if (next && busTrip) setSelectedDest(busTrip.d.id);
+          setByBus(next);
+        }}
       />
       <MessageArea message={message} />
       {aboutOpen && <AboutDialog onClose={closeAbout} />}

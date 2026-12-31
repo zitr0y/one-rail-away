@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type SiteConfig } from "../lib/api";
 import { bookingUrl, friendlyDateLabel, localDate, shiftDate } from "../lib/booking";
 import { FLIXBUS_URL } from "../lib/bus";
-import { bestTrip, isTrainLeg, type MaxTrains } from "../lib/geojson";
+import { bestTrip, isTrainLeg, type MaxTrains, type ShownEntry } from "../lib/geojson";
 import { CHANGE_MINUTES, rhythmLabel } from "../lib/feeders";
 import { changesLabel } from "../lib/planner";
 import type { Destination, Journey, Station, TransferMode } from "../lib/types";
@@ -68,11 +68,12 @@ interface Props {
   maxMinutes: number;
   stationsById: Map<string, Station>;
   byBus?: boolean;
+  busTrip?: ShownEntry | null; // the bus to compare the train with, perhaps to another stop in the city
   onByBus?: (byBus: boolean) => void;
 }
 
 export default function TripDetails(
-  { origin, destination, dest, maxTrains, maxMinutes, stationsById, byBus, onByBus }: Props,
+  { origin, destination, dest, maxTrains, maxMinutes, stationsById, byBus, busTrip, onByBus }: Props,
 ) {
   const [bookingDate, setBookingDate] = useState(() => localDate(1));
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +106,6 @@ export default function TripDetails(
   const isBus = trip.d.mode === "bus";
   const rows = histogramRows(histogramForTrains(trip.d.histogram_by_trains, maxTrains));
   const byTrain = bestTrip({ ...dest, bus: undefined }, maxTrains, maxMinutes);
-  const byBusToo = dest.bus && bestTrip(dest.bus, maxTrains, maxMinutes);
   // A city origin covers several stations: name the one this journey leaves from.
   const firstLeg = journey.legs[0];
   const startId = firstLeg?.type === "transfer" ? firstLeg.from_id : firstLeg?.from;
@@ -118,7 +118,7 @@ export default function TripDetails(
     <div className="trip-details">
       <h2>{start.name} → {destination.name}</h2>
       <p className="duration">{estimated && "about "}{durationLabel(journey.duration_min)} · {changesLabel(journey.trains)}{frequency && ` · ${frequency}`}</p>
-      {byTrain && byBusToo && (
+      {byTrain && busTrip && (
         <div className="stop-toggle" role="group" aria-label="Train or bus">
           <button type="button" aria-pressed={!isBus} className={isBus ? "" : "active"}
                   onClick={() => onByBus?.(false)}>
@@ -126,7 +126,11 @@ export default function TripDetails(
           </button>
           <button type="button" aria-pressed={isBus} className={isBus ? "active" : ""}
                   onClick={() => onByBus?.(true)}>
-            Bus <small>{durationLabel(byBusToo.j.duration_min)}</small>
+            Bus{" "}
+            <small>
+              {durationLabel(busTrip.j.duration_min)}
+              {busTrip.d.id !== dest.id && ` to ${stationsById.get(busTrip.d.id)?.name}`}
+            </small>
           </button>
         </div>
       )}

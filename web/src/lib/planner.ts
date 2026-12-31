@@ -145,11 +145,14 @@ export function destOptions(
     out.push({ kind: "station", station: s, group, disabled, byBus });
   }
 
-  // Small stations and bus stops only take the places the others leave free.
-  const isExtra = (o: StationFieldOption) => Boolean(o.station.small || o.station.only_bus);
-  const main = out.filter((o) => !isExtra(o)).sort(byGroup);
-  const small = out.filter(isExtra).sort(byGroup);
-  return [...main, ...small].slice(0, limit).sort(byGroup);
+  // Small stations and bus stops only take the places the others leave free;
+  // a bus stop within reach still goes before a train station out of reach.
+  const rank = (o: StationFieldOption) => {
+    if (o.station.small || (o.station.only_bus && o.disabled)) return 3;
+    if (o.group === "Not reachable") return 2;
+    return o.station.only_bus ? 1 : 0;
+  };
+  return out.sort((a, b) => rank(a) - rank(b) || byGroup(a, b)).slice(0, limit).sort(byGroup);
 }
 
 function byGroup(a: StationFieldOption, b: StationFieldOption): number {

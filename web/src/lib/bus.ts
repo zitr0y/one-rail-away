@@ -2,6 +2,8 @@
 // journey. A place served by both keeps its train journeys; the bus trip hangs
 // on the same destination as `bus`.
 import { bestWays, type Way } from "./feeders";
+import { bestTrip, type MaxTrains, type ShownEntry } from "./geojson";
+import { distanceKm } from "./smoothPaths";
 import type { BusFile, Destination, ReachFile, Station, TransferLeg } from "./types";
 
 export const FLIXBUS_URL = "https://www.flixbus.com/";
@@ -71,6 +73,24 @@ export function withBus(
     byId.set(id, { ...(byId.get(id) ?? { id, direct_per_day: 0, journeys: [] }), bus: busTrip });
   }
   return { ...reach, destinations: [...byId.values()], bus: "loaded" };
+}
+
+/** Bus stops this close to a train station count as the same city. */
+const SAME_CITY_KM = 10;
+
+/** The bus trip to compare with a train to `to`: the one to `to` itself, else
+ *  the fastest to a stop in the same city. */
+export function busAlternative(
+  reach: ReachFile, to: Station, stationsById: Map<string, Station>,
+  maxTrains: MaxTrains, maxMinutes: number,
+): ShownEntry | null {
+  const trips = reach.destinations.flatMap(({ id, bus }) => {
+    const stop = bus && stationsById.get(id);
+    if (!stop || distanceKm(stop, to) > SAME_CITY_KM) return [];
+    return bestTrip(bus, maxTrains, maxMinutes) ?? [];
+  });
+  return trips.find(({ d }) => d.id === to.id)
+    ?? trips.sort((a, b) => a.j.duration_min - b.j.duration_min)[0] ?? null;
 }
 
 /** The reach as it is with the FlixBus switch off. */
