@@ -32,6 +32,11 @@ describe("norm", () => {
     expect(norm("Zürich")).toBe("zurich");
     expect(norm("MÜNCHEN")).toBe("munchen");
   });
+
+  it("folds the letters that have no accent to strip, like the server", () => {
+    expect(["København", "Łódź", "Đakovo", "Næstved", "Œuf", "Weißenfels", "ﬁn"].map(norm))
+      .toEqual(["kobenhavn", "lodz", "dakovo", "naestved", "oeuf", "weissenfels", "fin"]);
+  });
 });
 
 describe("destOptions", () => {
