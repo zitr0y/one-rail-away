@@ -108,7 +108,7 @@ export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
           {DAYPARTS.map((daypart, index) => (
             <Fragment key={daypart.name}>
               <span className="frequency-heat-daypart" title={daypart.label}
-                    aria-label={daypart.label}>
+                    role="img" aria-label={daypart.label}>
                 <DaypartIcon part={daypart.name} />
                 <span className="frequency-daypart-word" aria-hidden="true">{daypart.label}</span>
               </span>
@@ -117,7 +117,7 @@ export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
                 const level = count === 0 ? 0 : Math.max(1, Math.ceil(count / maximum * 4));
                 const detail = `${row.weekday} ${daypart.name}: ${count} ${counted}`;
                 return <span className={`frequency-heat-cell frequency-heat-level-${level}`}
-                             title={detail} aria-label={detail} key={row.date} />;
+                             title={detail} role="img" aria-label={detail} key={row.date} />;
               })}
             </Fragment>
           ))}

@@ -10,7 +10,8 @@ export default function StopToggle(props: { value: MaxTrains; onChange: (v: MaxT
   return (
     <div className="stop-toggle" role="group" aria-label="Maximum trains">
       {OPTIONS.map((o) => (
-        <button key={o.value} className={o.value === props.value ? "active" : ""}
+        <button key={o.value} type="button" aria-pressed={o.value === props.value}
+                className={o.value === props.value ? "active" : ""}
                 onClick={() => props.onChange(o.value)}>
           {o.label}
         </button>
