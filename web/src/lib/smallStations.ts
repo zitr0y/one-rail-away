@@ -69,12 +69,15 @@ function byImportance(stations: Station[]): Station[] {
 const FARTHEST_ZOOM = 3;
 
 /** The stations with the zoom level each one appears at, so the map starts with
- *  the big ones everywhere and fills up while zooming in. Regional stations
- *  keep the level withMinZoom gave them. */
-export function withOverviewZoom(stations: Station[], hidden: HiddenStations): Station[] {
+ *  the big ones everywhere and fills up while zooming in. The ends of the main
+ *  lines always show. Regional stations keep the level withMinZoom gave them. */
+export function withOverviewZoom(
+  stations: Station[], hidden: HiddenStations, lineEnds = new Set<string>(),
+): Station[] {
   const zooms = new Map<string, number>();
-  const placed: Station[] = [];
-  for (const s of byImportance(stations.filter((x) => !x.small && !hidden.has(x.id)))) {
+  const placed = stations.filter((s) => lineEnds.has(s.id));
+  for (const s of byImportance(
+    stations.filter((x) => !x.small && !hidden.has(x.id) && !lineEnds.has(x.id)))) {
     const { nearest, nearestKm } =
       nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FARTHEST_ZOOM, s, placed);
     placed.push(s);

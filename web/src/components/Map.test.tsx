@@ -78,7 +78,7 @@ vi.mock("maplibre-gl", () => {
 });
 
 vi.mock("../lib/api", () => ({
-  api: { getCoverage: () => new Promise(() => {}) },
+  api: { getCoverage: () => new Promise(() => {}), getNetwork: () => new Promise(() => {}) },
 }));
 
 import MapView from "./Map";
@@ -119,12 +119,12 @@ describe("MapView station sources", () => {
     for (const key of Object.keys(handlers)) delete handlers[key];
   });
 
-  it("hides the railway tracks while a station is picked", () => {
+  it("hides the main lines while a station is picked", () => {
     const root = renderMap({ reach: { origin: "A", computed_at: "", sample_date: "", destinations: [] } });
     act(() => handlers.load());
-    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("rail-tracks", "visibility", "none");
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("main-lines", "visibility", "none");
     act(() => root.render(<MapView {...baseProps} reach={null} />));
-    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("rail-tracks", "visibility", "visible");
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("main-lines", "visibility", "visible");
     act(() => root.unmount());
   });
 

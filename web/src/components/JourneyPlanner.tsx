@@ -204,7 +204,7 @@ export default function JourneyPlanner(props: Props) {
           )}
         </div>
         {!origin && (
-          <p className="hint">Orange lines: main high-speed routes.</p>
+          <p className="hint">Main lines between big stations; the bright ones are fast.</p>
         )}
         {props.bus && (
           <p className="hint">

@@ -37,10 +37,10 @@ export function stationNameColors(theme: "light" | "dark") {
     : { "text-color": "#14213D", "text-halo-color": "#F2EFE9" };
 }
 
-/** Railway tracks behind the start map: high-speed track stands out. */
-export function railTrackColor(theme: "light" | "dark") {
-  const [fast, ordinary] = theme === "dark" ? ["#E8894A", "#4F6BB0"] : ["#D2622A", "#7F97C9"];
-  return ["case", ["get", "fast"], fast, ordinary];
+/** Main lines of the start map: the fast ones stand out. */
+export function mainLineColor(theme: "light" | "dark") {
+  const [fast, other] = theme === "dark" ? ["#7FA0F5", "#3A508F"] : ["#3F66C4", "#A9B8DC"];
+  return ["case", ["get", "fast"], fast, other];
 }
 
 /** Reached places in their travel-time colour, with a green ring if only a bus goes there. */

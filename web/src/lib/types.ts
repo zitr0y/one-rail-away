@@ -68,3 +68,6 @@ export interface CoverageCollection {
   type: "FeatureCollection";
   features: CoverageFeature[];
 }
+
+/** A main line of the start map: station id, station id, is fast. */
+export type MainLine = [string, string, boolean];

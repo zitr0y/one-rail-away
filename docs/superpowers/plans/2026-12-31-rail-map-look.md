@@ -6,7 +6,7 @@ Comes from comparing us with stations.toekom.st. Their map says "trains" at firs
 between region names. Ours stays better at the actual question ("how far can I get, and how do I book it?"), so we take
 over the look, not the atlas.
 
-**Start map (no station picked):** real railway tracks as a background, high-speed track in a second colour, big stations
+**Start map (no station picked), first version:** real railway tracks as a background, high-speed track in a second colour, big stations
 as white dots with an outline, city names instead of region names.
 
 **After picking a station:** the tracks disappear completely and our smooth journey lines take over. Never both, because
@@ -38,9 +38,11 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
 
 ## Results
 
-- Tasks 1 and 2 done 2026-12-31. `rail-tracks.json` is 238 KB compressed. High-speed stretches are joined along the real
-  track where the gap is under about 110 km; lonely stretches under about 130 km count as ordinary track. The file is
-  from July extracts; rerun the script to refresh it.
+- Task 1 done 2026-12-31.
+- Task 2 built, then **replaced** the same day: real tracks looked jagged and busy (Aaron). The start map now draws
+  smooth main lines between big stations, the fast ones brighter. `pipeline/network.py` computes them from the timetable
+  at every refresh (`network.json`, 2 seconds); the track file and its script are gone.
+- Zoomed out only capitals and stations with many routes have names; map files are versioned so phones never keep old ones.
 - Names come from our own stations, beside the dot and above everything (Aaron). From zoom 9 they are full station names.
 - FlixBus lines, stops, switch and mascot are FlixBus green (Aaron).
 - The web server never compressed the site's files, because it didn't trust the proxy: app script 1,300 → 427 KB.

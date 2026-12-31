@@ -1,12 +1,12 @@
 import maplibregl from "maplibre-gl";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   bestTrip, destinationsGeoJSON, journeyStopIds, segmentsGeoJSON, selectedLineGeoJSON, shown, journeyLegPaths,
   transferPoints, type MaxTrains,
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { lineColor, railTrackColor, reachDotColors, stationDotColors, stationNameColors, themeTokens } from "../lib/colors";
+import { lineColor, mainLineColor, reachDotColors, stationDotColors, stationNameColors, themeTokens } from "../lib/colors";
 import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { buildCityLookup, cityForStation } from "../lib/cities";
@@ -33,9 +33,9 @@ import {
 import { hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
-import railTracks from "../assets/rail-tracks.json?url";
+import { networkGeoJSON } from "../lib/network";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
-import type { CityGroups, ReachFile, Station } from "../lib/types";
+import type { CityGroups, MainLine, ReachFile, Station } from "../lib/types";
 
 const CLICK_LAYERS = ["reach-dots", "capital-stars", "all-stations"];
 const CLICK_TOLERANCE_PX = 6;
@@ -68,11 +68,17 @@ class CollapsedAttributionControl extends maplibregl.AttributionControl {
 /** Every station waits for its zoom level, the biggest ones are always there. */
 const ZOOM_FILTER = [">=", ["zoom"], ["get", "min_zoom"]] as never;
 
-/** TUNING POINTS: a name appears this many zoom levels after its dot. */
-const NAME_DELAY = 1.4;
-const NAME_DELAY_HUB = 0.4;
+/** TUNING POINTS: a name appears some zoom levels after its dot, and names of
+ *  stations with few routes never on the zoomed-out map. */
 const HUB_ROUTES = 50;
-const NAME_DELAY_BUS = 3;
+function nameZoom(s: Station): number {
+  const routes = s.n_routes ?? 0;
+  const dot = s.min_zoom ?? 0;
+  if (s.is_capital) return 0;
+  if (routes >= HUB_ROUTES) return dot + 0.4;
+  if (s.only_bus) return Math.max(dot + 3, 7);
+  return Math.max(dot + 1.4, routes >= 40 ? 0 : 5.2);
+}
 
 function stationPoints(stations: Station[], pinned = new Set<string | null | undefined>()) {
   return {
@@ -117,10 +123,19 @@ export default function MapView(props: Props) {
   const lastEasedOriginId = useRef<string | null>(null);
 
   const { stations, reach, smallStations, selectedDest, byBus, maxTrains, maxMinutes } = props;
+  const [mainLines, setMainLines] = useState<MainLine[]>([]);
+  useEffect(() => {
+    api.getNetwork().then((file) => setMainLines(file.links)).catch(() => {
+      // Decoration only: the map works without its main lines.
+    });
+  }, []);
   const hidden = useMemo<HiddenStations>(
     () => (smallStations ? new Map() : hiddenStations(stations)), [stations, smallStations]);
   const stationsById = useMemo(
-    () => new Map(withOverviewZoom(stations, hidden).map((s) => [s.id, s])), [stations, hidden]);
+    () => {
+      const lineEnds = new Set(mainLines.flatMap(([a, b]) => [a, b]));
+      return new Map(withOverviewZoom(stations, hidden, lineEnds).map((s) => [s.id, s]));
+    }, [stations, hidden, mainLines]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
   // Regional trains to thousands of small stations get no base line either.
@@ -171,7 +186,7 @@ export default function MapView(props: Props) {
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const latest = {
     stationsById, hidden, overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
-    trip, journeyStops, journeyGeometry,
+    trip, journeyStops, journeyGeometry, mainLines,
   };
   const view = useRef(latest);
   view.current = latest;
@@ -219,22 +234,17 @@ export default function MapView(props: Props) {
           "fill-opacity": ["match", ["get", "tier"], "light", 0.08, 0.16] as never,
         },
       }, belowLabels);
-      // Railway tracks, only while no station is picked: next to the smoothed
-      // journey lines they would read as a second line. The base map draws its
-      // own tracks from zoom 8.
-      m.addSource("rail-tracks", { type: "geojson", data: railTracks });
+      // Main lines, only while no station is picked: next to the journey lines
+      // they would read as a second line.
+      m.addSource("main-lines", { type: "geojson", data: EMPTY as never });
       m.addLayer({
-        id: "rail-tracks", type: "line", source: "rail-tracks", maxzoom: 8,
-        layout: { "line-cap": "round", "line-join": "round" },
+        id: "main-lines", type: "line", source: "main-lines", maxzoom: 9,
+        layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", ["get", "fast"], 1, 0] },
         paint: {
-          "line-color": railTrackColor(propsRef.current.theme) as never,
-          "line-opacity": [ // ordinary track is only a hint from afar
-            "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "fast"], 0.7, 0.2], 7, ["case", ["get", "fast"], 0.9, 0.6],
-          ] as never,
+          "line-color": mainLineColor(propsRef.current.theme) as never,
           "line-width": [
             "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "fast"], 1.2, 0.6], 8, ["case", ["get", "fast"], 3, 1.6],
+            4, ["case", ["get", "fast"], 2, 1], 8, ["case", ["get", "fast"], 4, 2],
           ] as never,
         },
       }, belowLabels);
@@ -469,6 +479,7 @@ export default function MapView(props: Props) {
       syncStations();
       syncCapitals();
       syncNames();
+      syncMainLines();
       syncSelectedLine();
       syncHighlight();
       syncTransfers();
@@ -605,6 +616,15 @@ export default function MapView(props: Props) {
 
   useEffect(syncCapitals, [props.stations]);
 
+  function syncMainLines() {
+    const m = map.current;
+    if (!m) return;
+    (m.getSource("main-lines") as maplibregl.GeoJSONSource).setData(
+      networkGeoJSON(view.current.mainLines, view.current.stationsById) as never);
+  }
+
+  useEffect(syncMainLines, [mainLines, stationsById]);
+
   // Names only for what matters now: all shown stations, then the reached
   // ones, then the stops of the chosen journey.
   function syncNames() {
@@ -629,9 +649,7 @@ export default function MapView(props: Props) {
         properties: {
           name: s.name, place, importance: (s.is_capital ? 1000 : 0) + (s.n_routes ?? 0),
           major: s.is_capital || (s.n_routes ?? 0) >= HUB_ROUTES,
-          min_zoom: journeyStops || s.is_capital || s.id === reach?.origin ? 0
-            : (s.min_zoom ?? 0) + (s.only_bus ? NAME_DELAY_BUS
-              : (s.n_routes ?? 0) >= HUB_ROUTES ? NAME_DELAY_HUB : NAME_DELAY),
+          min_zoom: journeyStops || s.id === reach?.origin ? 0 : nameZoom(s),
         },
       })),
     } as never);
@@ -682,7 +700,7 @@ export default function MapView(props: Props) {
     const { selectedDest, reach, maxTrains, maxMinutes } = propsRef.current;
     m.setFilter("reach-lines-selected", selectedLineFilter(selectedDest) as never);
 
-    m.setLayoutProperty("rail-tracks", "visibility", reach ? "none" : "visible");
+    m.setLayoutProperty("main-lines", "visibility", reach ? "none" : "visible");
     m.setFilter("origin-dot", selectedLineFilter(reach?.origin ?? null) as never);
     // Null when the filters hide the selected journey: then nothing dims.
     const selectedStationIds = view.current.journeyStops;

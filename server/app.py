@@ -543,6 +543,10 @@ def create_app(data_dir: Path) -> FastAPI:
     def cities(request: Request) -> Response:
         return _artifact_response(request, data_dir / "cities.json", 404, "No cities data")
 
+    @app.get("/api/network")
+    def network(request: Request) -> Response:
+        return _artifact_response(request, data_dir / "network.json", 404, "No main lines")
+
     @app.get("/api/feeders")
     def feeders(request: Request) -> Response:
         return _artifact_response(request, data_dir / "feeders.json", 404, "No small stations")
