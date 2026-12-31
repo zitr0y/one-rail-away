@@ -2671,7 +2671,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 9,
+      "minzoom": 10,
       "filter": [
         "==",
         [
@@ -2755,7 +2755,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 6,
+      "minzoom": 10,
       "filter": [
         "==",
         [
@@ -3156,7 +3156,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 3,
+      "minzoom": 10,
       "filter": [
         "all",
         [
@@ -3267,7 +3267,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "place",
-      "minzoom": 3,
+      "minzoom": 10,
       "filter": [
         "all",
         [

@@ -30,6 +30,13 @@ export function stationDotColors(theme: "light" | "dark") {
   return { "circle-color": ["case", IS_HUB, "#fff", color], "circle-stroke-color": color };
 }
 
+/** Station names, readable on top of lines and dots. */
+export function stationNameColors(theme: "light" | "dark") {
+  return theme === "dark"
+    ? { "text-color": "#FFFFFF", "text-halo-color": "#101C36" }
+    : { "text-color": "#14213D", "text-halo-color": "#F2EFE9" };
+}
+
 /** Railway tracks behind the start map: high-speed track stands out. */
 export function railTrackColor(theme: "light" | "dark") {
   const [fast, ordinary] = theme === "dark" ? ["#E8894A", "#4F6BB0"] : ["#D2622A", "#7F97C9"];

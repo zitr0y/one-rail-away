@@ -6,10 +6,11 @@ import {
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { lineColor, railTrackColor, reachDotColors, stationDotColors, themeTokens } from "../lib/colors";
+import { lineColor, railTrackColor, reachDotColors, stationDotColors, stationNameColors, themeTokens } from "../lib/colors";
 import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
-import { cityForStation } from "../lib/cities";
+import { buildCityLookup, cityForStation } from "../lib/cities";
+import { namedStations } from "../lib/stationNames";
 import { baseLineOpacity, selectedLineFilter, stationOpacityExpression } from "../lib/highlight";
 import type { FeaturePick } from "../lib/pickfeature";
 import {
@@ -199,6 +200,7 @@ export default function MapView(props: Props) {
       m.addSource("transfer-points", { type: "geojson", data: EMPTY as never });
       m.addSource("reach-dots", { type: "geojson", data: EMPTY as never });
       m.addSource("coverage", { type: "geojson", data: EMPTY as never });
+      m.addSource("station-names", { type: "geojson", data: EMPTY as never });
       m.addSource("capitals", { type: "geojson", data: EMPTY as never });
       const belowLabels = firstLabelId(m.getStyle().layers);
       m.addLayer({
@@ -303,6 +305,25 @@ export default function MapView(props: Props) {
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
+      });
+      // Our own names instead of the base map's: each sits beside its dot and
+      // above all lines and dots. Close up they become full station names.
+      m.addLayer({
+        id: "station-names", type: "symbol", source: "station-names", filter: ZOOM_FILTER,
+        layout: {
+          "text-field": ["step", ["zoom"], ["get", "place"], 9, ["get", "name"]],
+          "text-font": ["case", ["get", "major"],
+            ["literal", ["Noto Sans Bold"]], ["literal", ["Noto Sans Regular"]]],
+          "text-size": [
+            "interpolate", ["linear"], ["zoom"],
+            4, ["case", ["get", "major"], 13, 11], 9, ["case", ["get", "major"], 17, 14],
+          ],
+          "text-variable-anchor": ["left", "right", "bottom", "top"],
+          "text-radial-offset": ["case", ["get", "major"], 0.8, 0.6],
+          "text-justify": "auto",
+          "symbol-sort-key": ["-", 0, ["get", "importance"]],
+        } as never,
+        paint: { ...stationNameColors(propsRef.current.theme), "text-halo-width": 1.5 },
       });
       m.on("click", (e) => {
         removeCityPopup();
@@ -436,6 +457,7 @@ export default function MapView(props: Props) {
       syncReachDots();
       syncStations();
       syncCapitals();
+      syncNames();
       syncSelectedLine();
       syncHighlight();
       syncTransfers();
@@ -571,6 +593,41 @@ export default function MapView(props: Props) {
   }
 
   useEffect(syncCapitals, [props.stations]);
+
+  // Names only for what matters now: all shown stations, then the reached
+  // ones, then the stops of the chosen journey.
+  function syncNames() {
+    const m = map.current;
+    if (!m) return;
+    const { reach, maxTrains, maxMinutes, cityGroups } = propsRef.current;
+    const { stationsById, hidden, busPlaces, journeyStops } = view.current;
+    let ids = [...stationsById.values()].filter((s) => s.has_reach && !hidden.has(s.id)).map((s) => s.id);
+    if (journeyStops) ids = journeyStops;
+    else if (reach) {
+      ids = [reach.origin, ...shown(reach, maxTrains, maxMinutes)
+        .filter(({ d }) => (d.mode === "bus" ? busPlaces.has(d.id) : !hidden.has(d.id)))
+        .map(({ d }) => d.id)];
+    }
+    const named = namedStations(
+      [...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), buildCityLookup(cityGroups));
+    (m.getSource("station-names") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: named.map(({ station: s, place }) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+        properties: {
+          name: s.name, place, importance: (s.is_capital ? 1000 : 0) + (s.n_routes ?? 0),
+          major: s.is_capital || (s.n_routes ?? 0) >= 40,
+          min_zoom: journeyStops || s.is_capital || s.id === reach?.origin ? 0 : s.min_zoom ?? 0,
+        },
+      })),
+    } as never);
+  }
+
+  useEffect(syncNames, [
+    props.reach, props.maxTrains, props.maxMinutes, props.cityGroups,
+    stationsById, hidden, busPlaces, journeyStops,
+  ]);
 
   // Only the "reach-lines-selected" layer draws from "reach-lines", and it is
   // always filtered to a single destination id — so build just that one line
