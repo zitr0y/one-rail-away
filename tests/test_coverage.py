@@ -93,3 +93,8 @@ def test_compute_writes_coverage_json_two_tier(tmp_path):
         assert "tier" in feature["properties"]
     # coverage.json is not a reach_*.json file, so the stale-reach prune leaves it.
     assert (out / "coverage.json").exists()
+
+
+def test_country_of_a_feed_that_did_not_load_is_not_covered(tmp_path):
+    feeds_toml = _write_feeds_toml(tmp_path, make_fixture_feeds(tmp_path / "raw"))
+    assert covered_from_feeds(feeds_toml, ["landia"]) == {"LA"}

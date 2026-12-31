@@ -86,6 +86,10 @@ def build_coverage(covered: set[str], reachable: set[str], asset_path: Path = WO
     }
 
 
-def covered_from_feeds(feeds_path: Path) -> set[str]:
-    """The set of `country` fields declared across all feeds in a feeds.toml."""
-    return {cfg.country for cfg in load_feeds(feeds_path).values()}
+def covered_from_feeds(feeds_path: Path, loaded: list[str] | None = None) -> set[str]:
+    """Countries of the feeds in a feeds.toml, limited to the `loaded` ones if given."""
+    return {
+        cfg.country
+        for name, cfg in load_feeds(feeds_path).items()
+        if loaded is None or name in loaded
+    }

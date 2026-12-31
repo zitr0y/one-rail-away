@@ -1,3 +1,4 @@
+import gzip
 import json
 from datetime import date
 
@@ -11,6 +12,7 @@ from pipeline.fetch import (
     fetch_trainline_stations,
     timetable_year,
 )
+from tests.fixtures import LANDIA, _zip
 
 
 def _cfg(url: str) -> FeedConfig:
@@ -20,7 +22,7 @@ def _cfg(url: str) -> FeedConfig:
 def test_fetch_isolates_failures(tmp_path):
     def handler(request: httpx.Request) -> httpx.Response:
         if "good" in str(request.url):
-            return httpx.Response(200, content=b"PK\x03\x04zipbytes")
+            return httpx.Response(200, content=_zip(LANDIA))
         return httpx.Response(404)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -73,3 +75,20 @@ def test_fetch_fills_timetable_year_in_url(tmp_path):
     ))
     fetch_all({"a": _cfg("https://x/{timetable_year}.zip")}, tmp_path, client)
     assert seen == [f"https://x/{timetable_year(date.today())}.zip"]
+
+
+@pytest.mark.parametrize(("fmt", "body"), [
+    ("gtfs", b"<html>maintenance</html>"),
+    ("gtfs", _zip(LANDIA)[:-40]),
+    ("gtfs", _zip({"readme.txt": "moved"})),
+    ("netex", b""),
+    ("netex", gzip.compress(b"<xml/>" * 100)[:-10]),
+])
+def test_broken_download_keeps_the_previous_file(tmp_path, fmt, body):
+    (tmp_path / "a.zip").write_bytes(b"last good")
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, content=body))
+    client = httpx.Client(transport=transport)
+    cfg = _cfg("https://x/a.zip").model_copy(update={"format": fmt})
+    assert fetch_all({"a": cfg}, tmp_path, client) == {"a": False}
+    assert (tmp_path / "a.zip").read_bytes() == b"last good"
+    assert not (tmp_path / "a.zip.tmp").exists()

@@ -56,8 +56,11 @@ def load_candidates(path: Path) -> list[Candidate]:
                 lat, lon = row.get("latitude"), row.get("longitude")
                 if row.get("is_suggestable") != "t" or not lat or not lon:
                     continue
-                out.append(Candidate(row["id"], row["name"], float(lat), float(lon)))
-    except (ValueError, KeyError, UnicodeDecodeError, csv.Error) as exc:
+                try:
+                    out.append(Candidate(row["id"], row["name"], float(lat), float(lon)))
+                except ValueError as exc:
+                    log.warning("trainline: skipping station %s (%s)", row["id"], exc)
+    except (KeyError, UnicodeDecodeError, csv.Error) as exc:
         log.warning("trainline: cannot parse %s (%r); no candidates", path, exc)
         return []
     return out

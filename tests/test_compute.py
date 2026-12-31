@@ -2,6 +2,8 @@ import gzip
 import json
 from datetime import date
 
+import pytest
+
 from pipeline.build import build
 from pipeline.capitals import load_capitals
 from pipeline.compute import _aggregate_reach, compute_all, route_counts
@@ -11,6 +13,12 @@ from tests.fixtures import make_fixture_feeds
 from tests.test_build import _write_feeds_toml, empty_overrides
 
 SAMPLE = date(2026, 7, 14)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_data(tmp_path, monkeypatch):
+    """compute_all's default paths are relative: keep them off the repo's live data."""
+    monkeypatch.chdir(tmp_path)
 
 
 def _write_transfer_graph(tmp_path, include_transfer):

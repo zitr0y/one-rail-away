@@ -5,8 +5,10 @@ aborts the others: it is logged with the feed name and recorded as not-ok
 in fetch_meta.json, while remaining feeds continue to be fetched.
 """
 
+import gzip
 import json
 import logging
+import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -25,13 +27,28 @@ def timetable_year(day: date) -> int:
     return day.year + (day > second_saturday)
 
 
+def _check_archive(path: Path, fmt: str) -> None:
+    """Raise when a download is not a complete archive (error page, truncation)."""
+    if fmt == "netex":
+        with gzip.open(path) as f:
+            if not f.read(1):
+                raise ValueError("archive is empty")
+            while f.read(1 << 20):  # reading to the end verifies length and CRC
+                pass
+        return
+    with zipfile.ZipFile(path) as zf:
+        if not any(name.endswith("stop_times.txt") for name in zf.namelist()):
+            raise ValueError("archive has no stop_times.txt")
+
+
 def fetch_all(
     feeds: dict[str, FeedConfig], raw_dir: Path, client: httpx.Client | None = None
 ) -> dict[str, bool]:
     """Download each feed to raw_dir/<name>.zip; write raw_dir/fetch_meta.json.
 
     Returns {name: ok} for every feed. One feed failing never prevents the
-    others from being attempted.
+    others from being attempted, and a failed or broken download keeps the
+    previous file.
     """
     raw_dir.mkdir(parents=True, exist_ok=True)
     own_client = client is None
@@ -40,16 +57,20 @@ def fetch_all(
     meta: dict[str, dict] = {}
     try:
         for name, cfg in feeds.items():
+            tmp = raw_dir / f"{name}.zip.tmp"
             stamp = datetime.now(UTC).isoformat()
             try:
                 resp = client.get(
                     cfg.url.replace("{timetable_year}", str(timetable_year(date.today())))
                 )
                 resp.raise_for_status()
-                (raw_dir / f"{name}.zip").write_bytes(resp.content)
+                tmp.write_bytes(resp.content)
+                _check_archive(tmp, cfg.format)
+                tmp.replace(raw_dir / f"{name}.zip")
                 results[name] = True
                 logger.info("fetched %s (%d bytes)", name, len(resp.content))
             except Exception as exc:  # failure isolation: log, continue
+                tmp.unlink(missing_ok=True)
                 results[name] = False
                 logger.error("failed to fetch feed %s: %s", name, exc)
             meta[name] = {"downloaded_at": stamp, "ok": results[name]}

@@ -118,3 +118,11 @@ def test_match_stations_reports_breakdown():
     ], cands, stats=stats)
     assert ids == {"a": "7630", "b": "17509"}
     assert stats == {"name": 1, "coord": 1, "border": 1}
+
+
+def test_load_candidates_skips_only_the_malformed_row(tmp_path):
+    path = tmp_path / "stations.csv"
+    path.write_text(
+        "id;name;latitude;longitude;is_suggestable\n1;Bad;N/A;8.0;t\n2;Good;50.0;8.0;t\n"
+    )
+    assert [c.id for c in load_candidates(path)] == ["2"]

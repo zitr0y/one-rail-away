@@ -133,7 +133,7 @@ def _rows_from_open_reader(f: zipfile.ZipExtFile, reader: "csv._reader") -> Iter
     long as the caller keeps consuming rows).
     """
     with f:
-        yield from reader
+        yield from filter(None, reader)  # a blank line parses as []
 
 
 def _row_reader(
@@ -204,8 +204,8 @@ class _Calendar:
     # 3-string tuples cost ~2 GB on SBB's 9.26M-row calendar_dates.txt and
     # OOM-killed the production build (2026-07-15).
     exceptions_by_date: dict[str, tuple[list[str], bytes]] = field(default_factory=dict)
-    # distinct service ids across all exception rows (absent-from-week math)
-    exception_ids: set[str] = field(default_factory=set)
+    # service ids with at least one added date (absent-from-week math)
+    added_ids: set[str] = field(default_factory=set)
 
 
 def _parse_calendar(zf: zipfile.ZipFile) -> _Calendar:
@@ -223,7 +223,7 @@ def _parse_calendar(zf: zipfile.ZipFile) -> _Calendar:
                 )
             )
     grouped: dict[str, tuple[list[str], bytearray]] = {}
-    exception_ids: set[str] = set()
+    added_ids: set[str] = set()
     col, rows = _row_reader(zf, "calendar_dates.txt")
     if col is not None:
         for row in rows:
@@ -231,10 +231,12 @@ def _parse_calendar(zf: zipfile.ZipFile) -> _Calendar:
             exc_date = sys.intern(_require(row, col, "date"))
             ids, flags = grouped.setdefault(exc_date, ([], bytearray()))
             ids.append(service_id)
-            flags.append(1 if _require(row, col, "exception_type") == "1" else 0)
-            exception_ids.add(service_id)
+            added = _require(row, col, "exception_type") == "1"
+            flags.append(added)
+            if added:
+                added_ids.add(service_id)
     exceptions_by_date = {d: (ids, bytes(flags)) for d, (ids, flags) in grouped.items()}
-    return _Calendar(calendar_rows, exceptions_by_date, exception_ids)
+    return _Calendar(calendar_rows, exceptions_by_date, added_ids)
 
 
 def load_calendar(zip_path: Path) -> _Calendar:
@@ -277,9 +279,12 @@ def calendar_absent_from_week(cal: _Calendar, sample_dates: list[date]) -> set[s
     window = calendar_window(cal)
     if window is None:
         return set()
-    all_ids: set[str] = set(cal.exception_ids)
-    for service_id, _start, _end, _flags in cal.calendar_rows:
-        all_ids.add(service_id)
+    # Ids that never run (all weekday flags 0, or only cancellations) are not
+    # absent services. Ones whose season is already over stay: they come back.
+    all_ids: set[str] = set(cal.added_ids)
+    for service_id, start, end, flags in cal.calendar_rows:
+        if "1" in flags and start <= end:
+            all_ids.add(service_id)
     active_in_week: set[str] = set()
     for day in sample_dates:
         active_in_week.update(calendar_active_services(cal, day))

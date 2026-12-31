@@ -61,7 +61,12 @@ def _run_build(args: argparse.Namespace) -> None:
                 if cfg.format == "netex"
                 else feed_validity_window
             )
-            feed_sample_dates[name] = service_week_dates(args.date, validity(path))
+            try:
+                window = validity(path)
+            except Exception as exc:  # build skips and reports the unusable feed
+                logging.error("cannot read feed %s: %s", name, exc)
+                continue
+            feed_sample_dates[name] = service_week_dates(args.date, window)
         sample_dates = sorted({day for days in feed_sample_dates.values() for day in days})
     build(
         RAW, GRAPH, Path("feeds.toml"), Path("station_aliases.toml"), args.date,

@@ -474,7 +474,9 @@ def compute_all(
         ),
     )
 
-    covered = covered_from_feeds(feeds_path) if feeds_path.exists() else set()
+    covered = (
+        covered_from_feeds(feeds_path, graph.get("loaded_feeds")) if feeds_path.exists() else set()
+    )
     reachable = {s.country for s in stations} - covered
     write_json_with_gzip(
         out_dir / "coverage.json",
