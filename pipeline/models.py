@@ -39,6 +39,10 @@ class Trip(BaseModel):
     # Feed provenance survives through-routing so sampled availability can
     # distinguish an absent service from a date the upstream feed cannot cover.
     feeds: list[str] = Field(default_factory=list)
+    mode: Literal["bus"] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
 
 
 class Leg(BaseModel):
@@ -50,6 +54,10 @@ class Leg(BaseModel):
     to: str
     via: list[str]  # station ids strictly between from and to
     feeds: list[str] = Field(default_factory=list, exclude=True)
+    mode: Literal["bus"] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
 
 
 class TransferLeg(BaseModel):

@@ -98,7 +98,9 @@ def _frequency(
 HISTOGRAM_TIERS = (1, 2, 3)
 
 
-def _useful_tiers(departures: list[DepartureEvidence]) -> list[int | None]:
+def _useful_tiers(
+    departures: list[DepartureEvidence], max_trains: int = len(HISTOGRAM_TIERS)
+) -> list[int | None]:
     """Fewest trains at which each first departure is a useful connection.
 
     Every direct train counts. A connection with changes counts unless another
@@ -117,7 +119,7 @@ def _useful_tiers(departures: list[DepartureEvidence]) -> list[int | None]:
     # earlier arrival first, so everything already seen with <= trains
     # dominates the current point iff it arrives no later.
     points.sort(key=lambda p: (-p[0], p[1], p[2], p[3]))
-    best = [INF] * (len(HISTOGRAM_TIERS) + 1)  # best[t]: min arrival, <= t trains
+    best = [INF] * (max_trains + 1)  # best[t]: min arrival, <= t trains
     useful: list[int | None] = [None] * len(departures)
     for _, trains, arrival, i in points:
         if trains == 1 or arrival < best[trains]:
@@ -129,12 +131,14 @@ def _useful_tiers(departures: list[DepartureEvidence]) -> list[int | None]:
 
 
 def _tiered_histogram(
-    by_day: dict[str, dict[int, list[int]]], sample_dates: list[str]
+    by_day: dict[str, dict[int, list[int]]],
+    sample_dates: list[str],
+    tiers: tuple[int, ...] = HISTOGRAM_TIERS,
 ) -> dict[str, dict[str, list[int]]]:
     """Per-tier {date: bins}; a tier identical to the one below is omitted."""
     out: dict[str, dict[str, list[int]]] = {}
     below = None
-    for tier in HISTOGRAM_TIERS:
+    for tier in tiers:
         rows = {
             day: by_day.get(day, {}).get(tier, [0] * 24).copy() for day in sample_dates
         }
@@ -151,30 +155,38 @@ def _aggregate_reach(
     extra_trips: list[Trip] | None = None,
     footpaths: list[ResolvedTransfer] | None = None,
     display_offsets: dict[str, int] | None = None,
+    max_trains: int = 3,
 ) -> list[Destination]:
     """Keep each date's routes independent, then select the best tier per dest."""
     sample_dates = list(trips_by_date)
     origin_off = (display_offsets or {}).get(station_id, 0)
+    histogram_tiers = tuple(range(1, max_trains + 1))
     evidence: dict[str, dict[str, list[Journey]]] = {}
     directs: dict[str, dict[str, int]] = {}
     histograms: dict[str, dict[str, dict[int, list[int]]]] = {}
     for day, trips in trips_by_date.items():
         for dest, journeys in compute_reachability(
-            trips, station_id, footpaths=footpaths, display_offsets=display_offsets
+            trips,
+            station_id,
+            max_trains=max_trains,
+            footpaths=footpaths,
+            display_offsets=display_offsets,
         ).items():
             evidence.setdefault(dest, {})[day] = journeys
-        departure_evidence = compute_departure_evidence(trips, station_id, footpaths=footpaths)
+        departure_evidence = compute_departure_evidence(
+            trips, station_id, max_trains=max_trains, footpaths=footpaths
+        )
         for dest, departures in departure_evidence.items():
             direct_count = sum(item.direct for item in departures)
             if direct_count:
                 directs.setdefault(dest, {})[day] = direct_count
-            bins = {tier: [0] * 24 for tier in HISTOGRAM_TIERS}
-            for item, useful in zip(departures, _useful_tiers(departures)):
+            bins = {tier: [0] * 24 for tier in histogram_tiers}
+            for item, useful in zip(departures, _useful_tiers(departures, max_trains)):
                 if useful is None:
                     continue
                 # Histogram hours are origin wall-clock time.
                 hour = (item.departure_min + origin_off) // 60 % 24
-                for tier in HISTOGRAM_TIERS[useful - 1 :]:
+                for tier in histogram_tiers[useful - 1 :]:
                     bins[tier][hour] += 1
             histograms.setdefault(dest, {})[day] = bins
     # `extra_trips` are services absent from every sampled date (see
@@ -245,7 +257,9 @@ def _aggregate_reach(
         # Legacy field remains present.  On a multi-day run it is the rounded
         # average on observed direct days; consumers should prefer frequency.
         direct_per_day = round(freq.direct_per_active_day or 0)
-        histogram_by_trains = _tiered_histogram(histograms.get(dest, {}), covered_dates)
+        histogram_by_trains = _tiered_histogram(
+            histograms.get(dest, {}), covered_dates, histogram_tiers
+        )
         destinations.append(
             Destination(
                 id=dest,
@@ -364,6 +378,7 @@ def compute_all(
     cities_path: Path = Path("cities.toml"),
     capitals_path: Path = Path("capitals.toml"),
     trainline_csv: Path = Path("data/raw/trainline_stations.csv"),
+    flix_zip: Path = Path("data/raw/flix.zip"),
 ) -> None:
     """For each station in the graph, compute reachability and, if any
     destination is reached, write `out_dir/reach_<id>.json`. Always writes
@@ -482,3 +497,9 @@ def compute_all(
         out_dir / "coverage.json",
         json.dumps(build_coverage(covered, reachable), ensure_ascii=False),
     )
+
+    # Optional FlixBus layer runs after all train files are written; a missing
+    # or broken bus feed never affects train output or fails the run.
+    from pipeline.flixbus import compute_buses
+
+    compute_buses(flix_zip, stations, sample_date, out_dir, workers=workers, now=now)
