@@ -72,14 +72,19 @@ def _coordinates(location: ET.Element | None) -> tuple[float | None, float | Non
 def feed_validity_window(path: Path) -> tuple[str, str] | None:
     """Return the min/max UIC operating-period dates in this publication."""
     bounds: list[str] = []
-    for period in _root(path).findall(".//n:UicOperatingPeriod", NS):
-        start = _text(period, "FromDate")[:10]
-        if not start:
-            continue
-        # ToDate is optional: the bitmap has one bit per day from FromDate on.
-        days = max(len(_text(period, "ValidDayBits")) - 1, 0)
-        end = _text(period, "ToDate")[:10] or str(date.fromisoformat(start) + timedelta(days=days))
-        bounds.extend((start, end))
+    fields = {f"{{{NS['n']}}}{name}" for name in ("FromDate", "ToDate", "ValidDayBits")}
+    with gzip.open(path, "rb") as source:
+        for _event, element in ET.iterparse(source):
+            if element.tag in fields:
+                continue  # read below, when its period ends
+            if element.tag == f"{{{NS['n']}}}UicOperatingPeriod":
+                start = _text(element, "FromDate")[:10]
+                # ToDate is optional: the bitmap has one bit per day from FromDate on.
+                days = max(len(_text(element, "ValidDayBits")) - 1, 0)
+                if start:
+                    last = date.fromisoformat(start) + timedelta(days=days)
+                    bounds.extend((start, _text(element, "ToDate")[:10] or last.isoformat()))
+            element.clear()  # streaming: the whole tree takes 1.6 GB
     if not bounds:
         return None
     normalized = [value.replace("-", "") for value in bounds]
