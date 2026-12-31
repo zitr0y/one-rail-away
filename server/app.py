@@ -525,6 +525,10 @@ def create_app(data_dir: Path) -> FastAPI:
     def cities(request: Request) -> Response:
         return _artifact_response(request, data_dir / "cities.json", 404, "No cities data")
 
+    @app.get("/api/feeders")
+    def feeders(request: Request) -> Response:
+        return _artifact_response(request, data_dir / "feeders.json", 404, "No small stations")
+
     @app.get("/api/book")
     def book(
         from_id: str = Query("", alias="from", max_length=128),

@@ -28,6 +28,10 @@ metro, tram, bus and ferry.
 | `renfe` | ES | AVE, AVE INT, ALVIA, AVLO, Intercity, EUROMED, TRENCELTA | Spanish public-sector reuse — *attribution: Renfe* |
 | `pkp` | PL | EIP, EIC, IC, TLK, LEO, RJ, EC, EN | CC BY 4.0 / PKP PLK (mkuran.pl) |
 
+One more feed never enters the main graph: `db_regional` (GTFS.DE regional rail without
+S-Bahn, CC BY 4.0, `[feeder_feeds]` in `feeds.toml`). `pipeline/feeders.py` reduces it to
+typical ride times between small German stations and the main network (`feeders.json`).
+
 `trenitalia` is NeTEx L1 (gzipped XML); every other feed is a GTFS zip.
 
 **Several licences are not settled for commercial use** (`db_fern`, `rejseplanen`,

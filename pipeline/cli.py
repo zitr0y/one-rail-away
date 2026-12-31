@@ -37,7 +37,8 @@ def _run_fetch(args: argparse.Namespace) -> None:
     from pipeline.config import load_feeds
     from pipeline.fetch import fetch_all, fetch_trainline_stations
 
-    fetch_all(load_feeds(Path("feeds.toml")), RAW)
+    feeds = Path("feeds.toml")
+    fetch_all({**load_feeds(feeds), **load_feeds(feeds, "feeder_feeds")}, RAW)
     fetch_trainline_stations(RAW)
 
 
@@ -78,8 +79,11 @@ def _run_build(args: argparse.Namespace) -> None:
 
 def _run_compute(args: argparse.Namespace) -> None:
     from pipeline.compute import compute_all
+    from pipeline.config import load_feeds
+    from pipeline.feeders import write_feeders
 
     compute_all(GRAPH, OUT, args.workers)
+    write_feeders(RAW, OUT, load_feeds(Path("feeds.toml"), "feeder_feeds"))
 
 
 _RUNNERS = {"fetch": _run_fetch, "build": _run_build, "compute": _run_compute}

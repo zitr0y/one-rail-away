@@ -42,6 +42,7 @@ class FeedConfig(BaseModel):
         return self
 
 
-def load_feeds(path: Path) -> dict[str, FeedConfig]:
+def load_feeds(path: Path, table: str = "feeds") -> dict[str, FeedConfig]:
+    """The main feeds, or with table="feeder_feeds" the ones only pipeline/feeders.py reads."""
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    return {name: FeedConfig(**cfg) for name, cfg in raw.get("feeds", {}).items()}
+    return {name: FeedConfig(**cfg) for name, cfg in raw.get(table, {}).items()}
