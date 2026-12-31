@@ -24,6 +24,13 @@ LINE labels shared by every run of the line and by both directions:
   successor are skipped, summarized in ONE log line per call (per-pair
   warnings were ~11M lines per production build, 2026-09).
 
+Exception for db_fern, which cuts EC trains at the border and names the pieces
+differently ("ECE 88" + "EC 88" + "EC EC" is one Zürich-München train): its
+EC/ECE pieces also join under different labels when the next one leaves within
+EC_GAP_MIN minutes and is the only one that fits. All such joins of a January
+2027 week were read by hand; in the sbb feed the same rule joined unrelated
+trains at Zürich HB, so it stays limited to db_fern.
+
 Passes repeat until stable so 3+ segment chains collapse fully.
 """
 
@@ -38,7 +45,30 @@ logger = logging.getLogger(__name__)
 # Longest border dwell observed among real candidate pairs in the 2026-07 build
 # was ~45 min (median 25); 60 keeps headroom without inviting false joins.
 MAX_GAP_MIN = 60
+EC_GAP_MIN = 5
 _MAX_PASSES = 5
+
+
+def _ec_candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
+    """Joinable db_fern EC/ECE pieces (see module docstring), unique matches only."""
+    pieces = [
+        i for i, t in enumerate(trips)
+        if "db_fern" in t.feeds and t.train.split(" ")[0] in ("EC", "ECE")
+    ]
+    starts: dict[str, list[int]] = {}
+    for i in pieces:
+        starts.setdefault(trips[i].stops[0].station, []).append(i)
+    out = []
+    for i in pieces:
+        a = trips[i]
+        for j in starts.get(a.stops[-1].station, []):
+            b = trips[j]
+            gap = b.stops[0].dep - a.stops[-1].arr
+            revisits = {s.station for s in a.stops[:-1]} & {s.station for s in b.stops[1:]}
+            if i != j and 0 <= gap <= EC_GAP_MIN and not revisits:
+                out.append((gap, i, j))
+    before, after = Counter(i for _, i, _ in out), Counter(j for _, _, j in out)
+    return [(gap, i, j) for gap, i, j in out if before[i] == after[j] == 1]
 
 
 def _candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
@@ -64,7 +94,7 @@ def _candidates(trips: list[Trip]) -> list[tuple[int, int, int]]:
                 if {s.station for s in a.stops[:-1]} & {s.station for s in b.stops[1:]}:
                     continue
                 out.append((gap, i, j))
-    return sorted(out)
+    return sorted({*out, *_ec_candidates(trips)})
 
 
 def _ambiguous(cands: list[tuple[int, int, int]]) -> set[tuple[int, int]]:
@@ -100,7 +130,7 @@ def join_through_services(trips: list[Trip]) -> list[Trip]:
             )
             trips[i] = Trip(
                 trip_id=f"{a.trip_id}+{b.trip_id}",
-                train=a.train,
+                train=a.train if re.search(r"\d", a.train) else b.train,
                 stops=[*a.stops[:-1], boundary, *b.stops[1:]],
                 feeds=list(dict.fromkeys([*a.feeds, *b.feeds])),
             )

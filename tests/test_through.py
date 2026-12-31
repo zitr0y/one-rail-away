@@ -85,3 +85,27 @@ def test_three_segment_chain_joins_fully():
         "villach",
         "klagenfurt",
     ]
+
+
+def _db(tid, train, *stops):
+    trip = _trip(tid, train, *stops)
+    trip.feeds = ["db_fern"]
+    return trip
+
+
+def test_db_ec_pieces_join_under_different_names():
+    # Zürich-München is three db_fern trips; the numbered name wins.
+    a = _db("A", "EC", ("zuerich", 0, 0), ("margrethen", 77, 77))
+    b = _db("B", "EC 88", ("margrethen", 77, 79), ("lindau", 96, 96))
+    c = _db("C", "ECE 88", ("lindau", 96, 98), ("muenchen", 210, 210))
+    out = join_through_services([a, b, c])
+    assert [(t.train, t.stops[-1].station) for t in out] == [("EC 88", "muenchen")]
+
+
+def test_db_ec_pieces_stay_apart_when_several_fit_or_in_other_feeds():
+    a = _db("A", "EC", ("como", 0, 0), ("zuerich", 60, 60))
+    b = _db("B", "EC 7", ("zuerich", 60, 63), ("bregenz", 150, 150))
+    c = _db("C", "EC 9", ("zuerich", 60, 64), ("basel", 120, 120))
+    assert len(join_through_services([a, b, c])) == 3
+    b.feeds = a.feeds = ["sbb"]
+    assert len(join_through_services([a, b])) == 2
