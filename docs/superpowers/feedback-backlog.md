@@ -6,7 +6,7 @@ needs brainstorming with the user before implementation unless marked otherwise.
 Feed research verdicts (Norway, Czechia, Hungary, Belgium, Ouigo España, …) live in
 the verdict table of [`new-feed-recipe.md`](new-feed-recipe.md).
 
-Letters are stable ids; the highest used so far is BA.
+Letters are stable ids; the highest used so far is BI.
 
 ## A. Add more national feeds — ongoing
 
@@ -35,8 +35,6 @@ Still open:
 ## K. Alternative / supplementary data sources
 
 FlixTrain is shipped (see A). Remaining candidates:
-- **FlixBus** — separate (bus) overlay or out of scope; product decision first.
-  If added, mode filtering policy is item AS, seller handoff is item S.
 - **Direkt Bahn Guru** (direct-connection dataset derived from DB) — cross-check /
   gap-filler for direct connections.
 - **Back On Track** night-train data — tag/add night trains.
@@ -114,47 +112,11 @@ mid-journey in user testing 2026-07-16** (Agen → Dunkerque correctly shows
 - Nit: a city-union origin pins only ONE member dot visible at low zoom, so sibling
   termini can fade — thread member ids into the map's always-visible set.
 
-## W. Logo drive-off animation
-
-On header-logo hover/click: the train (NOT the wordmark) winks, drives off screen
-right, reappears from the left; rails extend ahead of it; the endstop circle fades
-out. CSS/SVG on the inline lockup in `web/src/App.tsx`; respect
-prefers-reduced-motion. Relates D Phase 3.
-
 ## Z. Station naming + city groups sweep
 
 - **Sweep for other ungrouped multi-station cities**: Prague (≥4 stations), Hamburg,
   Frankfurt, Köln, Wien, Milano, … Same C3 mechanism (München + Roma shipped
   2026-07-16; München Ostbahnhof rename shipped with them).
-
-## AC. Keep serving good data when upstream feeds break
-
-A DB/SNCF station-id change made the live build abort and silently fall back to the
-five-stop example dataset. Degrade gracefully: keep serving the last known-good
-dataset, quarantine/skip only the affected feed with a loud warning, fail the build
-only when output would be substantially degraded. Relates Q, AD.
-
-## AD. Harden against station-id churn — no hardcoded live ids
-
-Tests must not hardcode live feed ids (use synthetic fixtures or match on stable
-properties); the pipeline should treat id churn as normal — stable internal ids
-keyed on name+geo with feed ids as volatile aliases, so an upstream renumber is
-absorbed. User explicitly rejected id-chasing (the 036a1fb test "fix"). Consider
-doing AD + AC as one hardening pass. Relates AM. Live instance 2026-07-18:
-`tests/test_international.py` hardcodes 2026-07-build ids and 4 tests fail
-against a newer local `data/graph` (`x:db_fern:31353` Warszawa is gone) —
-left failing deliberately as the AD/AM reproducer.
-
-**Config half shipped 2026-09-22:** station_aliases.toml / station_names.toml
-reference db_fern stops as `"db_fern@<stop name>"` (optional `~lat,lon` hint
-for context-free names like Erfurt's bare "Hauptbahnhof"), resolved per build;
-no db_fern ids remain in config. Unresolved references, stale name overrides
-and unmerged duplicates no longer abort the build: they are printed as
-`ISSUE ...` lines and written to `build_issues.json` (graph dir, copied into
-the published slot) -- review that file after refreshes. Also healed live
-ghost twins (FlixTrain "Berlin Central Station", SNCF "Munich", ...) that
-stale `x:db_fern:` targets had minted since July. Still open: stable PUBLIC
-ids (AM) and the hardcoded ids in tests/test_international.py.
 
 ## AF. Seasonal services: currently detect NOTHING — needs a trustworthy replacement
 
@@ -169,102 +131,17 @@ seasonal list outside the feeds (see `docs/data-sources.md` "no source for").
 Do NOT resurrect a calendar-span-vs-horizon constant. Feeds into AO's
 presentation rework.
 
-## AI. Density-aware station hiding on zoom
+## AM. Station ids are not stable across feed refreshes
 
-Portugal/Denmark expose essentially every regional stop → clutter. Current zoom
-declutter is global-threshold and was reverted to near-inert (2026-07-13) because
-ES/FR emptied out while DE/AT/PL stayed overfull. Rework must normalise by local
-station density (hide low-importance stops where density is high, reveal on
-zoom-in), not a global n_dest threshold. Will get MORE urgent if regional trains
-land (AR).
-
-## AM. Station ids are not stable across feed refreshes (breaks every shared link)
-
-`x:db_fern:569849` was Berlin Hbf in one build and an unrelated minor station in
-the next (Berlin Hbf became `x:db_fern:414176`). Every shared/bookmarked URL
-silently points at a DIFFERENT station after a refresh; committed sample reach
-files go stale; any future saved state is unsafe. Fix direction: canonical ids from
-stable keys (UIC where present, else hash of normalized name + rounded coords) plus
-a `station_id_aliases` map so retired ids keep resolving. The merge step already
-reconciles identity; it's just not what the public id is keyed on.
-
-2026-07-17 escalation: an id rotation left 32 station_aliases.toml targets
-(`pkp:* -> x:db_fern:<dead id>`) pointing at ghosts; the aliased pkp stops
-minted duplicate stations and the sharpened `_norm` made `validate()` abort
-every pipeline run. Mitigated in `merge.py` (stale x:-alias targets fall back
-to proximity when the target feed is already processed), but alias pairs whose
-names DON'T normalize equal (Kyiv/Lviv Cyrillic-vs-Latin, translated exonyms)
-still silently split into doubled stations when their target id rotates —
-invisible to validation. The real fix remains stable canonical ids; until
-then, stale alias targets should be re-audited after each db_fern refresh.
-**Do before inviting people to share links.** Relates AD.
+db_fern ids change with every export. Since 2026-12-31 shared links carry station names, config and tests refer to
+stops by name, and browsers revalidate data files, so nothing user-visible depends on ids any more. Left: a renamed
+station breaks old links (they fall back to the start page with a message). Stable public ids would need UIC codes (BB).
 
 ---
 
 # Train-nerd feedback round (dad, 2026-07-15)
 
 Seven items; the path-routing one shipped as smoothed line trees 2026-07-17.
-
-## AN. Mobile layout — rework shipped 2026-07-18, awaiting phone verification
-
-Bottom sheet shipped (spec `specs/2026-07-16-mobile-layout-design.md`). All
-dimensions are centralized constants in `web/src/lib/mobileLayout.ts` (collapsed
-112/136 px, expanded 88dvh, swipe threshold 32 px) — calibration is a one-line
-change each.
-
-Phone verification 2026-07-18: "much improved". Two open follow-ups:
-
-1. **Collapsed route line should be tappable per field** — when both start and
-   target are chosen, tapping either one in the minimized "from → to" line
-   should expand the sheet with that field's entry box focused.
-2. **Autosuggestions unusable on mobile with the sheet minimized** — the
-   suggestion list renders below/behind and the soft keyboard eats the space.
-   Directions discussed: render suggestions ABOVE the input, or auto-expand /
-   raise the sheet while a field is focused (likely needs `visualViewport` to
-   size around the keyboard).
-
-2026-07-18 rework (deployed to production, user verifies on phone): handle +
-open/close merged into one small capsule (chevron gone, row slimmed to 32px,
-collapsed heights 92/100); minimized sheet shows only the armed field — or a
-"from → to" route line once both are chosen (root cause of the both-fields bug
-was author CSS beating `[hidden]`); swap button overlays the fields' right
-edge; header is a permanent slim bar (logo + theme toggle, no tagline — the
-collapse-to-pill first cut cropped the logo and was scrapped); attribution
-starts compact (ⓘ) AND collapsed from the very start (MapLibre's compact
-control opens until first interaction — forced shut on load); mobile zoom
-buttons (NavigationControl) removed; example-connection legs always visible
-in trip details.
-
-## AO. Frequency heat strip — shipped 2026-07-16, live after recompute
-
-7×3 day×daypart heat strip + day×hour histograms in reach files (spec
-`specs/2026-07-16-frequency-viz-design.md`). Evidence pass roughly doubles
-compute-stage time — watch under P.
-
-**Layout rework shipped 2026-07-17** (spec
-`specs/2026-07-17-frequency-heat-strip-redesign-design.md`): transposed grid
-(days on x-axis), sunrise/sun/moon daypart icons with words on desktop (hidden
-on the mobile sheet), 0→max legend, validated brand-blue ramp, per-cell
-tooltips. Awaiting user visual calibration on desktop + phone.
-
-**Count fix 2026-09-22:** the strip counted every origin departure that could
-reach the destination within 3 trains, however roundabout (hub origins showed
-~48/daypart everywhere) while labelled "direct trains". Reach files now carry
-`histogram_by_trains` (tiers "1"/"2"/"3", a tier equal to the one below is
-omitted) and the strip follows the trains filter: all direct trains, plus
-connections with changes that no other departs-no-earlier / arrives-no-later /
-no-more-trains connection beats. Live after the next recompute; until then
-the strip is hidden (old `histogram` field no longer read).
-
-## AP. Auto-flag / auto-merge station near-duplicates (Stuttgart case)
-
-Stuttgart shows 4 stations of which 3 are just platforms — on the LIVE map, so the
-existing merge machinery didn't catch them. Wanted: automatic flagging of suspect
-near-duplicates (different names <100 m, platform-like names, same-name clusters)
-surfaced for decisions, and/or auto-merging where safe. Builds on the validator
-blind spot note below and Q (persistent build report). Cross-feed aliasing exists
-(`station_aliases.toml`); this is about SAME-feed platform granularity and about
-surfacing rather than silently passing validation.
 
 ## AQ. Departure-time filter
 
@@ -275,28 +152,6 @@ A filter that recomputes the *best journey* per time window would need the full
 departure list instead (+77% reach-file size, see AO spec decision 1). UI: fits
 the planner panel; consider interaction with the 1/2/3-trains selector and V
 (URL params).
-
-## AR. Regional trains (feasibility research first)
-
-Dad wants regional trains. Reality check needed before any brainstorm:
-- **Scale:** in DE alone this multiplies stations and trips massively (gtfs.de
-  regional feed vs the current long-distance one); compute cost for RAPTOR ×
-  stations × sampled week, reach-file count/size, AL's 5 GB server budget, AI's
-  clutter problem.
-- **Consistency:** other countries ALREADY include regional-ish products (DK RE,
-  PT R/IR, PL); in some networks there is no clean long-distance/regional split.
-- **Product:** should be a toggle if it ships, not a default.
-Deliverable: a sizing/feasibility research doc, then decide.
-
-## AS. Mode/route dominance policy (FlixBus 8 h vs train 3 h)
-
-If a bus (or a slow alternative train route) takes 8 h where a train takes 3 h,
-what do we show and what do we filter? Needs an explicit dominance/filtering
-policy: e.g. drop options slower than k× the fastest, or per-mode toggles, or show
-the fastest per mode. Applies today to alternative train routes and becomes acute
-if FlixBus (K) or regional trains (AR) land. Product decision with the user.
-
----
 
 # Self-test feedback round (aaron, 2026-07-16)
 
@@ -317,27 +172,11 @@ of route). Relates U, AS (dominance policy — a 4 h train loop is dominated by 
 
 # Phone-testing feedback round (aaron, 2026-07-18)
 
-## AZ. "Book now" button should be more visible on mobile
-
-On the mobile sheet the booking CTA is easy to miss. Make it stand out
-(placement, size, contrast) without shouting over the trip details. Relates N
-(what the button links to).
-
-## BA. Explanation / mission page ("why this exists") — shipped 2026-09-23
-
-"?" in the header opens an About dialog: mission, how to read the map, data in
-use + wanted (hand-synced from `docs/data-sources.md` in
-`web/src/components/aboutContent.ts`), legal notice / privacy links. Spec:
-[`specs/2026-09-23-about-dialog-design.md`](specs/2026-09-23-about-dialog-design.md).
-
 # Smaller deferred notes
 
 - **Medina del Campo AV coordinates wrong:** placed 21 m from the classic
   station in our data; really ~3.3 km away (found in the 2026-07-16 U sweep).
   Fix source coords / merge logic; also a platform-duplicate lookalike for AP.
-- **Validator blind spot:** `validate()` only flags <500 m duplicates whose names
-  normalize EQUAL ("Marseille St Charles" vs "Saint-Charles" passed clean).
-  Consider a <100 m any-name cross-feed warning. Now largely subsumed by AP.
 - **meta.json under-reports feeds:** targeted-curl'd feeds never enter
   `fetch_meta.json`, which compute copies. Fix when meta drives any UI.
 - Search only finds stations with reach files (`has_reach` gate in
@@ -370,10 +209,6 @@ published derived database must stay ODbL.
 
 Research (2026-09-23): [`research/2026-09-23-feed-licences-commercial-use.md`](research/2026-09-23-feed-licences-commercial-use.md).
 None blocks commercial use, but:
-- **Code:** credit DB as "Timetable data: DELFI e.V. via GTFS.DE, CC BY 4.0
-  (modified)" in the map attribution; show "Timetables as of <date>" (from
-  `meta.json`) in the About dialog — MMTIS Art. 8 wants source + last update.
-  Record the verdicts in `docs/data-sources.md`.
 - **Operator:** email CP (institucional@cp.pt) and Trenitalia / Italian NAP to
   confirm "No licence – No contract" allows commercial reuse; submit
   Rejseplanen's data-access form.
@@ -381,3 +216,36 @@ None blocks commercial use, but:
   (currently fine — affiliate only changes the Book target).
 - **Bonus:** Italo publishes NeTEx L1 on the Italian NAP (dataset 1813935) →
   candidate new feed (needs its own spec).
+
+# After the overnight run (2026-12-31)
+
+Details and numbers: [`plans/2026-12-31-overnight-improvements.md`](plans/2026-12-31-overnight-improvements.md).
+
+## BD. Omio / Rail Europe partner link (Aaron)
+
+The switch is built. Steps: [`research/2026-12-31-booking-partners.md`](research/2026-12-31-booking-partners.md). Trade-off:
+Omio opens its start page, while Trainline opens the searched trip. A prefilled Omio search needs an address format,
+which the partner account may document.
+
+## BE. Small German stations: gaps
+
+S-Bahn-only places (about 1,350), lines under 4 trains per weekday, and small-to-small trips are missing. Only DE has this layer.
+
+## BF. FlixBus: rough edges
+
+Bus stops have English names only ("Praha" doesn't find "Prague"). The bus to a city's main station is preferred over a
+faster one to its bus terminal. After choosing a bus to another stop in the city, only Back returns to the train.
+
+## BG. Map details
+
+A nonstop line can pass through stations where that train doesn't stop. With small stations on, the map is still dense
+in PL, PT and DK. A city origin keeps using the city's first station on Swap. Heat-strip numbers show on hover only.
+
+## BH. Remaining station twins
+
+Neumarkt am Wallersee is listed twice, because the ÖBB feed has two stations with the short name. A few stale entries in
+`station_aliases.toml` are reported in `build_issues.json` after each build.
+
+## BI. Rare direct trains hidden by a faster connection
+
+About 50 destinations have an occasional direct train that is not shown, because the web only shows the fastest trip.
