@@ -342,7 +342,7 @@ export default function MapView(props: Props) {
           "text-offset": ["case", ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
           "text-justify": "left",
           "text-max-width": 12,
-          "text-padding": 6,
+          "text-padding": 4,
           "symbol-sort-key": ["-", 0, ["get", "importance"]],
         } as never,
         paint: { ...stationNameColors(propsRef.current.theme), "text-halo-width": 1.5 },
@@ -640,15 +640,17 @@ export default function MapView(props: Props) {
         .filter(({ d }) => (d.mode === "bus" ? busPlaces.has(d.id) : !hidden.has(d.id)))
         .map(({ d }) => d.id)];
     }
-    const named = namedStations(
-      [...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), buildCityLookup(cityGroups));
+    const cities = buildCityLookup(cityGroups);
+    const named = namedStations([...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), cities);
     (m.getSource("station-names") as maplibregl.GeoJSONSource).setData({
       type: "FeatureCollection",
       features: named.map(({ station: s, place }) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: [s.lon, s.lat] },
         properties: {
-          name: s.name, place, importance: (s.is_capital ? 1000 : 0) + (s.n_routes ?? 0),
+          name: s.name, place,
+          // Where names compete for room, capitals and big cities go first.
+          importance: (s.n_routes ?? 0) + (s.is_capital ? 40 : 0) + (cities.cityForStation(s.id) ? 30 : 0),
           major: s.is_capital || (s.n_routes ?? 0) >= HUB_ROUTES,
           min_zoom: journeyStops || s.id === reach?.origin ? 0 : nameZoom(s),
         },
