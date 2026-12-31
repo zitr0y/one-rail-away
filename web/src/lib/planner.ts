@@ -65,8 +65,8 @@ export function cityOptions(cities: CityGroups, query: string): FieldOption[] {
  * trains needed to reach each match within the time cap. Searches ALL stations
  * (so genuinely unreachable ones can be shown as "Not reachable"). Every
  * reachable option is selectable regardless of the current stop filter — picking
- * one bumps the filter to accommodate (handled in App); only genuinely
- * unreachable options (not a destination, or over the time cap) are disabled.
+ * one bumps the filter to accommodate (handled in App); only options without a
+ * journey (not a destination, local transit, or over the time cap) are disabled.
  */
 export function destOptions(
   reach: ReachFile | null,
@@ -93,8 +93,8 @@ export function destOptions(
     if (!d) {
       const originCity = cities?.cityForStation(reach.origin);
       if (originCity && originCity === cities?.cityForStation(s.id)) {
-        group = "local transit";
-        disabled = false;
+        group = "local transit"; // same city: no train journey to show
+        disabled = true;
       } else {
         group = "Not reachable";
         disabled = true;

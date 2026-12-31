@@ -186,7 +186,7 @@ export default function App() {
   const dest = selectedDest && reach
     ? reach.destinations.find((d) => d.id === selectedDest) : undefined;
   const destination = dest ? stationsById.get(dest.id) : undefined;
-  const collapsedSummary = collapsedJourneySummary(dest, maxTrains);
+  const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes);
   const hasContext = collapsedSummary !== null;
 
   useEffect(() => {

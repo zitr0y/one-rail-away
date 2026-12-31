@@ -6,8 +6,10 @@ export function isTrainLeg(leg: JourneyLeg): leg is Leg {
   return leg.type !== "transfer";
 }
 
-export function bestJourney(d: Destination, maxTrains: MaxTrains): Journey | null {
-  const eligible = d.journeys.filter((j) => j.trains <= maxTrains);
+export function bestJourney(
+  d: Destination, maxTrains: MaxTrains, maxMinutes = Infinity,
+): Journey | null {
+  const eligible = d.journeys.filter((j) => j.trains <= maxTrains && j.duration_min <= maxMinutes);
   return eligible.length
     ? eligible.reduce((a, b) => (b.duration_min < a.duration_min ? b : a))
     : null;
@@ -107,7 +109,7 @@ function hopCoords(
 export function legSegments(
   leg: Leg, stationsById: Map<string, Station>, hopGeometry: HopGeometryLookup | null,
 ): LegSegment[] {
-  const stops = [leg.from, ...leg.via, leg.to]
+  const stops = [leg.from, ...(leg.via ?? []), leg.to]
     .map((id) => ({ id, station: stationsById.get(id) }))
     .filter((x): x is { id: string; station: Station } => x.station !== undefined);
   if (stops.length < 2) return [];

@@ -41,11 +41,12 @@ interface Props {
   destination: Station;
   dest: Destination;
   maxTrains: MaxTrains;
+  maxMinutes: number;
   stationsById: Map<string, Station>;
 }
 
 export default function TripDetails(
-  { origin, destination, dest, maxTrains, stationsById }: Props,
+  { origin, destination, dest, maxTrains, maxMinutes, stationsById }: Props,
 ) {
   const [bookingDate, setBookingDate] = useState(() => localDate(1));
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -73,13 +74,17 @@ export default function TripDetails(
     }
   };
 
-  const journey = bestJourney(dest, maxTrains);
+  const journey = bestJourney(dest, maxTrains, maxMinutes);
   if (!journey) return <p className="hint">No route within your filters.</p>;
+  // A city origin covers several stations: name the one this journey leaves from.
+  const firstLeg = journey.legs[0];
+  const startId = firstLeg?.type === "transfer" ? firstLeg.from_id : firstLeg?.from;
+  const start = stationsById.get(startId) ?? origin;
   const h = Math.floor(journey.duration_min / 60);
   const m = journey.duration_min % 60;
   return (
     <div className="trip-details">
-      <h2>{origin.name} → {destination.name}</h2>
+      <h2>{start.name} → {destination.name}</h2>
       <p className="duration">{h} h {m ? `${m} min` : ""} · {journey.trains === 1
         ? "nonstop"
         : `${journey.trains} trains`}{!rows && ` · ${frequencyLabel(dest)}`}</p>
@@ -115,7 +120,7 @@ export default function TripDetails(
         <button type="button" className="booking-date-step" aria-label="Next day"
                 onClick={() => setBookingDate(shiftDate(bookingDate, 1))}>›</button>
       </div>
-      <a className="book" href={bookingUrl(origin.id, destination.id, bookingDate)}
+      <a className="book" href={bookingUrl(start.id, destination.id, bookingDate)}
          target="_blank" rel="noopener noreferrer">
         Search on Trainline
       </a>

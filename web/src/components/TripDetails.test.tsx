@@ -31,7 +31,7 @@ describe("TripDetails booking date", () => {
   it("renders a friendly date selector and booking URL for an eligible journey", () => {
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={dest}
-                   maxTrains={2} stationsById={stationsById} />,
+                   maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).toContain('aria-label="Previous day"');
     expect(markup).toContain(">Tomorrow</button>");
@@ -49,7 +49,7 @@ describe("TripDetails booking date", () => {
     const root = createRoot(container);
     act(() => {
       root.render(<TripDetails origin={origin} destination={destination} dest={dest}
-                               maxTrains={2} stationsById={stationsById} />);
+                               maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
     });
     act(() => {
       container.querySelector<HTMLButtonElement>('[aria-label="Next day"]')!.click();
@@ -61,7 +61,7 @@ describe("TripDetails booking date", () => {
 
   it("keeps the date when the picker is cleared and clamps past dates to today", () => {
     render(<TripDetails origin={origin} destination={destination} dest={dest}
-                        maxTrains={2} stationsById={stationsById} />);
+                        maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
     const input = screen.getByLabelText<HTMLInputElement>("Travel date");
     fireEvent.change(input, { target: { value: "" } });
     expect(input.value).toBe("2026-07-13");
@@ -74,9 +74,30 @@ describe("TripDetails booking date", () => {
   it("does not render a date input without an eligible journey", () => {
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={dest}
-                   maxTrains={1} stationsById={stationsById} />,
+                   maxTrains={1} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).not.toContain('type="date"');
+  });
+
+  it("names and books the station the journey really leaves from, not the city's first one", () => {
+    const lyon = { ...origin, id: "L", name: "Paris Gare de Lyon" };
+    const lyonDest: Destination = { ...directDest, journeys: [{ trains: 1, duration_min: 240, legs: [
+      { train: "TGV", dep: "08:00", arr: "12:00", from: "L", to: "B" },
+    ] }] };
+    const markup = renderToStaticMarkup(
+      <TripDetails origin={origin} destination={destination} dest={lyonDest} maxTrains={1}
+                   maxMinutes={Infinity} stationsById={new Map([...stationsById, ["L", lyon]])} />,
+    );
+    expect(markup).toContain("<h2>Paris Gare de Lyon → Paris Nord</h2>");
+    expect(markup).toContain("/api/book?from=L&amp;to=B");
+  });
+
+  it("shows no journey when it is over the time limit", () => {
+    const markup = renderToStaticMarkup(
+      <TripDetails origin={origin} destination={destination} dest={dest} maxTrains={2}
+                   maxMinutes={180} stationsById={stationsById} />,
+    );
+    expect(markup).toContain("No route within your filters.");
   });
 
   it("renders an explicit transfer line with icon and approximate minutes", () => {
@@ -95,7 +116,7 @@ describe("TripDetails booking date", () => {
     };
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={transferDest}
-                   maxTrains={2} stationsById={transferStationsById} />,
+                   maxTrains={2} maxMinutes={Infinity} stationsById={transferStationsById} />,
     );
     expect(markup).toContain("~20 min metro to North Terminal");
     expect(markup).toContain('aria-hidden="true">🚇</span>');
@@ -121,7 +142,7 @@ describe("TripDetails booking date", () => {
     const root = createRoot(container);
     await act(async () => {
       root.render(<TripDetails origin={origin} destination={destination} dest={dest}
-                               maxTrains={2} stationsById={stationsById} />);
+                               maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
     });
     const note = container.querySelector<HTMLAnchorElement>("a.affiliate-note");
     expect(note?.getAttribute("href")).toBe("/legal.html#affiliate-links");
@@ -137,7 +158,7 @@ describe("TripDetails booking date", () => {
     const root = createRoot(container);
     await act(async () => {
       root.render(<TripDetails origin={origin} destination={destination} dest={dest}
-                               maxTrains={2} stationsById={stationsById} />);
+                               maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
     });
     expect(container.querySelector("a.affiliate-note")).toBeNull();
     act(() => root.unmount());
@@ -182,7 +203,7 @@ describe("TripDetails frequency histogram", () => {
     };
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={histogramDest}
-                   maxTrains={1} stationsById={stationsById} />,
+                   maxTrains={1} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).toContain('aria-label="Tue morning: 4 direct trains"');
     expect(markup).toContain('aria-label="Tue afternoon: 5 direct trains"');
@@ -205,7 +226,7 @@ describe("TripDetails frequency histogram", () => {
     };
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={histogramDest}
-                   maxTrains={2} stationsById={stationsById} />,
+                   maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).toContain("frequency-heat-level-0");
     expect(markup).toContain("frequency-heat-level-1");
@@ -225,7 +246,7 @@ describe("TripDetails frequency histogram", () => {
     };
     act(() => {
       root.render(<TripDetails origin={origin} destination={destination} dest={histogramDest}
-                               maxTrains={2} stationsById={stationsById} />);
+                               maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
     });
     const strip = container.querySelector<HTMLElement>(".frequency-heat-strip")!;
     const legs = container.querySelector<HTMLOListElement>(".legs")!;
@@ -243,7 +264,7 @@ describe("TripDetails frequency histogram", () => {
     };
     const markupFor = (maxTrains: 1 | 2 | 3) => renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={tieredDest}
-                   maxTrains={maxTrains} stationsById={stationsById} />,
+                   maxTrains={maxTrains} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markupFor(1)).toContain('aria-label="Tue morning: 1 direct trains"');
     expect(markupFor(2)).toContain('aria-label="Tue morning: 5 connections (≤1 change)"');
@@ -259,7 +280,7 @@ describe("TripDetails frequency histogram", () => {
     };
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={changeOnlyDest}
-                   maxTrains={1} stationsById={stationsById} />,
+                   maxTrains={1} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).not.toContain("frequency-heat-strip");
   });
@@ -274,7 +295,7 @@ describe("TripDetails frequency histogram", () => {
     };
     const markup = renderToStaticMarkup(
       <TripDetails origin={origin} destination={destination} dest={frequencyDest}
-                   maxTrains={2} stationsById={stationsById} />,
+                   maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />,
     );
     expect(markup).not.toContain("frequency-heat-strip");
     expect(markup).toContain(frequencyLabel(frequencyDest));

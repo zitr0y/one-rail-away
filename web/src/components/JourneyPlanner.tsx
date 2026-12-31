@@ -176,7 +176,8 @@ export default function JourneyPlanner(props: Props) {
           <>
           <div className="planner-divider" />
           <TripDetails origin={origin} destination={destination} dest={dest}
-                       maxTrains={maxTrains} stationsById={stationsById} />
+                       maxTrains={maxTrains} maxMinutes={filterMinutes}
+                       stationsById={stationsById} />
           </>
         )}
       </div>
