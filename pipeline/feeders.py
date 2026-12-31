@@ -78,8 +78,10 @@ def _typical_weekday(cal, trains_per_service: Counter[str]) -> date:
 
 
 def _display_name(name: str) -> str:
-    """Without the bus stop and station words: "Alsdorf, Annapark Bahnhof (Bus)"."""
-    return re.sub(r",? (Bahnhof|Bf|Bhf)$", "", re.sub(r" ?\(Bus\)$", "", clean_name(name)))
+    """Without the station words: "S+U Jungfernheide Bhf (Berlin)", "Annapark Bahnhof (Bus)"."""
+    name = re.sub(r"^(S\+U|S|U) | ?\(Bus(haltestelle)?\)$", "", clean_name(name))
+    name = re.sub(r" (Bereich )?(Gleis|Gl) ?[\d+]+$", "", name)
+    return re.sub(r"(,? |/)(Bahnhof|Bf|Bhf)\.?(?= \(|$)", "", name)
 
 
 def _line_name(short_name: str) -> str:
