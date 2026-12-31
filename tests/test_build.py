@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import date
 
-from pipeline.build import build, remap_trips, validate
+from pipeline.build import _rare_direct_trips, build, remap_trips, validate
 from pipeline.models import Station, StopTime, Trip
 from tests.fixtures import LANDIA, _zip, make_fixture_feeds
 
@@ -335,3 +335,18 @@ def test_munchen_ostbahnhof_rename_does_not_affect_graz():
     assert _name_ref(key) == ("db_fern", _norm("Ostbahnhof"))  # "~lat,lon" hint ignored
     assert _name_ref(key) != ("oebb", _norm("Graz Ostbahnhof"))
     assert _norm("Graz Ostbahnhof") != _norm("Ostbahnhof")
+
+
+def test_rare_direct_trips_keeps_only_new_direct_rides():
+    def trip(trip_id, *stops):
+        return Trip(trip_id=trip_id, train="IC 1",
+                    stops=[StopTime(station=s, arr=t, dep=t) for s, t in stops])
+
+    sampled = [trip("week", ("A", 0), ("B", 60))]
+    extra = [
+        trip("variant", ("A", 10), ("B", 70)),
+        trip("winter", ("B", 0), ("C", 60)),
+        trip("winter-copy", ("B", 5), ("C", 65)),
+        trip("broken", ("C", 60), ("D", 0)),
+    ]
+    assert [t.trip_id for t in _rare_direct_trips(extra, sampled)] == ["winter"]

@@ -4,7 +4,7 @@ Answers: which stations can you reach from an origin using <= max_trains trains,
 and how fast. For each destination we report the best journey per train-count tier
 (ascending `trains`, each strictly faster than the previous; non-improving tiers
 omitted). Duration = arrival - actual first departure, minimized over hourly
-departure floors 05:00-20:00.
+departure floors 00:00-20:00.
 
 All times are minutes since midnight of the sample date and MAY exceed 1440
 (post-midnight arrivals). Arithmetic never wraps; only `fmt` wraps for display.
@@ -51,7 +51,7 @@ class DepartureEvidence(NamedTuple):
 
 def _index(trips):
     """Per-day scan index, built once and reused across every departure floor and
-    every origin: the same `trips` list object is handed to us 16 times per
+    every origin: the same `trips` list object is handed to us 21 times per
     origin, and again for each of the ~1800 origins in a run.
 
     Returns (trip_stops, by_station):
@@ -320,7 +320,7 @@ def compute_reachability(
     display_offsets: dict[str, int] | None = None,
 ) -> dict[str, list[Journey]]:
     """Best journey per (destination, train-count) tier, minimized over hourly
-    departure floors 05:00-20:00 LOCAL to the origin, then collapsed to
+    departure floors 00:00-20:00 LOCAL to the origin, then collapsed to
     strictly-improving tiers.
 
     Trip times arrive on one shared reference clock (see gtfs.REF_TZ);
@@ -339,7 +339,7 @@ def compute_reachability(
     So two floors with the SAME set of boardable origin departures run a
     bit-identical search. That set is pinned by the earliest origin departure at
     or after the floor, which makes it the dedup key. A quiet station whose only
-    departures are 07:15 / 13:40 / 18:05 runs 3 searches, not 16; floors past the
+    departures are 07:15 / 13:40 / 18:05 runs 3 searches, not 21; floors past the
     last departure board nothing at all and are dropped outright.
     """
     best: dict[tuple[str, int], Journey] = {}
@@ -358,7 +358,9 @@ def compute_reachability(
     )
 
     floors: dict[int, int] = {}  # earliest reachable origin departure -> a floor
-    for dep_floor in range(5 * 60 - origin_off, 21 * 60 - origin_off, 60):
+    # Night hours last: at equal duration the daytime train stays the shown one.
+    for hour in [*range(5, 21), *range(5)]:
+        dep_floor = hour * 60 - origin_off
         i = bisect_left(origin_deps, dep_floor)
         if i == len(origin_deps):
             continue  # nothing left to board today; this floor reaches nothing

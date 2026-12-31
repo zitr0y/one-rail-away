@@ -177,17 +177,17 @@ def _aggregate_reach(
                 for tier in HISTOGRAM_TIERS[useful - 1 :]:
                     bins[tier][hour] += 1
             histograms.setdefault(dest, {})[day] = bins
-    # `extra_trips` is the one extra probe loaded for services absent from
-    # every sampled date (see services_absent_from_week / build.py), purely so
-    # a destination reached only by them still shows up here. Keyed under a
-    # pseudo-date outside `sample_dates` so it never counts as sampled-week
-    # evidence: such a destination naturally lands in "coverage_limited" or
-    # "limited" below, not a fabricated year-round claim.
-    extra_evidence = compute_reachability(
-        extra_trips or [], station_id, footpaths=footpaths, display_offsets=display_offsets
+    # `extra_trips` are services absent from every sampled date (see
+    # build._rare_direct_trips). They run on different dates, so only direct
+    # rides are real: max_trains=1. Keyed under a pseudo-date outside
+    # `sample_dates` so an extra-only destination never counts as sampled-week
+    # evidence and lands in "coverage_limited" or "limited" below.
+    extra_direct = compute_reachability(
+        extra_trips or [], station_id, max_trains=1, display_offsets=display_offsets
     )
-    for dest, journeys in extra_evidence.items():
-        evidence.setdefault(dest, {})["extra"] = journeys
+    for dest, journeys in extra_direct.items():
+        if dest not in evidence:
+            evidence[dest] = {"extra": journeys}
 
     destinations: list[Destination] = []
     for dest in sorted(evidence):
@@ -202,6 +202,12 @@ def _aggregate_reach(
             journey = best_by_trains[trains]
             if not tiers or journey.duration_min < tiers[-1].duration_min:
                 tiers.append(journey)
+        # Where the sampled week only offers changes, a rare direct train adds a
+        # 1-train tier. The UI shows the fastest tier, so one that is faster
+        # than the sampled journey would hide it and is left out.
+        rare = extra_direct.get(dest)
+        if rare and tiers[0].trains > 1 and rare[0].duration_min > tiers[0].duration_min:
+            tiers.insert(0, rare[0])
         # A destination can have alternatives that use different feeds.  A date
         # is valid evidence when at least one observed route's complete feed set
         # is inside that feed's selected, published service week. ``covered``
@@ -239,7 +245,7 @@ def _aggregate_reach(
         # Legacy field remains present.  On a multi-day run it is the rounded
         # average on observed direct days; consumers should prefer frequency.
         direct_per_day = round(freq.direct_per_active_day or 0)
-        histogram_by_trains = _tiered_histogram(histograms.get(dest, {}), sample_dates)
+        histogram_by_trains = _tiered_histogram(histograms.get(dest, {}), covered_dates)
         destinations.append(
             Destination(
                 id=dest,

@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import tomllib
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -25,6 +26,7 @@ from pipeline.gtfs import (
 )
 from pipeline.merge import _dist_m, _name_ref, _near_hint, _norm, merge_stations
 from pipeline.models import CountryOverride, Station, StopTime, Trip
+from pipeline.raptor import INF
 from pipeline.through import join_through_services
 
 logger = logging.getLogger(__name__)
@@ -101,6 +103,36 @@ def remap_trips(
                     t.train,
                     feed,
                 )
+    return kept
+
+
+def _direct_rides(trip: Trip) -> Iterator[tuple[tuple[str, str], int]]:
+    """((from, to), minutes) for every ordered pair of stops of a trip."""
+    for a, b in itertools.combinations(trip.stops, 2):
+        yield (a.station, b.station), b.arr - a.dep
+
+
+def _rare_direct_trips(extra: list[Trip], sampled: list[Trip]) -> list[Trip]:
+    """Out-of-week trips that offer a direct ride no sampled trip offers.
+
+    Compute uses them for direct rides only, so the rest (timetable variants of
+    trains the sampled week already has) would only cost memory and time. They
+    are never joined into through-services: two of them may run months apart.
+    """
+    sampled_pairs = {pair for trip in sampled for pair, _ in _direct_rides(trip)}
+    best: dict[tuple[str, str], int] = {}
+    kept = []
+    for trip in extra:
+        if validate([], [trip]):
+            continue
+        new = {
+            pair: minutes
+            for pair, minutes in _direct_rides(trip)
+            if pair not in sampled_pairs and minutes < best.get(pair, INF)
+        }
+        if new:
+            best.update(new)
+            kept.append(trip)
     return kept
 
 
@@ -357,14 +389,11 @@ def build(
         day: join_through_services(remap_trips(feed_trips, mapping))
         for day, feed_trips in feed_trips_by_date.items()
     }
-    extra_trips = join_through_services(remap_trips(
-        {
-            name: trips
-            for name, (_stops, trips) in extra_by_feed.items()
-        },
-        mapping,
-    ))
     all_trips = [trip for trips in trips_by_date.values() for trip in trips]
+    extra_trips = _rare_direct_trips(
+        remap_trips({name: trips for name, (_stops, trips) in extra_by_feed.items()}, mapping),
+        all_trips,
+    )
 
     # Country overrides are coordinate-keyed; unmatched entries already warn in
     # assign_countries. Display-name overrides are keyed by canonical id or by
