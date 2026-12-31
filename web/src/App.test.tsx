@@ -37,6 +37,7 @@ const click = async (id: string, type: "origin" | "dest" = "origin") => {
 };
 
 beforeEach(async () => {
+  window.history.replaceState(null, "", "/");
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({
     matches: false, addEventListener: () => {}, removeEventListener: () => {},
@@ -126,4 +127,59 @@ it("offers a retry when the stations fail to load", async () => {
   await flush();
   expect(map.stations).toHaveLength(3);
   expect(screen.getByRole("status").textContent).toBe("");
+});
+
+const goBack = async () => {
+  const arrived = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+  window.history.back();
+  await arrived;
+  await flush();
+};
+
+it("restores a shared link", async () => {
+  window.history.replaceState(null, "", "/?from=berlin&to=Paris&trains=3&hours=6");
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest, map.maxTrains, map.maxMinutes]).toEqual(["ber", "par", 3, 360]);
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=3&hours=6");
+});
+
+it("restores a whole-city link", async () => {
+  api.getCities.mockResolvedValue({ Berlin: ["ber", "par"] });
+  window.history.replaceState(null, "", "/?from=Berlin+(All+stations)&trains=1");
+  render(<App />);
+  await flush();
+  expect(api.getReach).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("button", { name: "Berlin" })).toBeTruthy();
+});
+
+it("falls back to the start page for an unknown station", async () => {
+  window.history.replaceState(null, "", "/?from=Atlantis&trains=1");
+  render(<App />);
+  await flush();
+  expect(map.reach).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("No station called “Atlantis” here");
+  expect(window.location.search).toBe("");
+});
+
+it("keeps the origin when only the destination is unknown", async () => {
+  window.history.replaceState(null, "", "/?from=Berlin&to=Atlantis&trains=1");
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", null]);
+  expect(screen.getByRole("status").textContent).toContain("Atlantis");
+  expect(window.location.search).toBe("?from=Berlin&trains=1");
+});
+
+it("writes picks to the address bar and walks them with Back", async () => {
+  render(<App />);
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=1");
+  await goBack();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", null]);
+  await goBack();
+  expect(map.reach).toBeNull();
+  expect(window.location.search).toBe("");
 });

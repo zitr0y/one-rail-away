@@ -41,6 +41,11 @@ export function toFieldOptions(stations: Station[]): FieldOption[] {
   }));
 }
 
+/** How a whole-city origin is shown, and written in shared links. */
+export function cityLabel(city: string): string {
+  return `${city} (All stations)`;
+}
+
 /** Matching curated city origins for the From field. */
 export function cityOptions(cities: CityGroups, query: string): FieldOption[] {
   const q = norm(query.trim());
@@ -54,7 +59,7 @@ export function cityOptions(cities: CityGroups, query: string): FieldOption[] {
       kind: "city" as const,
       city,
       memberIds,
-      label: `${city} (All stations)`,
+      label: cityLabel(city),
       group: "" as const,
       disabled: false,
     }));
