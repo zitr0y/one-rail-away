@@ -385,7 +385,7 @@ def compute_all(
     cities_path: Path = Path("cities.toml"),
     capitals_path: Path = Path("capitals.toml"),
     trainline_csv: Path = Path("data/raw/trainline_stations.csv"),
-    flix_zip: Path = Path("data/raw/flix.zip"),
+    flix_zip: Path | None = None,
 ) -> None:
     """For each station in the graph, compute reachability and, if any
     destination is reached, write `out_dir/reach_<id>.json`. Always writes
@@ -509,6 +509,7 @@ def compute_all(
 
     # Optional FlixBus layer runs after all train files are written; a missing
     # or broken bus feed never affects train output or fails the run.
-    from pipeline.flixbus import compute_buses
+    if flix_zip is not None:
+        from pipeline.flixbus import compute_buses
 
-    compute_buses(flix_zip, stations, sample_date, out_dir, workers=workers, now=now)
+        compute_buses(flix_zip, stations, sample_date, out_dir, workers=workers, now=now)

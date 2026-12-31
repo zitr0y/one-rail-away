@@ -82,7 +82,7 @@ def _run_compute(args: argparse.Namespace) -> None:
     from pipeline.config import load_feeds
     from pipeline.feeders import write_feeders
 
-    compute_all(GRAPH, OUT, args.workers)
+    compute_all(GRAPH, OUT, args.workers, flix_zip=RAW / "flix.zip")
     write_feeders(RAW, OUT, load_feeds(Path("feeds.toml"), "feeder_feeds"))
 
 
