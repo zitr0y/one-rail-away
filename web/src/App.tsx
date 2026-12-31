@@ -12,7 +12,7 @@ import { buildCityLookup } from "./lib/cities";
 import { unionReach } from "./lib/cityunion";
 import { bestTrip, journeysWithin, type MaxTrains } from "./lib/geojson";
 import { cityLabel } from "./lib/planner";
-import { findOrigin, findStation, readTrip, writeTrip, type Trip } from "./lib/urlState";
+import { findOrigin, findStation, linkName, readTrip, writeTrip, type Trip } from "./lib/urlState";
 import type { FeaturePick } from "./lib/pickfeature";
 import type { BusFile, CityGroups, ReachFile, Station } from "./lib/types";
 import { useTheme } from "./lib/theme";
@@ -258,7 +258,7 @@ export default function App() {
       if (trip.bus) setBusOn(true);
       return;
     }
-    const from = findOrigin(trip.from, stations, cityGroups);
+    const from = findOrigin(trip.from, stations, cityGroups, trip.bus);
     if (!from) return showStartPage(`No station called “${trip.from}” here. Please pick another start.`);
     if (from.kind === "station" && !from.station.has_reach) {
       return showStartPage(`No timetable for trains from ${from.station.name} yet.`);
@@ -271,9 +271,9 @@ export default function App() {
       (r) => {
         const origins = from.kind === "city" ? from.memberIds : [r.origin];
         const reachable = withSmallStations(r, small, origins).destinations.flatMap((d) => stationsById.get(d.id) ?? []);
-        const to = trip.to ? findStation(trip.to, reachable) : undefined;
+        const to = trip.to ? findStation(trip.to, reachable, trip.bus) : undefined;
         fixUrl({
-          ...trip, from: fromName, to: to?.name ?? null,
+          ...trip, from: from.kind === "city" ? from.label : linkName(from.station), to: to ? linkName(to) : null,
           small: Boolean(to?.small || (from.kind === "station" && from.station.small)),
           bus: trip.bus && r.bus !== undefined,
         });
@@ -375,8 +375,8 @@ export default function App() {
 
   // Keep the address bar shareable: a new origin or destination adds a Back
   // step, moving a filter only updates the current one.
-  const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin?.name ?? null;
-  const toName = destination?.name ?? null;
+  const fromName = cityOrigin ? cityLabel(cityOrigin.city) : origin ? linkName(origin) : null;
+  const toName = destination ? linkName(destination) : null;
   const smallTrip = Boolean(origin?.small || destination?.small);
   const isBusTrip = Boolean(origin?.only_bus || trip?.d.mode === "bus");
   useEffect(() => {

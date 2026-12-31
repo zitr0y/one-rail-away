@@ -6,7 +6,7 @@ import { cityLabel, norm, type FieldOption } from "./planner";
 import type { CityGroups, Station } from "./types";
 
 export interface Trip {
-  from: string | null; // station name, or "Berlin (All stations)"
+  from: string | null; // linkName of a station, or "Berlin (All stations)"
   to: string | null;
   maxTrains: MaxTrains;
   maxMinutes: number; // TIME_MAX = no limit
@@ -49,21 +49,28 @@ export function writeTrip(search: string, hostname: string, trip: Trip): string 
   return query && `?${query}`;
 }
 
-/** The station with this name. A few names occur twice: the busier one wins. */
-export function findStation(name: string, stations: Station[]): Station | undefined {
-  return stations
-    .filter((s) => norm(s.name) === norm(name))
+/** The station's name in links. A bus stop is marked: a train station may have the same name. */
+export function linkName(station: Station): string {
+  return station.id.startsWith("bus:") ? `${station.name} (FlixBus)` : station.name;
+}
+
+/** The station with this name in a link. A few names occur twice: the busier one wins. */
+export function findStation(name: string, stations: Station[], busLink: boolean): Station | undefined {
+  let matches = stations.filter((s) => norm(linkName(s)) === norm(name));
+  // The first bus links had the stop's bare name.
+  if (matches.length === 0 && busLink) matches = stations.filter((s) => norm(s.name) === norm(name));
+  return matches
     .sort((a, b) => Number(b.has_reach) - Number(a.has_reach) || (b.n_dest ?? 0) - (a.n_dest ?? 0))[0];
 }
 
 /** The From choice (city or station) with this name. */
 export function findOrigin(
-  name: string, stations: Station[], cityGroups: CityGroups,
+  name: string, stations: Station[], cityGroups: CityGroups, busLink: boolean,
 ): FieldOption | undefined {
   const city = Object.keys(cityGroups).find((c) => norm(cityLabel(c)) === norm(name));
   if (city) {
     return { kind: "city", city, memberIds: cityGroups[city], label: cityLabel(city), group: "", disabled: false };
   }
-  const station = findStation(name, stations);
+  const station = findStation(name, stations, busLink);
   return station && { kind: "station", station, group: "", disabled: false };
 }

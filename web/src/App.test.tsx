@@ -231,6 +231,9 @@ const useBuses = () => {
   });
   api.getBusReach.mockReset().mockResolvedValue(busReach("par", "bus:x"));
 };
+const rememberFlixBus = () => vi.stubGlobal("localStorage", {
+  getItem: (key: string) => key === "ose-flixbus" ? "1" : null, setItem: () => {},
+});
 const flixBus = () => screen.getByRole("switch", { name: "FlixBus" });
 
 it("loads buses only with the switch on, and keeps the train trip first", async () => {
@@ -262,7 +265,7 @@ it("loads buses only with the switch on, and keeps the train trip first", async 
 
 it("opens a shared bus trip with the switch still off", async () => {
   useBuses();
-  const link = "?from=Berlin&to=Dorf+%28Markt%29&trains=1&bus=1";
+  const link = "?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&bus=1";
   window.history.replaceState(null, "", `/${link}`);
   render(<App />);
   await flush();
@@ -298,7 +301,7 @@ it("starts from a bus stop, and walks back to a train trip", async () => {
   await click("bus:zob");
   expect(map.reach?.destinations.map((d) => d.id)).toContain("bus:x");
   expect(api.getReach).not.toHaveBeenCalledWith("bus:zob");
-  expect(window.location.search).toBe("?from=Berlin+ZOB&trains=1&bus=1");
+  expect(window.location.search).toBe("?from=Berlin+ZOB+%28FlixBus%29&trains=1&bus=1");
   fireEvent.click(flixBus());
   await flush();
   expect(map.reach).toBeNull();
@@ -325,4 +328,28 @@ it("still shows the trains when the bus routes fail to load", async () => {
   await click("ber");
   expect(map.reach?.destinations.map((d) => d.id)).toEqual(["par", "lon"]);
   expect(screen.getByRole("status").textContent).toContain("Couldn’t load the FlixBus routes");
+});
+
+const setSlider = (hours: number) =>
+  fireEvent.change(screen.getByRole("slider"), { target: { value: String(hours * 60) } });
+
+it("tells a bus stop from the train station with the same name in links", async () => {
+  useBuses();
+  api.getBusStations.mockResolvedValue({
+    stations: [{ ...station("bus:zob", "Berlin"), n_dest: 400 }, station("bus:x", "Paris")], shared_ids: [], walks: [],
+  });
+  rememberFlixBus();
+  window.history.replaceState(null, "", "/?from=Berlin&to=Paris&trains=1");
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "par"]);
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=1");
+  cleanup();
+
+  const link = "?from=Berlin+%28FlixBus%29&to=Paris+%28FlixBus%29&trains=1&bus=1";
+  window.history.replaceState(null, "", `/${link}`);
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["bus:zob", "bus:x"]);
+  expect(window.location.search).toBe(link);
 });

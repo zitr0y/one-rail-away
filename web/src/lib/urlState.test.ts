@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TIME_MAX } from "../components/TimeSlider";
 import type { Station } from "./types";
-import { findOrigin, findStation, readTrip, writeTrip, type Trip } from "./urlState";
+import { findOrigin, findStation, linkName, readTrip, writeTrip, type Trip } from "./urlState";
 
 const station = (id: string, name: string, n_dest = 0, has_reach = true): Station =>
   ({ id, name, lat: 0, lon: 0, country: "XX", has_reach, n_dest });
@@ -40,16 +40,25 @@ describe("finding stations by name", () => {
   ];
 
   it("takes the busiest usable station when a name occurs twice", () => {
-    expect(findStation("Feldkirch Bahnhof", stations)?.id).toBe("b");
+    expect(findStation("Feldkirch Bahnhof", stations, false)?.id).toBe("b");
   });
 
   it("ignores case and accents, and finds nothing for unknown names", () => {
-    expect(findStation("zurich hb", stations)?.id).toBe("d");
-    expect(findOrigin("Atlantis", stations, {})).toBeUndefined();
+    expect(findStation("zurich hb", stations, false)?.id).toBe("d");
+    expect(findOrigin("Atlantis", stations, {}, false)).toBeUndefined();
   });
 
   it("finds a city choice", () => {
-    expect(findOrigin("Berlin (All stations)", stations, { Berlin: ["x", "y"] }))
+    expect(findOrigin("Berlin (All stations)", stations, { Berlin: ["x", "y"] }, false))
       .toMatchObject({ kind: "city", city: "Berlin", memberIds: ["x", "y"] });
+  });
+
+  it("opens a bus stop only from a bus link", () => {
+    const stop = station("bus:1", "Strasbourg", 400);
+    const both = [station("s", "Strasbourg", 50), stop];
+    expect(findStation(linkName(stop), both, true)?.id).toBe("bus:1");
+    expect(findStation("Strasbourg", both, true)?.id).toBe("s");
+    expect(findStation("Strasbourg", [stop], false)).toBeUndefined();
+    expect(findStation("Strasbourg", [stop], true)?.id).toBe("bus:1"); // links made before the suffix
   });
 });
