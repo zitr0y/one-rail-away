@@ -126,13 +126,15 @@ export default function MapView(props: Props) {
       // Decoration only: the map works without the tracks.
     });
   }, []);
-  const hidden = useMemo<HiddenStations>(
-    () => (smallStations ? new Map() : hiddenStations(stations)), [stations, smallStations]);
+  const hubs = useMemo(() => new Set(hubLinks.flat()), [hubLinks]);
+  const hidden = useMemo<HiddenStations>(() => {
+    const result: HiddenStations = smallStations ? new Map() : hiddenStations(stations);
+    hubs.forEach((id) => result.delete(id));
+    return result;
+  }, [stations, smallStations, hubs]);
   const stationsById = useMemo(
-    () => {
-      const hubs = new Set(hubLinks.flatMap(([a, b]) => [a, b]));
-      return new Map(withOverviewZoom(stations, hidden, hubs).map((s) => [s.id, s]));
-    }, [stations, hidden, hubLinks]);
+    () => new Map(withOverviewZoom(stations, hidden, hubs).map((s) => [s.id, s])),
+    [stations, hidden, hubs]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
   // Regional trains to thousands of small stations get no base line either.

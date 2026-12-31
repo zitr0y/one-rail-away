@@ -70,8 +70,9 @@ def hub_links(stations: list[dict], hubs: list[dict], days: list[list[dict]]) ->
     frequent = [pair for pair, n in trains.items() if n >= MIN_TRAINS_PER_DAY * len(days)]
     for km, a, b in sorted((_km(by_id[a], by_id[b]), a, b) for a, b in frequent):
         add(a, b, km * MAX_DETOUR)
-    # A hub or region still on its own joins through its busiest rarer train.
-    for (a, b), _ in sorted(trains.items(), key=lambda item: (-item[1], item[0])):
+    # A hub or region still on its own joins by the shortest daily train, else by any train.
+    rest = [(n < len(days), _km(by_id[a], by_id[b]), a, b) for (a, b), n in trains.items()]
+    for _, _, a, b in sorted(rest):
         add(a, b, float("inf"))
     return kept
 
