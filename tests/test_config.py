@@ -46,6 +46,21 @@ def test_sbb_route_allow_matches_spaceless_swiss_labels():
         assert not allowed(name), name
 
 
+def test_ns_and_renfe_allowlists_survive_the_2027_product_names():
+    """NS went from "Intercity" to line names, which dropped most Dutch trains (2026-12-31)."""
+    feeds = load_feeds(Path("feeds.toml"))
+
+    def allowed(feed, name):
+        return any(re.search(p, name) for p in feeds[feed].route_allow)
+
+    for name in ("Intercity", "IC28", "IC243", "ICD18", "ICE", "EuroCity", "Eurocity Direct"):
+        assert allowed("ns", name), name
+    for name in ("S41", "Sprinter", "RS11", "RE20", "Stopbus ipv trein"):
+        assert not allowed("ns", name), name
+    assert allowed("renfe", "AVE Euromed")
+    assert not allowed("renfe", "AVANT")
+
+
 def test_rejseplanen_allowlist_keeps_only_dsb_national_rail_products():
     """Live 2026-07-13 archive: these are DSB's route_type=2 long-distance and
     useful regional products; all other listed examples are non-rail or local rail."""

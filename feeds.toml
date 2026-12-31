@@ -84,7 +84,8 @@ uic_regex = "(\\d{7})"
 url = "https://gtfs.ovapi.nl/nl/gtfs-nl.zip"
 country = "NL"
 license = "CC0 (ovapi)"
-route_allow = ["^Intercity", "^ICE?\\b", "^Eurostar", "^Nightjet"]
+# Since the 2027 timetable NS uses line names: IC28, ICD18 (Intercity direct).
+route_allow = ["^Intercity", "^ICE?\\b", "^ICD?\\d", "^Euro[Cc]ity", "^Eurostar", "^Nightjet"]
 # No uic_regex: ovapi's stop_id is a per-platform internal id (e.g. dozens of
 # distinct 7-digit ids for "Amsterdam Centraal", one per track/stopover), not a
 # UIC station code -- it only happens to be 7 digits, which made the UIC-regex
@@ -199,7 +200,7 @@ license = "Spanish public-sector reuse (attribution: Renfe)"
 # route_allow: patterns matched via re.search against route_short_name (when
 # set, else route_long_name). Anchored ^...$ because route_short_name is the
 # full product word in this feed.
-route_allow = ["^AVE$", "^AVE INT$", "^ALVIA$", "^AVLO$", "^Intercity$", "^EUROMED$", "^TRENCELTA$"]
+route_allow = ["^AVE$", "^AVE INT$", "^ALVIA$", "^AVLO$", "^Intercity$", "^(AVE )?(EUROMED|Euromed)$", "^TRENCELTA$"]
 # No uic_regex: 5-digit internal stop ids (e.g. 17000 = Madrid-Chamartín),
 # not UIC codes. Falls back to proximity+name matching for cross-feed merges.
 

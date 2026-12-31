@@ -85,6 +85,16 @@ if [ "$((n * 100))" -lt "$((live * 80))" ] && [ "${ALLOW_SHRINK:-0}" != 1 ]; the
   exit 1
 fi
 
+# The total can look fine while one country lost its trains (NL, 2026-12).
+python3 - "$DATA/$active/stations.json" "$DATA/$next/stations.json" <<'PY' || true
+import json, sys
+from collections import Counter
+old, new = (Counter(s["country"] for s in json.load(open(p))["stations"]) for p in sys.argv[1:])
+for country, count in sorted(old.items()):
+    if count >= 10 and new[country] < 0.7 * count:
+        print(f"WARNING: {country} fell from {count} to {new[country]} stations. Check its feed.")
+PY
+
 # Atomic publish: rename(2) swaps the symlink in a single syscall. No window
 # exists in which /app/data/out is missing or points at a partial data set.
 ln -sfnT "$next" "$DATA/out.tmp"
