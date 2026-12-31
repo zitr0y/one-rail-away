@@ -11,7 +11,7 @@ import os
 import tomllib
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from pipeline import netex
@@ -272,6 +272,9 @@ def build(
     feed_days: dict[str, list[date]] = {}
     absent_services: dict[str, set[str]] = {}
     day_service_ids: dict[str, dict[str, set[str]]] = {}
+    issues: list[dict[str, str]] = []
+    monday = sample_date - timedelta(days=sample_date.weekday())
+    anchor_week = (monday.strftime("%Y%m%d"), (monday + timedelta(days=6)).strftime("%Y%m%d"))
     for name, cfg in feeds.items():
         zip_path = raw_dir / f"{name}.zip"
         cal = None
@@ -282,6 +285,12 @@ def build(
                 cal = load_calendar(zip_path)
                 feed_windows[name] = calendar_window(cal)
         window = feed_windows.get(name)
+        if window and (window[0] > anchor_week[0] or window[1] < anchor_week[1]):
+            issues.append({
+                "kind": "expired_feed",
+                "detail": f"{name}: timetable {window[0]}..{window[1]} does not cover "
+                f"the week {anchor_week[0]}..{anchor_week[1]}",
+            })
         requested = (feed_sample_dates or {}).get(name, dates)
         if window is None:
             feed_days[name] = list(requested)
@@ -380,9 +389,12 @@ def build(
             trip.feeds = [name]
         _union_feed_stops(per_feed, name, feeds[name], stops)
 
+    # merge_stations gives earlier feeds priority. per_feed was filled by date,
+    # so a feed sampled in an earlier week would otherwise come first.
+    per_feed = {name: per_feed[name] for name in feeds if name in per_feed}
     alias_issues: list[str] = []
     stations, mapping = merge_stations(per_feed, aliases, alias_issues)
-    issues = [{"kind": "alias", "detail": detail} for detail in alias_issues]
+    issues += [{"kind": "alias", "detail": detail} for detail in alias_issues]
     for line in assign_countries(stations, load_countries(ASSET), country_overrides):
         print(f"country: {line}")
     trips_by_date = {

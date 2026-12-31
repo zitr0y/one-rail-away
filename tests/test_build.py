@@ -4,7 +4,7 @@ from datetime import date
 
 from pipeline.build import _rare_direct_trips, build, remap_trips, validate
 from pipeline.models import Station, StopTime, Trip
-from tests.fixtures import LANDIA, _zip, make_fixture_feeds
+from tests.fixtures import BORDERIA, LANDIA, _zip, make_fixture_feeds
 
 SAMPLE = date(2026, 7, 14)
 
@@ -350,3 +350,26 @@ def test_rare_direct_trips_keeps_only_new_direct_rides():
         trip("broken", ("C", 60), ("D", 0)),
     ]
     assert [t.trip_id for t in _rare_direct_trips(extra, sampled)] == ["winter"]
+
+
+def test_feed_sampled_in_an_earlier_week_keeps_its_feeds_toml_priority(tmp_path):
+    """borderia expired and is sampled a week earlier; landia still comes first
+    in feeds.toml, so Gamma keeps landia's name."""
+    raw = tmp_path / "raw"
+    cfgs = make_fixture_feeds(raw)
+    expired = dict(BORDERIA)
+    expired["calendar.txt"] = expired["calendar.txt"].replace("20261231", "20260707")
+    (raw / "borderia.zip").write_bytes(_zip(expired))
+    countries_toml, names_toml = empty_overrides(tmp_path)
+    build(
+        raw, tmp_path / "graph", _write_feeds_toml(tmp_path, cfgs), None, SAMPLE,
+        sample_dates=[date(2026, 7, 7), SAMPLE],
+        feed_sample_dates={"landia": [SAMPLE], "borderia": [date(2026, 7, 7)]},
+        station_names_path=names_toml, station_countries_path=countries_toml, workers=1,
+    )
+    stations = json.loads((tmp_path / "graph" / "stations.json").read_text())["stations"]
+    assert next(s["name"] for s in stations if s["id"] == "3333333") == "Gamma Hbf"
+    issues = json.loads((tmp_path / "graph" / "build_issues.json").read_text())["issues"]
+    (issue,) = issues
+    assert issue["kind"] == "expired_feed"
+    assert "borderia" in issue["detail"] and "20260707" in issue["detail"]
