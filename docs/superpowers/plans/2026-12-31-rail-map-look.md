@@ -67,7 +67,7 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
      Needs a free account (Aaron), a small converter, and station coordinates from the open NaPTAN list. Not tried yet.
    - Ready-made GTFS, 26 MB, nightly: planarnetwork/gb-transit `gtfs-national-rail-only.zip`. Derived from Rail Delivery
      Group data under the "RSP Data Licence", a signed contract limited to an agreed "Permitted Use". Not without asking.
-   - Either way only long-distance operators, the full network is too large for the server.
+   - Either way only long-distance operators, the full network is probably too much for the server (not measured).
 3. **Station pages** (task 3), with a short design first.
 4. **Known gaps per country** (task 5).
 5. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
