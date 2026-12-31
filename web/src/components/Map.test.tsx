@@ -178,7 +178,7 @@ describe("MapView station sources", () => {
     act(() => root.render(<MapView {...baseProps} theme="dark" />));
     expect(mockSetStyle).not.toHaveBeenCalled();
     act(() => handlers["load"]());
-    expect(mockSetStyle).toHaveBeenCalledWith("/mapstyle-dark.json");
+    expect(mockSetStyle).toHaveBeenCalledWith(expect.stringContaining("mapstyle-dark"));
     act(() => root.unmount());
   });
 

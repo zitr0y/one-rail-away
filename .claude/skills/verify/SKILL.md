@@ -23,7 +23,7 @@ Smoke: `curl -s http://localhost:5199/api/stations | head -c 100` (vite proxies 
 - Sample data expectations at the default viewport (center 8,50 zoom 4.5):
   4 `all-stations` dots, 15 `capital-stars` rendered (18 capitals total, 3 off-view).
 - To force "stations before map load" ordering, `page.route()` a 2.5s delay onto
-  `**/mapstyle-light.json`; delay `**/api/stations` for the opposite ordering.
+  `**/mapstyle-light*.json`; delay `**/api/stations` for the opposite ordering.
 
 ## Gotchas
 

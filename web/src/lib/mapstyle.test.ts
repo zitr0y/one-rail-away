@@ -3,10 +3,10 @@ import { styleUrl } from "./mapstyle";
 
 describe("styleUrl", () => {
   it("returns the local light style path", () => {
-    expect(styleUrl("light")).toBe("/mapstyle-light.json");
+    expect(styleUrl("light")).toContain("mapstyle-light");
   });
 
   it("returns the local dark style path", () => {
-    expect(styleUrl("dark")).toBe("/mapstyle-dark.json");
+    expect(styleUrl("dark")).toContain("mapstyle-dark");
   });
 });

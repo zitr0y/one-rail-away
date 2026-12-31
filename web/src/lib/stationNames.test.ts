@@ -5,7 +5,7 @@ import type { Station } from "./types";
 
 it.each([
   ["Frankfurt(Main)Hbf", "Frankfurt"], ["Zürich HB", "Zürich"], ["København H", "København"],
-  ["Praha hl.n.", "Praha"], ["St. Gallen", "St. Gallen"], ["Vejle St.", "Vejle"],
+  ["Praha hl.n.", "Praha"], ["Bratislava hl.st.", "Bratislava"], ["St. Gallen", "St. Gallen"], ["Vejle St.", "Vejle"],
   ["Köln/Bonn Flughafen", "Köln/Bonn Flughafen"], ["Linz/Donau Hbf", "Linz"], ["Zagreb Glavni kolodvor", "Zagreb"],
   ["London St. Pancras Int.", "London"], ["Frankfurt(Main)West", "Frankfurt West"],
 ])("%s stands for %s", (name, place) => expect(placeName(name)).toBe(place));

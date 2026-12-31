@@ -1661,7 +1661,8 @@
           22,
           15
         ]
-      }
+      },
+      "minzoom": 8
     },
     {
       "id": "boundary_country_z0-4",
@@ -2280,8 +2281,10 @@
       "paint": {
         "text-color": "#B9C3DE",
         "text-halo-color": "#101C36",
-        "text-halo-width": 1.4
-      }
+        "text-halo-width": 1.4,
+        "text-opacity": 0.6
+      },
+      "minzoom": 6
     },
     {
       "id": "place_country_minor",
@@ -2376,8 +2379,10 @@
       "paint": {
         "text-color": "#B9C3DE",
         "text-halo-color": "#101C36",
-        "text-halo-width": 1.4
-      }
+        "text-halo-width": 1.4,
+        "text-opacity": 0.6
+      },
+      "minzoom": 6
     },
     {
       "id": "place_country_major",
@@ -2476,7 +2481,8 @@
       "paint": {
         "text-color": "#B9C3DE",
         "text-halo-color": "#101C36",
-        "text-halo-width": 1.4
+        "text-halo-width": 1.4,
+        "text-opacity": 0.6
       }
     },
     {

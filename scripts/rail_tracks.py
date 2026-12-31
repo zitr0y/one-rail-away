@@ -1,4 +1,4 @@
-"""Make web/public/rail-tracks.json, the start map's railway background.
+"""Make web/src/assets/rail-tracks.json, the start map's railway background.
 
 Run by hand on a workstation: uv run python scripts/rail_tracks.py
 Reads the rail-only OSM extracts in data/osm (Geofabrik, ODbL).
@@ -15,10 +15,11 @@ from shapely import LineString, line_merge, segmentize
 from shapely.geometry import MultiLineString
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "web/public/rail-tracks.json"
+OUT = ROOT / "web/src/assets/rail-tracks.json"
 NO_TIMETABLE = {"great-britain", "romania"}  # tracks there would promise trains we don't have
 HIGH_SPEED_KMH = 200
 MAX_GAP_DEG = 1.3  # about 110 km of slower track, usually through a city, is bridged
+SHORT_GAP_DEG = 0.45  # about 40 km, closed even where the stretches meet elsewhere
 MIN_HIGH_SPEED_DEG = 1.5  # about 130 km; shorter lonely stretches count as ordinary track
 MIN_ORDINARY_DEG = 0.05
 CELL = 0.008  # degrees, about 1 px at zoom 8: tracks closer than this are one line
@@ -146,8 +147,14 @@ def bridges(fast: list[tuple], ordinary: list[tuple]) -> list[tuple]:
             pair = tuple(sorted((owner[a], owner[b])))
             if total <= MAX_GAP_DEG and total < best.get(pair, (MAX_GAP_DEG + 1,))[0]:
                 best[pair] = (total, line)
+    # Shortest first, and a longer gap only if the stretches aren't joined yet: no loops.
+    joined = {number: number for number in set(owner.values())}
     found = []
-    for _, line in best.values():
+    for (a, b), (total, line) in sorted(best.items(), key=lambda item: item[1][0]):
+        if joined[a] == joined[b] and total > SHORT_GAP_DEG:
+            continue
+        old, new = joined[a], joined[b]
+        joined = {n: new if group == old else group for n, group in joined.items()}
         found.append(line)
         for point in (line[0], line[-1]):
             while point in came_by:

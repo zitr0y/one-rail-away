@@ -4,7 +4,7 @@ import type { Station } from "./types";
 /** Station words that say nothing on a zoomed-out map: "Milano Centrale" → "Milano". */
 const STATION_WORDS = new RegExp(
   "[ -](Hbf|Hauptbahnhof|Bahnhof|Bf|HB|SBB|Centraal|Centrale|Central|Centrum|Centralna|Główny|Glowny|"
-  + "Główna|Glowna|Główne|Glowne|hl\\. ?n\\.|hlavní nádraží|Termini|TGV|Part[ -]Dieu|Matabiau|"
+  + "Główna|Glowna|Główne|Glowne|hl\\. ?(n|st)\\.|hlavní nádraží|Termini|TGV|Part[ -]Dieu|Matabiau|"
   + "Saint-Charles|Saint-Jean|Saint-Roch|Bénédictins|Porta Nuova|Piazza Principe|"
   + "Glavni kolodvor|St\\. Pancras Int\\.|S\\. ?Maria Novella|H|St\\.)$", "i");
 

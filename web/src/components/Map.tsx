@@ -33,6 +33,7 @@ import {
 import { hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
+import railTracks from "../assets/rail-tracks.json?url";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, ReachFile, Station } from "../lib/types";
 
@@ -66,6 +67,12 @@ class CollapsedAttributionControl extends maplibregl.AttributionControl {
 
 /** Every station waits for its zoom level, the biggest ones are always there. */
 const ZOOM_FILTER = [">=", ["zoom"], ["get", "min_zoom"]] as never;
+
+/** TUNING POINTS: a name appears this many zoom levels after its dot. */
+const NAME_DELAY = 1.4;
+const NAME_DELAY_HUB = 0.4;
+const HUB_ROUTES = 50;
+const NAME_DELAY_BUS = 3;
 
 function stationPoints(stations: Station[], pinned = new Set<string | null | undefined>()) {
   return {
@@ -215,16 +222,19 @@ export default function MapView(props: Props) {
       // Railway tracks, only while no station is picked: next to the smoothed
       // journey lines they would read as a second line. The base map draws its
       // own tracks from zoom 8.
-      m.addSource("rail-tracks", { type: "geojson", data: "/rail-tracks.json" });
+      m.addSource("rail-tracks", { type: "geojson", data: railTracks });
       m.addLayer({
         id: "rail-tracks", type: "line", source: "rail-tracks", maxzoom: 8,
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": railTrackColor(propsRef.current.theme) as never,
-          "line-opacity": ["case", ["get", "fast"], 0.9, 0.5] as never,
+          "line-opacity": [ // ordinary track is only a hint from afar
+            "interpolate", ["linear"], ["zoom"],
+            4, ["case", ["get", "fast"], 0.7, 0.2], 7, ["case", ["get", "fast"], 0.9, 0.6],
+          ] as never,
           "line-width": [
             "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "fast"], 1.4, 0.6], 8, ["case", ["get", "fast"], 3, 1.6],
+            4, ["case", ["get", "fast"], 1.2, 0.6], 8, ["case", ["get", "fast"], 3, 1.6],
           ] as never,
         },
       }, belowLabels);
@@ -321,6 +331,7 @@ export default function MapView(props: Props) {
           "text-variable-anchor": ["left", "right", "bottom", "top"],
           "text-radial-offset": ["case", ["get", "major"], 0.8, 0.6],
           "text-justify": "auto",
+          "text-padding": 5,
           "symbol-sort-key": ["-", 0, ["get", "importance"]],
         } as never,
         paint: { ...stationNameColors(propsRef.current.theme), "text-halo-width": 1.5 },
@@ -617,8 +628,10 @@ export default function MapView(props: Props) {
         geometry: { type: "Point", coordinates: [s.lon, s.lat] },
         properties: {
           name: s.name, place, importance: (s.is_capital ? 1000 : 0) + (s.n_routes ?? 0),
-          major: s.is_capital || (s.n_routes ?? 0) >= 40,
-          min_zoom: journeyStops || s.is_capital || s.id === reach?.origin ? 0 : s.min_zoom ?? 0,
+          major: s.is_capital || (s.n_routes ?? 0) >= HUB_ROUTES,
+          min_zoom: journeyStops || s.is_capital || s.id === reach?.origin ? 0
+            : (s.min_zoom ?? 0) + (s.only_bus ? NAME_DELAY_BUS
+              : (s.n_routes ?? 0) >= HUB_ROUTES ? NAME_DELAY_HUB : NAME_DELAY),
         },
       })),
     } as never);
