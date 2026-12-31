@@ -1,9 +1,16 @@
 import json
+from datetime import date
 
 import httpx
+import pytest
 
 from pipeline.config import FeedConfig
-from pipeline.fetch import TRAINLINE_STATIONS_URL, fetch_all, fetch_trainline_stations
+from pipeline.fetch import (
+    TRAINLINE_STATIONS_URL,
+    fetch_all,
+    fetch_trainline_stations,
+    timetable_year,
+)
 
 
 def _cfg(url: str) -> FeedConfig:
@@ -44,3 +51,25 @@ def test_fetch_trainline_stations_keeps_previous_on_failure(tmp_path):
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     assert fetch_trainline_stations(tmp_path, client) is False
     assert (tmp_path / "trainline_stations.csv").read_bytes() == b"old"
+
+
+@pytest.mark.parametrize(("day", "year"), [
+    (date(2026, 12, 12), 2026),  # second Saturday
+    (date(2026, 12, 13), 2027),
+    (date(2027, 1, 1), 2027),
+    (date(2027, 12, 11), 2027),
+    (date(2027, 12, 12), 2028),
+    (date(2029, 12, 8), 2029),  # December starting on a Saturday
+    (date(2029, 12, 9), 2030),
+])
+def test_timetable_year_changes_after_second_saturday_of_december(day, year):
+    assert timetable_year(day) == year
+
+
+def test_fetch_fills_timetable_year_in_url(tmp_path):
+    seen = []
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: seen.append(str(request.url)) or httpx.Response(404)
+    ))
+    fetch_all({"a": _cfg("https://x/{timetable_year}.zip")}, tmp_path, client)
+    assert seen == [f"https://x/{timetable_year(date.today())}.zip"]

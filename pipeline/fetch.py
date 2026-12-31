@@ -7,7 +7,7 @@ in fetch_meta.json, while remaining feeds continue to be fetched.
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -15,6 +15,14 @@ import httpx
 from pipeline.config import FeedConfig
 
 logger = logging.getLogger(__name__)
+
+
+def timetable_year(day: date) -> int:
+    """European timetable year: year Y starts the day after the second Saturday
+    of December Y-1."""
+    december = date(day.year, 12, 1)
+    second_saturday = december + timedelta(days=(5 - december.weekday()) % 7 + 7)
+    return day.year + (day > second_saturday)
 
 
 def fetch_all(
@@ -34,7 +42,9 @@ def fetch_all(
         for name, cfg in feeds.items():
             stamp = datetime.now(UTC).isoformat()
             try:
-                resp = client.get(cfg.url)
+                resp = client.get(
+                    cfg.url.replace("{timetable_year}", str(timetable_year(date.today())))
+                )
                 resp.raise_for_status()
                 (raw_dir / f"{name}.zip").write_bytes(resp.content)
                 results[name] = True

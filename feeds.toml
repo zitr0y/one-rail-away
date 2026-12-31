@@ -49,7 +49,7 @@ route_allow = ["."]
 "^StopPoint:OCETrain-" = "IC"
 
 [feeds.oebb]
-url = "https://static.web.oebb.at/open-data/soll-fahrplan-gtfs/GTFS_Fahrplan_2026.zip"
+url = "https://static.web.oebb.at/open-data/soll-fahrplan-gtfs/GTFS_Fahrplan_{timetable_year}.zip"
 country = "AT"
 license = "CC BY 4.0"
 # OEBB route names are corridor codes carrying no train category ("A10-1"), so no
@@ -64,7 +64,7 @@ trip_allow = ["^RJX?\\b", "^ICE?\\b", "^ECE?\\b", "^NJ\\b", "^EN\\b", "^D\\b"]
 uic_regex = "(\\d{7})"
 
 [feeds.sbb]
-url = "https://data.opentransportdata.swiss/dataset/timetable-2026-gtfs2020/permalink"
+url = "https://data.opentransportdata.swiss/dataset/timetable-{timetable_year}-gtfs2020/permalink"
 country = "CH"
 license = "Open data (opentransportdata.swiss)"
 # SBB brands domestic lines spaceless (IC1, IC51, IR16 -- 2026 GTFS routes.txt); "^IC\b"

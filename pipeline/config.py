@@ -6,7 +6,7 @@ from pydantic import BaseModel, model_validator
 
 
 class FeedConfig(BaseModel):
-    url: str
+    url: str  # may contain {timetable_year}, filled in at fetch time
     country: str
     license: str
     route_allow: list[str]  # regexes matched against route short/long name
