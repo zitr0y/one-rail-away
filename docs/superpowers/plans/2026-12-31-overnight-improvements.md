@@ -82,4 +82,5 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
   rules leave today's data unchanged (2451 stations, same trips).
 - Tests: Python 296 -> about 400, web 259 -> 340.
 - Full refresh in Docker with the VPS limits: download 118 s, build 124 s. `docker --cpus=2` still shows 16 cores to Python, use
-  `--cpuset-cpus`. Compute result: see below.
+  `--cpuset-cpus`. Compute with trains, buses and small stations: 2063 s, peak
+  1194 MB, no kill. The whole refresh took 38 minutes and one data set is 3.0 GB.
