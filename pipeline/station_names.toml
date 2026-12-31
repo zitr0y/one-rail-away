@@ -49,3 +49,5 @@
 "cp@Porto Sao Bento" = "Porto São Bento"
 # Trenitalia abbreviates the high-speed station north of Naples (feed 2026-09-21).
 "trenitalia@NA Afragola PES" = "Napoli Afragola"
+# DB drops the city here too.
+"db_fern@Pasing~48.150,11.461" = "München-Pasing"

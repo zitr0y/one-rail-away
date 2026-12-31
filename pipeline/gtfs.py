@@ -488,7 +488,8 @@ def _parse_feed_once(
             stop_id = parent
 
     trip_order = list(stop_times.keys())
-    trip_label: dict[str, str] = dict(trip_train)
+    # db_fern names unnumbered trains "EC EC": show "EC".
+    trip_label = {tid: re.sub(r"^(\w+) \1$", r"\1", train) for tid, train in trip_train.items()}
     trip_ok: set[str] = set()
     resolved: dict[str, str] = {}
     resolved_stops: dict[str, list[tuple[str, str, int, int]]] = {}

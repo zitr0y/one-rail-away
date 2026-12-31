@@ -9,10 +9,12 @@ on disk, so a stale file for a renamed canonical id (Konstanz alias,
 2026-07-09) would resurrect a dead station in search.
 """
 
+import gc
 import json
 import os
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
+from multiprocessing import get_context
 from pathlib import Path
 
 from pipeline.artifacts import write_json_with_gzip
@@ -288,7 +290,7 @@ def _write_reach(
     return len(destinations)
 
 
-# Worker-process state: each worker parses trips.json once in _worker_init
+# Worker-process state, loaded once by _worker_init before the workers fork,
 # instead of the parent pickling the whole trip list for every origin.
 _worker_trips_by_date: dict[str, list[Trip]] = {}
 _worker_feed_validity_by_date: dict[str, dict[str, dict[str, object]]] = {}
@@ -393,11 +395,11 @@ def compute_all(
                 extra_trips, footpaths, display_offsets,
             )
     else:
-        with ProcessPoolExecutor(
-            max_workers=workers,
-            initializer=_worker_init,
-            initargs=(str(graph_dir), footpaths, display_offsets),
-        ) as pool:
+        # Load once, then fork: the workers share the parent's pages. Each loading its own
+        # copy ran past the server's 2.5 GB cap. freeze() keeps the GC from touching them.
+        _worker_init(str(graph_dir), footpaths, display_offsets)
+        gc.freeze()
+        with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("fork")) as pool:
             tasks = [(s.id, str(out_dir), sample_date, now) for s in stations]
             for station_id, n in pool.map(_compute_one, tasks, chunksize=8):
                 results[station_id] = n

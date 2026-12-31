@@ -74,3 +74,10 @@ country = "PT"
 # Spain. The 50m Natural Earth polygon assigns CP's station coordinate to ES;
 # its official CP GTFS stop `94_49460` places it in Portugal. Verified against
 # the official CP feed on 2026-07-14.
+
+[[override]]
+name = "København H"
+lat = 55.67291
+lon = 12.565471
+country = "DK"
+# DB's entry comes first and brings its feed's country; the station is in central Copenhagen.

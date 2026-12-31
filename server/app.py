@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import unicodedata
 from datetime import datetime
@@ -13,7 +12,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from starlette.datastructures import Headers
 from starlette.responses import FileResponse, RedirectResponse, Response
 
-from server.booking import booking_target
+from server.booking import booking_config, booking_partner, booking_prefix, booking_target
 
 # 6h: data only changes at the Monday 04:30 cron, but a modest max-age keeps
 # a botched deploy recoverable without waiting out a long cache lifetime.
@@ -538,7 +537,7 @@ def create_app(data_dir: Path) -> FastAPI:
         today = datetime.now(ZoneInfo("Europe/Berlin")).date()
         url, matched = booking_target(
             from_id, to_id, date, _cached_trainline_ids(data_dir), today,
-            os.environ.get("TRAINLINE_LINK_PREFIX", ""),
+            booking_prefix(), partner=booking_partner(),
         )
         # Click log (grep BOOK in `docker logs`): the traffic figure affiliate
         # programmes ask for. !r escapes control chars so a query can't forge lines.
@@ -550,7 +549,7 @@ def create_app(data_dir: Path) -> FastAPI:
     def config(response: Response) -> dict:
         # Read per request so an env change needs only a container restart.
         response.headers["Cache-Control"] = "no-cache"
-        return {"affiliate_links": bool(os.environ.get("TRAINLINE_LINK_PREFIX"))}
+        return booking_config()
 
     return app
 

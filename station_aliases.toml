@@ -127,8 +127,8 @@
 "renfe:87810" = "x:sncf:StopArea:OCE87763029"
 
 # PKP cross-feed manual aliases (2026-07-10)
-"pkp:124879" = "x:oebb:Pua:22005" # Київ-Пасажирськи vs Kyjiw-Passaschyrskyj
-"pkp:125266" = "x:oebb:Pua:22025" # Львів-Головний vs Lviv
+"pkp:124879" = "oebb@Kyjiw-Passaschyrskyj" # Київ-Пасажирськи vs Kyjiw-Passaschyrskyj
+"pkp:125266" = "oebb@Lviv" # Львів-Головний vs Lviv
 "pkp:127420" = "db_fern@Ostrava hl.n." # Ostrava hlavní nádraží vs Ostrava hl.n.
 "pkp:128006" = "db_fern@Kolin(CZ)" # Kolín vs Kolin(CZ)
 "pkp:128071" = "db_fern@Pardubice hl.n." # Pardubice hlavní nádraží vs Pardubice hl.n.
@@ -216,3 +216,15 @@
 "sbb@Paris Gare de Lyon" = "sncf@Paris Gare de Lyon Hall 1 - 2"
 "trenitalia@Paris Gare de Lyon" = "sncf@Paris Gare de Lyon Hall 1 - 2"
 "ns@Airport Charles de Gaulle" = "sncf@Aéroport Charles de Gaulle 2 TGV"
+
+# Leftover twins of the 2027 timetable build (2026-12-31): same station, names too different for merge.py.
+"oebb@Amstetten Bahnhof" = "db_fern@Amstetten NÖ"
+"oebb@München Pasing" = "db_fern@Pasing~48.150,11.461"
+"oebb@Frankfurt/DE Flughafen Regiobf" = "db_fern@Frankfurt(M) Flughafen Regionalbf"
+"trenitalia@FIRENZE CAMPO MARTE" = "db_fern@Firenze Campo di Marte"
+"trenitalia@ST-JEAN-DE-MAURIENNE-ARVAN" = "sncf@Saint-Jean-de-Maurienne Arvan"
+"sncf@Berlin Hbf-Lehrter Bahnhof Nord" = "db_fern@Berlin Hbf"
+"sncf:StopArea:OCE87391102" = "x:sncf:StopArea:OCE87391003"  # Montparnasse Vaugirard: hall 3 of the same station
+"ns@Bourg-St-Maurice" = "sncf@Bourg-Saint-Maurice"
+"ns@Chambéry" = "sncf@Chambéry - Challes-les-Eaux"
+"sbb@Aéroport Charles-de-Gaulle TGV" = "sncf@Aéroport Charles de Gaulle 2 TGV"

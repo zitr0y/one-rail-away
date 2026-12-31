@@ -164,6 +164,25 @@ describe("TripDetails booking date", () => {
     act(() => root.unmount());
     spy.mockRestore();
   });
+
+  it("names the configured booking partner and only shows the affiliate note when enabled", async () => {
+    for (const affiliate_links of [false, true]) {
+      __clearConfigCacheForTests();
+      const spy = vi.spyOn(api, "getConfig")
+        .mockResolvedValue({ affiliate_links, booking_partner: "Omio" });
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      await act(async () => {
+        root.render(<TripDetails origin={origin} destination={destination} dest={dest}
+                                 maxTrains={2} maxMinutes={Infinity} stationsById={stationsById} />);
+      });
+      expect(container.querySelector<HTMLAnchorElement>("a.book")?.textContent)
+        .toBe("Search on Omio");
+      expect(container.querySelector("a.affiliate-note") !== null).toBe(affiliate_links);
+      act(() => root.unmount());
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("frequencyLabel", () => {

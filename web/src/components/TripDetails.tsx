@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api";
+import { api, type SiteConfig } from "../lib/api";
 import { bookingUrl, friendlyDateLabel, localDate, shiftDate } from "../lib/booking";
 import { bestJourney, isTrainLeg, type MaxTrains } from "../lib/geojson";
 import { CHANGE_MINUTES, rhythmLabel } from "../lib/feeders";
@@ -73,10 +73,10 @@ export default function TripDetails(
     setBookingDate(localDate(1));
   }, [origin.id, destination.id]);
 
-  const [affiliateLinks, setAffiliateLinks] = useState(false);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>({ affiliate_links: false });
   useEffect(() => {
     let live = true;
-    api.getConfig().then((config) => { if (live) setAffiliateLinks(config.affiliate_links); });
+    api.getConfig().then((config) => { if (live) setSiteConfig(config); });
     return () => { live = false; };
   }, []);
 
@@ -154,9 +154,9 @@ export default function TripDetails(
       </div>
       <a className="book" href={bookingUrl(bookFrom.id, bookTo.id, bookingDate)}
          target="_blank" rel="noopener noreferrer">
-        Search on Trainline
+        Search on {siteConfig.booking_partner ?? "Trainline"}
       </a>
-      {affiliateLinks && (
+      {siteConfig.affiliate_links && (
         <a className="affiliate-note" href="/legal.html#affiliate-links">Affiliate link</a>
       )}
     </div>
