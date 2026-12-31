@@ -174,6 +174,8 @@ def _same_word(a: str, b: str) -> bool:
 
 def _similar(a: str, b: str) -> bool:
     """Do two feeds' names mean the same station? Only safe for nearby stops."""
+    if not _name_variants(a) or not _name_variants(b):  # db_fern's bare "Hauptbahnhof"
+        return "hbf" in _norm(a) and "hbf" in _norm(b)
     return any(
         len(va) == len(vb) and all(map(_same_word, va, vb))
         for va in _name_variants(a)
@@ -377,6 +379,9 @@ def merge_stations(
                     lon=stop.lon,
                     country=cfg.country,
                 )
+                by_norm.setdefault(_norm(stop.name), []).append(canonical)
+            elif not _name_variants(registry[canonical].name) and _name_variants(stop.name):
+                registry[canonical].name = stop.name  # "Hauptbahnhof" -> "Stuttgart Hbf"
                 by_norm.setdefault(_norm(stop.name), []).append(canonical)
             mapping[(feed, stop.stop_id)] = canonical
             feeds_at.setdefault(canonical, set()).add(feed)

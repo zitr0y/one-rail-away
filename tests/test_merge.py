@@ -719,3 +719,15 @@ def test_alias_beats_uic_fallback_merge():
     }
     _, mapping = merge_stations(per_feed, {"b:st:8768600": "9999999"})
     assert mapping[("b", "st:8768600")] == "9999999"
+
+
+def test_bare_hauptbahnhof_merges_and_takes_the_full_name():
+    # db_fern sometimes calls a station just "Hauptbahnhof" (Stuttgart, 2026-12).
+    per_feed = {
+        "db": ([RawStop("1", "Hauptbahnhof", 48.7840, 9.1816)], _cfg()),
+        "fr": ([RawStop("2", "Stuttgart Hbf", 48.7843, 9.1818)], _cfg()),
+        "at": ([RawStop("3", "Stuttgart Nord", 48.7845, 9.1820)], _cfg()),
+    }
+    stations, mapping = merge_stations(per_feed, {})
+    assert [s.name for s in stations] == ["Stuttgart Hbf", "Stuttgart Nord"]
+    assert mapping[("db", "1")] == mapping[("fr", "2")] != mapping[("at", "3")]
