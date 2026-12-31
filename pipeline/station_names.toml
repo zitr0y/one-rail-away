@@ -43,3 +43,9 @@
 "db_fern@Ostbahnhof~48.127,11.604" = "München Ostbahnhof"
 "db_fern@Koebenhavn H" = "København H"
 "db_fern@Koebenhavn Syd" = "København Syd St."
+# CP publishes ASCII-only names; cities.toml uses the real spelling (CP feed 2026-09-21).
+"cp@Lisboa Santa Apolonia" = "Lisboa Santa Apolónia"
+"cp@Porto Campanha" = "Porto Campanhã"
+"cp@Porto Sao Bento" = "Porto São Bento"
+# Trenitalia abbreviates the high-speed station north of Naples (feed 2026-09-21).
+"trenitalia@NA Afragola PES" = "Napoli Afragola"

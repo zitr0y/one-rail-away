@@ -2,9 +2,11 @@ import json
 import logging
 from datetime import date
 
-from pipeline.build import build, remap_trips, validate
+import pytest
+
+from pipeline.build import _rare_direct_trips, build, remap_trips, validate
 from pipeline.models import Station, StopTime, Trip
-from tests.fixtures import LANDIA, _zip, make_fixture_feeds
+from tests.fixtures import BORDERIA, LANDIA, _zip, make_fixture_feeds
 
 SAMPLE = date(2026, 7, 14)
 
@@ -335,3 +337,76 @@ def test_munchen_ostbahnhof_rename_does_not_affect_graz():
     assert _name_ref(key) == ("db_fern", _norm("Ostbahnhof"))  # "~lat,lon" hint ignored
     assert _name_ref(key) != ("oebb", _norm("Graz Ostbahnhof"))
     assert _norm("Graz Ostbahnhof") != _norm("Ostbahnhof")
+
+
+def test_rare_direct_trips_keeps_only_new_direct_rides():
+    def trip(trip_id, *stops):
+        return Trip(trip_id=trip_id, train="IC 1",
+                    stops=[StopTime(station=s, arr=t, dep=t) for s, t in stops])
+
+    sampled = [trip("week", ("A", 0), ("B", 60))]
+    extra = [
+        trip("variant", ("A", 10), ("B", 70)),
+        trip("winter", ("B", 0), ("C", 60)),
+        trip("winter-copy", ("B", 5), ("C", 65)),
+        trip("broken", ("C", 60), ("D", 0)),
+    ]
+    assert [t.trip_id for t in _rare_direct_trips(extra, sampled)] == ["winter"]
+
+
+def test_feed_sampled_in_an_earlier_week_keeps_its_feeds_toml_priority(tmp_path):
+    """borderia expired and is sampled a week earlier; landia still comes first
+    in feeds.toml, so Gamma keeps landia's name."""
+    raw = tmp_path / "raw"
+    cfgs = make_fixture_feeds(raw)
+    expired = dict(BORDERIA)
+    expired["calendar.txt"] = expired["calendar.txt"].replace("20261231", "20260707")
+    (raw / "borderia.zip").write_bytes(_zip(expired))
+    countries_toml, names_toml = empty_overrides(tmp_path)
+    build(
+        raw, tmp_path / "graph", _write_feeds_toml(tmp_path, cfgs), None, SAMPLE,
+        sample_dates=[date(2026, 7, 7), SAMPLE],
+        feed_sample_dates={"landia": [SAMPLE], "borderia": [date(2026, 7, 7)]},
+        station_names_path=names_toml, station_countries_path=countries_toml, workers=1,
+    )
+    stations = json.loads((tmp_path / "graph" / "stations.json").read_text())["stations"]
+    assert next(s["name"] for s in stations if s["id"] == "3333333") == "Gamma Hbf"
+    issues = json.loads((tmp_path / "graph" / "build_issues.json").read_text())["issues"]
+    (issue,) = issues
+    assert issue["kind"] == "expired_feed"
+    assert "borderia" in issue["detail"] and "20260707" in issue["detail"]
+
+
+@pytest.mark.parametrize("broken", [
+    b"<html>maintenance</html>",
+    _zip({**BORDERIA, "stops.txt": "stop_id\nbs-3333333\n"}),  # calendar reads, body does not
+], ids=["not-a-zip", "missing-column"])
+def test_unusable_feed_is_skipped_and_reported(tmp_path, capsys, broken):
+    raw = tmp_path / "raw"
+    cfgs = make_fixture_feeds(raw)
+    (raw / "borderia.zip").write_bytes(broken)
+    countries_toml, names_toml = empty_overrides(tmp_path)
+    build(
+        raw, tmp_path / "graph", _write_feeds_toml(tmp_path, cfgs), None, SAMPLE,
+        station_names_path=names_toml, station_countries_path=countries_toml, workers=1,
+    )
+    graph = json.loads((tmp_path / "graph" / "stations.json").read_text())
+    assert graph["loaded_feeds"] == ["landia"]
+    assert len(graph["stations"]) == 3
+    assert "ISSUE unusable_feed: borderia" in capsys.readouterr().out
+
+
+def test_display_names_are_cleaned_but_overrides_win(tmp_path):
+    raw = tmp_path / "raw"
+    cfgs = make_fixture_feeds(raw)
+    feed = dict(LANDIA)
+    feed["stops.txt"] = feed["stops.txt"].replace("Alpha Hbf", "ALPHA").replace("Beta Hbf", "BETA")
+    (raw / "landia.zip").write_bytes(_zip(feed))
+    countries_toml, names_toml = empty_overrides(tmp_path)
+    names_toml.write_text('[names]\n"landia@BETA" = "BETA (S)"\n')
+    build(
+        raw, tmp_path / "graph", _write_feeds_toml(tmp_path, cfgs), None, SAMPLE,
+        station_names_path=names_toml, station_countries_path=countries_toml, workers=1,
+    )
+    stations = json.loads((tmp_path / "graph" / "stations.json").read_text())["stations"]
+    assert {"Alpha", "BETA (S)"} <= {s["name"] for s in stations}

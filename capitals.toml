@@ -21,9 +21,7 @@ PT = "Lisboa Oriente"
 GB = "London St. Pancras Int."
 UA = "Kyjiw-Passaschyrskyj"
 RO = "București Nord Gara A"
-IT = "ROMA TERMINI"
-# Official Trenitalia NeTEx national feed (2026-07-14) owns the Italian capital
-# now; its all-caps StopPlace name replaces the old cross-border leak label.
+IT = "Roma Termini"
 LU = "Luxembourg"
 SI = "Ljubljana"
 HU = "Budapest-Keleti"

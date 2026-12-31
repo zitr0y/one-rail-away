@@ -9,8 +9,9 @@ import json
 import logging
 import os
 import tomllib
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from pipeline import netex
@@ -25,6 +26,8 @@ from pipeline.gtfs import (
 )
 from pipeline.merge import _dist_m, _name_ref, _near_hint, _norm, merge_stations
 from pipeline.models import CountryOverride, Station, StopTime, Trip
+from pipeline.names import clean_name
+from pipeline.raptor import INF
 from pipeline.through import join_through_services
 
 logger = logging.getLogger(__name__)
@@ -38,8 +41,11 @@ _ABSENT_PROBE = "_absent_probe"
 
 def _load_feed_samples(
     task: tuple[str, Path, FeedConfig, list[date], dict[str, set[str]]],
-) -> tuple[str, dict[str, tuple[list, list[Trip]]], tuple[list, list[Trip]] | None]:
+) -> tuple[str, dict[str, tuple[list, list[Trip]]], tuple[list, list[Trip]] | None, str | None]:
     """Load all in-coverage probes for one feed in an isolated process.
+
+    Returns (name, samples per day, absent-service sample, error). An unreadable
+    feed yields an error instead of raising, so the other feeds still build.
 
     One task owns one zip, so workers never share mutable GTFS objects or write
     output.  The parent merges the returned data in feed/date order, which
@@ -55,11 +61,14 @@ def _load_feed_samples(
     instead), so they use `days` directly via `netex.load_feed_days`.
     """
     name, zip_path, cfg, days, day_service_ids = task
-    if cfg.format == "netex":
-        return name, netex.load_feed_days(zip_path, cfg, days), None
-    loaded = load_feed_days(zip_path, cfg, day_service_ids)
+    try:
+        if cfg.format == "netex":
+            return name, netex.load_feed_days(zip_path, cfg, days), None, None
+        loaded = load_feed_days(zip_path, cfg, day_service_ids)
+    except Exception as exc:  # failure isolation: the parent reports it
+        return name, {}, None, repr(exc)
     extra = loaded.pop(_ABSENT_PROBE, None)
-    return name, loaded, extra
+    return name, loaded, extra, None
 
 
 def remap_trips(
@@ -101,6 +110,36 @@ def remap_trips(
                     t.train,
                     feed,
                 )
+    return kept
+
+
+def _direct_rides(trip: Trip) -> Iterator[tuple[tuple[str, str], int]]:
+    """((from, to), minutes) for every ordered pair of stops of a trip."""
+    for a, b in itertools.combinations(trip.stops, 2):
+        yield (a.station, b.station), b.arr - a.dep
+
+
+def _rare_direct_trips(extra: list[Trip], sampled: list[Trip]) -> list[Trip]:
+    """Out-of-week trips that offer a direct ride no sampled trip offers.
+
+    Compute uses them for direct rides only, so the rest (timetable variants of
+    trains the sampled week already has) would only cost memory and time. They
+    are never joined into through-services: two of them may run months apart.
+    """
+    sampled_pairs = {pair for trip in sampled for pair, _ in _direct_rides(trip)}
+    best: dict[tuple[str, str], int] = {}
+    kept = []
+    for trip in extra:
+        if validate([], [trip]):
+            continue
+        new = {
+            pair: minutes
+            for pair, minutes in _direct_rides(trip)
+            if pair not in sampled_pairs and minutes < best.get(pair, INF)
+        }
+        if new:
+            best.update(new)
+            kept.append(trip)
     return kept
 
 
@@ -181,9 +220,10 @@ def build(
     builds share one canonical station registry and serialize independent
     timetable graphs by date; routes must never transfer between dates.
 
-    Missing zips are skipped with a printed notice (a feed that failed to fetch
-    should not abort the whole build). Trips left with fewer than 2 stops after
-    remapping (e.g. all-but-one stop dropped by an earlier stage) are dropped.
+    Missing zips are skipped with a printed notice, unreadable ones with an
+    "unusable_feed" issue (one broken feed should not abort the whole build).
+    Trips left with fewer than 2 stops after remapping (e.g. all-but-one stop
+    dropped by an earlier stage) are dropped.
     Raises SystemExit(1) if `validate` finds any problems in the assembled graph.
     Recoverable problems -- unresolved alias or name-override references, missed
     merges -- are printed and written to ``graph_dir/build_issues.json``; they
@@ -240,16 +280,30 @@ def build(
     feed_days: dict[str, list[date]] = {}
     absent_services: dict[str, set[str]] = {}
     day_service_ids: dict[str, dict[str, set[str]]] = {}
+    issues: list[dict[str, str]] = []
+    unusable: dict[str, str] = {}
+    monday = sample_date - timedelta(days=sample_date.weekday())
+    anchor_week = (monday.strftime("%Y%m%d"), (monday + timedelta(days=6)).strftime("%Y%m%d"))
     for name, cfg in feeds.items():
         zip_path = raw_dir / f"{name}.zip"
         cal = None
         if zip_path.exists():
-            if cfg.format == "netex":
-                feed_windows[name] = netex.feed_validity_window(zip_path)
-            else:
-                cal = load_calendar(zip_path)
-                feed_windows[name] = calendar_window(cal)
+            try:
+                if cfg.format == "netex":
+                    feed_windows[name] = netex.feed_validity_window(zip_path)
+                else:
+                    cal = load_calendar(zip_path)
+                    feed_windows[name] = calendar_window(cal)
+            except Exception as exc:
+                unusable[name] = repr(exc)
+                continue
         window = feed_windows.get(name)
+        if window and (window[0] > anchor_week[0] or window[1] < anchor_week[1]):
+            issues.append({
+                "kind": "expired_feed",
+                "detail": f"{name}: timetable {window[0]}..{window[1]} does not cover "
+                f"the week {anchor_week[0]}..{anchor_week[1]}",
+            })
         requested = (feed_sample_dates or {}).get(name, dates)
         if window is None:
             feed_days[name] = list(requested)
@@ -285,7 +339,7 @@ def build(
             day_service_ids.get(name, {}),
         )
         for name, cfg in feeds.items()
-        if (raw_dir / f"{name}.zip").exists() and feed_days[name]
+        if (raw_dir / f"{name}.zip").exists() and feed_days.get(name)
     ]
     loaded_by_feed: dict[str, dict[str, tuple[list, list[Trip]]]] = {}
     # Extra sample per feed: trips active on a day outside the selected week,
@@ -297,16 +351,26 @@ def build(
         with ProcessPoolExecutor(max_workers=max_workers) as pool:
             # executor.map preserves task order; the following date loop also
             # makes the final serialized graph independent of worker timing.
-            for name, loaded, extra in pool.map(_load_feed_samples, tasks):
+            for name, loaded, extra, error in pool.map(_load_feed_samples, tasks):
+                if error:
+                    unusable[name] = error
                 loaded_by_feed[name] = loaded
                 if extra is not None:
                     extra_by_feed[name] = extra
     else:
         for task in tasks:
-            name, loaded, extra = _load_feed_samples(task)
+            name, loaded, extra, error = _load_feed_samples(task)
+            if error:
+                unusable[name] = error
             loaded_by_feed[name] = loaded
             if extra is not None:
                 extra_by_feed[name] = extra
+
+    issues += [
+        {"kind": "unusable_feed", "detail": f"{name}: skipped, {error}"}
+        for name, error in unusable.items()
+    ]
+    feeds = {name: cfg for name, cfg in feeds.items() if name not in unusable}
 
     for day in dates:
         feed_trips: dict[str, list[Trip]] = {}
@@ -348,23 +412,23 @@ def build(
             trip.feeds = [name]
         _union_feed_stops(per_feed, name, feeds[name], stops)
 
+    # merge_stations gives earlier feeds priority. per_feed was filled by date,
+    # so a feed sampled in an earlier week would otherwise come first.
+    per_feed = {name: per_feed[name] for name in feeds if name in per_feed}
     alias_issues: list[str] = []
     stations, mapping = merge_stations(per_feed, aliases, alias_issues)
-    issues = [{"kind": "alias", "detail": detail} for detail in alias_issues]
+    issues += [{"kind": "alias", "detail": detail} for detail in alias_issues]
     for line in assign_countries(stations, load_countries(ASSET), country_overrides):
         print(f"country: {line}")
     trips_by_date = {
         day: join_through_services(remap_trips(feed_trips, mapping))
         for day, feed_trips in feed_trips_by_date.items()
     }
-    extra_trips = join_through_services(remap_trips(
-        {
-            name: trips
-            for name, (_stops, trips) in extra_by_feed.items()
-        },
-        mapping,
-    ))
     all_trips = [trip for trips in trips_by_date.values() for trip in trips]
+    extra_trips = _rare_direct_trips(
+        remap_trips({name: trips for name, (_stops, trips) in extra_by_feed.items()}, mapping),
+        all_trips,
+    )
 
     # Country overrides are coordinate-keyed; unmatched entries already warn in
     # assign_countries. Display-name overrides are keyed by canonical id or by
@@ -403,6 +467,8 @@ def build(
         if s.id in new_names:
             print(f"name: {s.id} ({s.name}) -> {new_names[s.id]}")
             s.name = new_names[s.id]
+        else:
+            s.name = clean_name(s.name)
 
     problems = validate(stations, all_trips)
     if problems:
@@ -416,12 +482,16 @@ def build(
     for issue in issues:
         print(f"ISSUE {issue['kind']}: {issue['detail']}")
 
+    loaded_feeds = [
+        name for name in feeds if any(day.get(name) for day in feed_trips_by_date.values())
+    ]
     graph_dir.mkdir(parents=True, exist_ok=True)
     (graph_dir / "stations.json").write_text(
         json.dumps(
             {
                 "sample_date": sample_date.isoformat(),
                 "sample_dates": [day.isoformat() for day in dates],
+                "loaded_feeds": loaded_feeds,
                 "stations": [s.model_dump() for s in stations],
             },
             ensure_ascii=False,

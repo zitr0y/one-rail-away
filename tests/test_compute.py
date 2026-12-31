@@ -2,15 +2,23 @@ import gzip
 import json
 from datetime import date
 
+import pytest
+
 from pipeline.build import build
 from pipeline.capitals import load_capitals
-from pipeline.compute import compute_all, route_counts
+from pipeline.compute import _aggregate_reach, compute_all, route_counts
 from pipeline.models import StopTime, Trip
 from pipeline.sampling import service_week_dates
 from tests.fixtures import make_fixture_feeds
 from tests.test_build import _write_feeds_toml, empty_overrides
 
 SAMPLE = date(2026, 7, 14)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_data(tmp_path, monkeypatch):
+    """compute_all's default paths are relative: keep them off the repo's live data."""
+    monkeypatch.chdir(tmp_path)
 
 
 def _write_transfer_graph(tmp_path, include_transfer):
@@ -967,3 +975,41 @@ def test_compute_trainline_ids_empty_without_csv(tmp_path):
     compute_all(graph_dir, out_dir, workers=1, feeds_path=feeds_toml,
                 trainline_csv=tmp_path / "missing.csv")
     assert json.loads((out_dir / "trainline_ids.json").read_text()) == {}
+
+
+def _trip(trip_id, *stops, feeds=()):
+    """A trip from (station, minute) pairs."""
+    return Trip(
+        trip_id=trip_id, train=trip_id, feeds=list(feeds),
+        stops=[StopTime(station=s, arr=t, dep=t) for s, t in stops],
+    )
+
+
+def test_extra_trips_only_add_direct_rides():
+    sampled = {
+        "2026-07-14": [_trip("S1", ("A", 480), ("M", 540)), _trip("S2", ("M", 560), ("D", 660))]
+    }
+    slow_direct = _trip("X1", ("A", 480), ("D", 700))
+    fast_direct = _trip("X2", ("A", 480), ("D", 500))
+    other_season = _trip("X3", ("D", 720), ("E", 780))
+
+    def journeys(*extra):
+        return {
+            d.id: [(j.trains, j.duration_min) for j in d.journeys]
+            for d in _aggregate_reach(sampled, "A", extra_trips=list(extra))
+        }
+
+    # A slower rare direct train fills the 1-train tier; no A -> E via two seasons.
+    assert journeys(slow_direct, other_season) == {"M": [(1, 60)], "D": [(1, 220), (2, 180)]}
+    # A faster one would hide the sampled journey.
+    assert journeys(fast_direct)["D"] == [(2, 180)]
+
+
+def test_histogram_has_no_rows_for_dates_the_feed_was_not_sampled():
+    trip = _trip("T", ("A", 480), ("B", 540), feeds=["rail"])
+    validity = {
+        "2026-07-14": {"rail": {"covered": True, "sampled": True}},
+        "2026-07-21": {"rail": {"covered": True, "sampled": False}},
+    }
+    (dest,) = _aggregate_reach({"2026-07-14": [trip], "2026-07-21": []}, "A", validity)
+    assert list(dest.histogram_by_trains["1"]) == ["2026-07-14"]

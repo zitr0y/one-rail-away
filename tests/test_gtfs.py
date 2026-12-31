@@ -143,9 +143,7 @@ def test_next_tuesday():
     assert next_tuesday(date(2026, 7, 8)) == date(2026, 7, 14)  # Wed -> coming Tue
 
 
-def test_load_trenitalia_netex_profile_filters_products_and_days(tmp_path):
-    """The narrow NeTEx reader handles the actual NAP element relationships."""
-    xml = """<PublicationDelivery xmlns="http://www.netex.org.uk/netex"><dataObjects>
+_NETEX = """<PublicationDelivery xmlns="http://www.netex.org.uk/netex"><dataObjects>
     <SiteFrame><stopPlaces>
       <StopPlace id="A"><Name>ALPHA</Name><Centroid><Location><Latitude>45</Latitude><Longitude>9</Longitude></Location></Centroid></StopPlace>
       <StopPlace id="B"><Name>BETA</Name><Centroid><Location><Latitude>46</Latitude><Longitude>10</Longitude></Location></Centroid></StopPlace>
@@ -163,10 +161,23 @@ def test_load_trenitalia_netex_profile_filters_products_and_days(tmp_path):
     <ServiceCalendarFrame><operatingPeriods><UicOperatingPeriod id="O"><FromDate>2026-07-13</FromDate><ToDate>2026-07-15</ToDate><ValidDayBits>010</ValidDayBits></UicOperatingPeriod></operatingPeriods>
     <dayTypeAssignments><DayTypeAssignment><OperatingPeriodRef ref="O"/><DayTypeRef ref="D"/></DayTypeAssignment></dayTypeAssignments></ServiceCalendarFrame>
     </dataObjects></PublicationDelivery>"""
+NETEX_CFG = FeedConfig(url="u", country="IT", license="t", format="netex", route_allow=["^FR$"])
+
+
+def _netex_feed(tmp_path, *replacements):
+    """_NETEX as a feed file, with (old, new) text replacements."""
+    xml = _NETEX
+    for old, new in replacements:
+        assert old in xml
+        xml = xml.replace(old, new)
     path = tmp_path / "trenitalia.zip"
-    with gzip.open(path, "wb") as out:
-        out.write(xml.encode())
-    cfg = FeedConfig(url="u", country="IT", license="t", format="netex", route_allow=["^FR$"])
+    path.write_bytes(gzip.compress(xml.encode()))
+    return path
+
+
+def test_load_trenitalia_netex_profile_filters_products_and_days(tmp_path):
+    """The narrow NeTEx reader handles the actual NAP element relationships."""
+    path, cfg = _netex_feed(tmp_path), NETEX_CFG
     stops, trips = load_netex(path, cfg, SAMPLE)
     assert netex_validity_window(path) == ("20260713", "20260715")
     assert [stop.stop_id for stop in stops] == ["SA", "SB"]
@@ -174,11 +185,67 @@ def test_load_trenitalia_netex_profile_filters_products_and_days(tmp_path):
     assert load_netex(path, cfg, date(2026, 7, 15))[1] == []
 
 
-def test_trenitalia_napoli_afragola_upstream_coordinate_is_corrected():
-    assert COORDINATE_FIXES["IT::ScheduledStopPoint:otherTRENITALIA:830009988"] == (
-        40.931758,
-        14.331131,
+def test_netex_coordinate_fix_is_applied(tmp_path):
+    stop_id, fixed = next(iter(COORDINATE_FIXES.items()))
+    path = _netex_feed(tmp_path, ('"SB"', f'"{stop_id}"'))
+    stops, _ = load_netex(path, NETEX_CFG, SAMPLE)
+    assert [(s.lat, s.lon) for s in stops if s.stop_id == stop_id] == [fixed]
+
+
+def test_netex_zero_coordinates_become_a_stub(tmp_path):
+    path = _netex_feed(
+        tmp_path,
+        ("<Latitude>46</Latitude><Longitude>10</Longitude>",
+         "<Latitude>0.0</Latitude><Longitude>0.0</Longitude>"),
     )
+    stops, _ = load_netex(path, NETEX_CFG, SAMPLE)
+    assert (stops[1].lat, stops[1].lon) == (None, None)
+
+
+def test_netex_missing_time_copies_the_other_one_with_its_day_offset(tmp_path):
+    _, (trip,) = load_netex(_netex_feed(tmp_path), NETEX_CFG, SAMPLE)
+    assert (trip.stops[-1].arr, trip.stops[-1].dep) == (1455, 1455)
+    path = _netex_feed(
+        tmp_path,
+        ("<ArrivalTime>00:15:00</ArrivalTime><ArrivalDayOffset>1</ArrivalDayOffset>",
+         "<DepartureTime>00:15:00</DepartureTime><DepartureDayOffset>1</DepartureDayOffset>"),
+    )
+    _, (trip,) = load_netex(path, NETEX_CFG, SAMPLE)
+    assert (trip.stops[-1].arr, trip.stops[-1].dep) == (1455, 1455)
+
+
+def test_netex_window_without_to_date_uses_the_day_bits(tmp_path):
+    path = _netex_feed(tmp_path, ("<ToDate>2026-07-15</ToDate>", ""))
+    assert netex_validity_window(path) == ("20260713", "20260715")
+
+
+def test_netex_combines_all_assignments_of_a_day_type(tmp_path):
+    end = "</dayTypeAssignments>"
+    path = _netex_feed(tmp_path, (end, """
+      <DayTypeAssignment><Date>2026-07-15</Date><DayTypeRef ref="D"/></DayTypeAssignment>
+      <DayTypeAssignment><Date>2026-07-16</Date><DayTypeRef ref="D"/></DayTypeAssignment>
+      <DayTypeAssignment><Date>2026-07-16</Date><DayTypeRef ref="D"/>
+        <isAvailable>false</isAvailable></DayTypeAssignment>""" + end))
+    running = [d for d in range(13, 18) if load_netex(path, NETEX_CFG, date(2026, 7, d))[1]]
+    assert running == [14, 15]
+
+
+def test_services_that_never_run_are_not_absent_services(tmp_path):
+    header = CAL_ALL_DAYS.splitlines()[0]
+    path = _make_feed(
+        tmp_path,
+        calendar_txt=f"{header}\nZERO,0,0,0,0,0,0,0,20260101,20261231\n"
+        "WINTER,1,1,1,1,1,1,1,20260101,20260331\n",
+        calendar_dates_txt="service_id,date,exception_type\n"
+        "CANCELLED,20260714,2\nSPECIAL,20261224,1\n",
+    )
+    assert services_absent_from_week(path, [SAMPLE]) == {"WINTER", "SPECIAL"}
+
+
+def test_blank_lines_in_gtfs_files_are_skipped(tmp_path):
+    path = _make_feed(tmp_path, stop_times_txt=_DEFAULT_FILES["stop_times.txt"] + "\n\n")
+    _, trips = load_feed(path, CFG, SAMPLE)
+    assert len(trips) == 1
 
 
 # --- next_tuesday: every weekday ---------------------------------------------

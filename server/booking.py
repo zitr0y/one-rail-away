@@ -24,7 +24,10 @@ def booking_target(
         travel = None
     # One day of slack: `today` is Berlin's, and a user west of it picking their
     # local today late in the evening is already on Berlin's tomorrow.
-    matched = bool(origin and destination and travel and travel >= today - timedelta(days=1))
+    matched = bool(
+        origin and destination and origin != destination
+        and travel and travel >= today - timedelta(days=1)
+    )
     if matched:
         target = RESULTS + "?" + urlencode({
             "journeySearchType": "single",

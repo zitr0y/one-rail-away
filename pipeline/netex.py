@@ -26,8 +26,9 @@ import gzip
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 from pipeline.config import FeedConfig
 from pipeline.gtfs import RawStop, _minutes
@@ -62,15 +63,38 @@ def _root(path: Path) -> ET.Element:
         return ET.parse(source).getroot()
 
 
+def _coordinates(location: ET.Element | None) -> tuple[float | None, float | None]:
+    """(lat, lon), or (None, None) when missing or the (0, 0) placeholder (as in gtfs.py)."""
+    lat, lon = float(_text(location, "Latitude") or 0), float(_text(location, "Longitude") or 0)
+    return (lat, lon) if lat or lon else (None, None)
+
+
 def feed_validity_window(path: Path) -> tuple[str, str] | None:
     """Return the min/max UIC operating-period dates in this publication."""
     bounds: list[str] = []
-    for period in _root(path).findall(".//n:UicOperatingPeriod", NS):
-        bounds.extend((_text(period, "FromDate")[:10], _text(period, "ToDate")[:10]))
+    fields = {f"{{{NS['n']}}}{name}" for name in ("FromDate", "ToDate", "ValidDayBits")}
+    with gzip.open(path, "rb") as source:
+        for _event, element in ET.iterparse(source):
+            if element.tag in fields:
+                continue  # read below, when its period ends
+            if element.tag == f"{{{NS['n']}}}UicOperatingPeriod":
+                start = _text(element, "FromDate")[:10]
+                # ToDate is optional: the bitmap has one bit per day from FromDate on.
+                days = max(len(_text(element, "ValidDayBits")) - 1, 0)
+                if start:
+                    last = date.fromisoformat(start) + timedelta(days=days)
+                    bounds.extend((start, _text(element, "ToDate")[:10] or last.isoformat()))
+            element.clear()  # streaming: the whole tree takes 1.6 GB
     if not bounds:
         return None
     normalized = [value.replace("-", "") for value in bounds]
     return min(normalized), max(normalized)
+
+
+class _Assignment(NamedTuple):
+    period: str  # OperatingPeriodRef id, or ""
+    day: str  # single ISO date, or ""
+    available: bool
 
 
 @dataclass
@@ -85,18 +109,31 @@ class _ParsedJourney:
 class _ParsedFeed:
     places: dict[str, RawStop]
     periods: dict[str, tuple[date, str]]
-    daytype_period: dict[str, str]
+    assignments: dict[str, list[_Assignment]]  # by DayTypeRef id
     journeys: list[_ParsedJourney]  # document order; already line/stop-count filtered
 
 
-def _runs(periods: dict[str, tuple[date, str]], daytype_period: dict[str, str],
-          daytype: str, sample_date: date) -> bool:
-    period = periods.get(daytype_period.get(daytype, ""))
+def _applies(
+    periods: dict[str, tuple[date, str]], assignment: _Assignment, sample_date: date
+) -> bool:
+    if assignment.day:
+        return assignment.day == sample_date.isoformat()
+    period = periods.get(assignment.period)
     if period is None:
         return False
     start, bits = period
     offset = (sample_date - start).days
     return 0 <= offset < len(bits) and bits[offset] == "1"
+
+
+def _runs(parsed: _ParsedFeed, daytype: str, sample_date: date) -> bool:
+    """Any assignment covers the date and none marks it unavailable."""
+    available = [
+        a.available
+        for a in parsed.assignments.get(daytype, [])
+        if _applies(parsed.periods, a, sample_date)
+    ]
+    return bool(available) and all(available)
 
 
 def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
@@ -121,21 +158,24 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
     }
     periods: dict[str, tuple[date, str]] = {}
     for period in root.findall(".//n:UicOperatingPeriod", NS):
-        periods[period.get("id", "")] = (
-            date.fromisoformat(_text(period, "FromDate")[:10]), _text(period, "ValidDayBits")
-        )
-    daytype_period = {
-        _ref(assignment, "DayTypeRef"): _ref(assignment, "OperatingPeriodRef")
-        for assignment in root.findall(".//n:DayTypeAssignment", NS)
-    }
+        start = _text(period, "FromDate")[:10]
+        if start:
+            periods[period.get("id", "")] = (
+                date.fromisoformat(start), _text(period, "ValidDayBits")
+            )
+    assignments: dict[str, list[_Assignment]] = {}
+    for item in root.findall(".//n:DayTypeAssignment", NS):
+        assignments.setdefault(_ref(item, "DayTypeRef"), []).append(_Assignment(
+            period=_ref(item, "OperatingPeriodRef"),
+            day=_text(item, "Date")[:10],
+            available=_text(item, "isAvailable") != "false",
+        ))
 
     places: dict[str, RawStop] = {}
     for place in root.findall(".//n:StopPlace", NS):
-        location = place.find("n:Centroid/n:Location", NS)
-        lat, lon = _text(location, "Latitude"), _text(location, "Longitude")
+        lat, lon = _coordinates(place.find("n:Centroid/n:Location", NS))
         places[place.get("id", "")] = RawStop(
-            stop_id=place.get("id", ""), name=_text(place, "Name"),
-            lat=float(lat) if lat else None, lon=float(lon) if lon else None,
+            stop_id=place.get("id", ""), name=_text(place, "Name"), lat=lat, lon=lon
         )
     # The inspected Trenitalia export puts the station name and coordinates
     # directly on ScheduledStopPoint and does not emit StopPlaceRef.  Retain
@@ -147,14 +187,8 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
         if place_id:
             scheduled_to_place[stop_id] = place_id
             continue
-        location = point.find("n:Location", NS)
-        lat, lon = _text(location, "Latitude"), _text(location, "Longitude")
-        coordinates = COORDINATE_FIXES.get(stop_id)
-        places[stop_id] = RawStop(
-            stop_id=stop_id, name=_text(point, "Name"),
-            lat=coordinates[0] if coordinates else (float(lat) if lat else None),
-            lon=coordinates[1] if coordinates else (float(lon) if lon else None),
-        )
+        lat, lon = COORDINATE_FIXES.get(stop_id) or _coordinates(point.find("n:Location", NS))
+        places[stop_id] = RawStop(stop_id=stop_id, name=_text(point, "Name"), lat=lat, lon=lon)
         scheduled_to_place[stop_id] = stop_id
     patterns: dict[str, tuple[str, dict[str, str]]] = {}
     for pattern in root.findall(".//n:ServiceJourneyPattern", NS):
@@ -181,10 +215,11 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
                 continue
             arrival_day_offset = int(_text(passing, "ArrivalDayOffset") or "0") * 1440
             departure_day_offset = int(_text(passing, "DepartureDayOffset") or "0") * 1440
+            # A missing time copies the other one including its day offset.
+            arr = _minutes(arrival) + arrival_day_offset if arrival else None
+            dep = _minutes(departure) + departure_day_offset if departure else None
             stop_times.append((
-                stop_id,
-                _minutes(arrival or departure) + arrival_day_offset,
-                _minutes(departure or arrival) + departure_day_offset,
+                stop_id, dep if arr is None else arr, arr if dep is None else dep
             ))
         if len(stop_times) < 2:
             continue
@@ -196,7 +231,7 @@ def _parse_feed_once(path: Path, cfg: FeedConfig) -> _ParsedFeed:
             stops=stop_times,
         ))
     return _ParsedFeed(
-        places=places, periods=periods, daytype_period=daytype_period, journeys=journeys
+        places=places, periods=periods, assignments=assignments, journeys=journeys
     )
 
 
@@ -206,9 +241,7 @@ def _derive_day(parsed: _ParsedFeed, sample_date: date) -> tuple[list[RawStop], 
     used_stops: dict[str, RawStop] = {}
     trips: list[Trip] = []
     for j in parsed.journeys:
-        if not any(
-            _runs(parsed.periods, parsed.daytype_period, dt, sample_date) for dt in j.daytypes
-        ):
+        if not any(_runs(parsed, dt, sample_date) for dt in j.daytypes):
             continue
         stops = [StopTime(station=stop_id, arr=arr, dep=dep) for stop_id, arr, dep in j.stops]
         for stop_id, _arr, _dep in j.stops:

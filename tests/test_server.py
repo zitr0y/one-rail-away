@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 from datetime import date
@@ -30,7 +31,8 @@ def client(tmp_path_factory):
         station_countries_path=countries_toml,
     )
     out_dir = tmp / "out"
-    compute_all(tmp / "graph", out_dir, feeds_path=feeds_toml)
+    with contextlib.chdir(tmp):  # compute_all defaults must not read the repo's live data
+        compute_all(tmp / "graph", out_dir, feeds_path=feeds_toml)
     test_client = TestClient(create_app(out_dir))
     test_client.data_dir = out_dir  # stashed for tests that need the on-disk files
     return test_client
@@ -271,3 +273,20 @@ def test_config_reports_affiliate_links_off(client, monkeypatch):
 def test_config_reports_affiliate_links_on(client, monkeypatch):
     monkeypatch.setenv("TRAINLINE_LINK_PREFIX", "https://prf.hn/click/camref:ABC/destination:")
     assert client.get("/api/config").json() == {"affiliate_links": True}
+
+
+def test_overlong_input_is_rejected(client):
+    long = "a" * 300
+    assert client.get(f"/api/reach/{long}").status_code == 404
+    assert client.get("/api/book", params={"from": long}).status_code == 422
+    assert client.get("/api/stations/search", params={"q": long}).status_code == 422
+
+
+@pytest.mark.parametrize(("accept", "encoding"), [
+    ("gzip;q=0", None), ("br, gzip; q=0.0, *", None), ("GZIP", "gzip"), ("gzip;q=0.5", "gzip"),
+])
+@pytest.mark.parametrize("url", ["/api/reach/1111111", "/api/coverage"])
+def test_accept_encoding_variants(client, url, accept, encoding):
+    response = client.get(url, headers={"Accept-Encoding": accept})
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == encoding

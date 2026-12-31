@@ -97,8 +97,8 @@ def test_display_offsets_localize_leg_times_and_floor_window():
     early = Trip(
         trip_id="E",
         train="IC 1",
-        # 05:30 ref = 04:30 local -- before the 05:00 local floor window opens,
-        # so it must not be boardable even though it clears the 05:00 REF floor.
+        # 05:30 ref = 04:30 local -- a night train, so it loses the tie against
+        # the equally fast daytime train even though it clears 05:00 REF.
         stops=[StopTime(station="o", arr=330, dep=330), StopTime(station="d", arr=390, dep=390)],
     )
     later = Trip(
@@ -432,3 +432,10 @@ def test_departure_evidence_footpath_reaches_but_never_duplicates_a_departure():
     assert compute_departure_evidence(trips, "origin", footpaths=footpaths)[
         "destination"
     ] == [DepartureEvidence(1435, (INF, 1580, 1580))]
+
+
+def test_early_morning_departure_is_reachable():
+    trip = Trip(trip_id="N", train="NJ 1", stops=[
+        StopTime(station="A", arr=10, dep=10), StopTime(station="B", arr=100, dep=100),
+    ])
+    assert compute_reachability([trip], "A")["B"][0].duration_min == 90
