@@ -25,6 +25,17 @@ export function dotRadiusExpression(): ExpressionSpecification {
   return radiusByZoom([[4, 1, 5], [6, 1.8, 7], [9, 4.5, 11]]);
 }
 
+/** Stations with this many routes are drawn as a white dot with an outline. */
+const HUB_DOT_ROUTES = 12;
+export const IS_HUB = [">=", ["get", "n_routes"], HUB_DOT_ROUTES];
+
+export function hubStrokeWidthExpression(): ExpressionSpecification {
+  const width = (hub: number) => ["case", IS_HUB, hub, 0];
+  return [
+    "interpolate", ["linear"], ["zoom"], 4, width(1.2), 6, width(1.8), 9, width(3),
+  ] as unknown as ExpressionSpecification;
+}
+
 /** Reachable stations sit above the plain dots, so they are slightly larger. */
 export function reachDotRadiusExpression(): ExpressionSpecification {
   return radiusByZoom([[4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);

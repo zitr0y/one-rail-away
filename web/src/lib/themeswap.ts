@@ -1,15 +1,15 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import {
-  bucketColorExpression, reachDotColors, stationDotColor, themeTokens, type ThemeTokens,
+  bucketColorExpression, railTrackColor, reachDotColors, stationDotColors, themeTokens, type ThemeTokens,
 } from "./colors";
 import type { Theme } from "./theme";
 
 const CUSTOM_SOURCE_IDS =
   ["all-stations", "reach-lines", "reach-segments", "transfer-points",
-    "reach-dots", "coverage", "capitals"] as const;
+    "reach-dots", "coverage", "capitals", "rail-tracks"] as const;
 
 const CUSTOM_LAYER_IDS = new Set([
-  "coverage-veil", "reach-lines", "reach-lines-selected",
+  "rail-tracks", "coverage-veil", "reach-lines", "reach-lines-selected",
   "all-stations", "reach-dots", "origin-dot", "capital-stars", "transfer-points",
 ]);
 
@@ -28,10 +28,16 @@ function retintLayer(
   if (layer.id === "origin-dot") {
     return withPaint(layer, { "circle-stroke-color": tokens.stationDot });
   }
-  if (layer.id === "all-stations") return withPaint(layer, { "circle-color": stationDotColor(theme) });
+  if (layer.id === "all-stations") return withPaint(layer, stationDotColors(theme));
+  if (layer.id === "rail-tracks") return withPaint(layer, { "line-color": railTrackColor(theme) });
   if (layer.id === "coverage-veil") return withPaint(layer, { "fill-color": tokens.veil });
   if (layer.id === "reach-dots") return withPaint(layer, reachDotColors(theme));
   return layer;
+}
+
+/** Id of the first name on the base map: our lines and areas go below it. */
+export function firstLabelId(layers: LayerSpecification[]): string | undefined {
+  return layers.find((l) => l.type === "symbol")?.id;
 }
 
 export function mergeCustomStyle(
@@ -48,5 +54,13 @@ export function mergeCustomStyle(
   const custom = previous.layers
     .filter((l) => CUSTOM_LAYER_IDS.has(l.id))
     .map((l) => retintLayer(l, tokens, theme));
-  return { ...next, sources, layers: [...next.layers, ...custom] };
+  const isMark = (l: LayerSpecification) => l.type === "circle" || l.type === "symbol";
+  const firstLabel = firstLabelId(next.layers);
+  const at = firstLabel ? next.layers.findIndex((l) => l.id === firstLabel) : next.layers.length;
+  return {
+    ...next, sources, layers: [
+      ...next.layers.slice(0, at), ...custom.filter((l) => !isMark(l)),
+      ...next.layers.slice(at), ...custom.filter(isMark),
+    ],
+  };
 }

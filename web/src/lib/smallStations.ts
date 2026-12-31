@@ -53,17 +53,42 @@ export function withMinZoom(small: Station[], main: Station[]): Station[] {
   });
 }
 
-export function hiddenStations(stations: Station[]): HiddenStations {
-  const routes = (s: Station) => s.n_routes ?? 0;
-  const byImportance = [...stations].sort((a, b) =>
+const routes = (s: Station) => s.n_routes ?? 0;
+
+function byImportance(stations: Station[]): Station[] {
+  return [...stations].sort((a, b) =>
     Number(b.is_capital ?? false) - Number(a.is_capital ?? false)
     || Number(a.only_bus ?? false) - Number(b.only_bus ?? false) // a bus stop never hides a train station
     || routes(b) - routes(a)
     || (b.n_dest ?? 0) - (a.n_dest ?? 0)
     || a.id.localeCompare(b.id));
+}
+
+/** TUNING POINT: from afar a station is shown once it has about 25 px to the
+ *  next bigger one (1250 km fill that gap at zoom 0). */
+const FARTHEST_ZOOM = 3;
+
+/** The stations with the zoom level each one appears at, so the map starts with
+ *  the big ones everywhere and fills up while zooming in. Regional stations
+ *  keep the level withMinZoom gave them. */
+export function withOverviewZoom(stations: Station[], hidden: HiddenStations): Station[] {
+  const zooms = new Map<string, number>();
+  const placed: Station[] = [];
+  for (const s of byImportance(stations.filter((x) => !x.small && !hidden.has(x.id)))) {
+    const { nearest, nearestKm } =
+      nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FARTHEST_ZOOM, s, placed);
+    placed.push(s);
+    if (nearest) {
+      zooms.set(s.id, Math.min(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm), LAST_ZOOM));
+    }
+  }
+  return stations.map((s) => (zooms.has(s.id) ? { ...s, min_zoom: zooms.get(s.id) } : s));
+}
+
+export function hiddenStations(stations: Station[]): HiddenStations {
   const kept: Station[] = [];
   const hidden: HiddenStations = new Map();
-  for (const s of byImportance) {
+  for (const s of byImportance(stations)) {
     const spacing = Math.max(
       MIN_SPACING_KM, MAX_SPACING_KM * (1 - Math.sqrt(routes(s) / HUB_ROUTES)));
     const { nearest, nearestKm } = nearestWithin(spacing, s, kept);

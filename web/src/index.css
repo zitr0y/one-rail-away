@@ -458,23 +458,24 @@ button, input { font-family: inherit; }
 .mobile-layout .theme-toggle { margin-left: 0; }
 .mobile-layout .planner-fields {
   position: relative;
-  display: block;
+  display: flex;
   padding: 0 16px 10px;
 }
-.mobile-layout .sheet-expanded .planner-fields .station-field ~ .station-field { margin-top: 8px; }
+.mobile-layout .planner-fields .fields-gutter { display: none; }
+/* From and To side by side, so both show at once. */
+.mobile-layout .planner-fields .station-field { flex: 1 1 0; min-width: 0; }
+.mobile-layout .station-field .field-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Suggestions use the width of both fields, not just their own half. */
+.mobile-layout .station-field:has(input) { position: static; }
+.mobile-layout .station-field ul,
+.mobile-layout .station-field .field-message { left: 16px; right: 16px; }
 .mobile-layout .intro { padding: 0 16px 8px; }
-/* Suggestions end above the soft keyboard: 140px is the handle plus both fields. */
+/* Suggestions end above the soft keyboard: 90px is the handle plus the fields. */
 .mobile-layout .station-field ul {
-  max-height: max(100px, calc(var(--visible-height, 100dvh) - 12dvh - 140px));
+  max-height: max(100px, calc(var(--visible-height, 100dvh) - 12dvh - 90px));
 }
-/* Swap no longer takes its own row (AN): it overlays the right edge, vertically
-   centered across the two stacked fields, which end 52px early to make room. */
-.mobile-layout .sheet-expanded .planner-fields .station-field { margin-right: 52px; }
 .mobile-layout .planner .swap-btn {
-  position: absolute;
-  top: calc(50% - 5px);
-  right: 16px;
-  transform: translateY(-50%);
+  flex: none;
   width: 44px;
   height: 44px;
   box-shadow: var(--shadow-small);

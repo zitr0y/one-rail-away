@@ -146,7 +146,7 @@ export default function JourneyPlanner(props: Props) {
         <span className="fields-gutter" aria-hidden="true" hidden={collapsed} />
         <StationField
           label="From"
-          placeholder="From: city or station"
+          placeholder={props.mobile ? "From" : "From: city or station"}
           armed={armed === "from"}
           value={originLabel ?? origin?.name ?? ""}
           search={searchFrom}
@@ -156,7 +156,6 @@ export default function JourneyPlanner(props: Props) {
             props.onArm("from");
             expandIfCollapsed();
           }}
-          hidden={collapsed && armed !== "from"}
           autoEdit={pendingEdit === "from"}
           onAutoEditDone={clearPendingEdit}
         />
@@ -165,7 +164,7 @@ export default function JourneyPlanner(props: Props) {
                 aria-label="Swap From and To" hidden={collapsed}>⇄</button>
         <StationField
           label="To"
-          placeholder={origin ? "To: station, or pick on the map" : "To: pick a start first"}
+          placeholder={props.mobile ? "To" : origin ? "To: station, or pick on the map" : "To: pick a start first"}
           disabled={!toEnabled(!!origin)}
           armed={armed === "to"}
           value={destination?.name ?? ""}
@@ -178,7 +177,6 @@ export default function JourneyPlanner(props: Props) {
             props.onArm("to");
             expandIfCollapsed();
           }}
-          hidden={collapsed && armed !== "to"}
           autoEdit={pendingEdit === "to"}
           onAutoEditDone={clearPendingEdit}
         />
@@ -205,6 +203,9 @@ export default function JourneyPlanner(props: Props) {
             <MapSwitch label="FlixBus" checked={props.bus} onChange={props.onBus} />
           )}
         </div>
+        {!origin && (
+          <p className="hint">Orange lines: high-speed track, 200 km/h or faster.</p>
+        )}
         {props.bus && (
           <p className="hint">
             {origin

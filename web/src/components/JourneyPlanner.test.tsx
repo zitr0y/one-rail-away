@@ -94,9 +94,9 @@ describe("JourneyPlanner mobile sheet", () => {
 
   it("collapsed_bar_shows_only_the_active_origin_chooser_before_an_origin_exists", () => {
     render(<Harness armed="from" />);
-    expect(screen.getByPlaceholderText("From: city or station")).toBeTruthy();
-    expect(screen.getByPlaceholderText("To: pick a start first")
-      .closest<HTMLElement>(".station-field")?.hidden).toBe(true);
+    expect(screen.getByPlaceholderText("From")).toBeTruthy();
+    expect(screen.getByPlaceholderText("To")
+      .closest<HTMLElement>(".station-field")?.hidden).toBe(false);
     expect(screen.queryByRole("group", { name: "Maximum trains" })).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Amsterdam Centraal → Paris Nord" })).toBeNull();

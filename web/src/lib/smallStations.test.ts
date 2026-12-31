@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hiddenStations, overviewReach, useRememberedSwitch, withMinZoom } from "./smallStations";
+import { hiddenStations, overviewReach, useRememberedSwitch, withMinZoom, withOverviewZoom } from "./smallStations";
 import type { ReachFile, Station } from "./types";
 
 /** Stations on one parallel; 0.1 degrees of longitude is about 7 km. */
@@ -87,4 +87,12 @@ it("shows a regional station later the closer it is to a bigger one", () => {
   const small = [station("close", 8.03, 0), station("alone", 12, 0)]; // 2 km and 280 km away
   const zooms = withMinZoom(small, [station("hub", 8, 50)]).map((s) => [s.id, s.min_zoom]);
   expect(zooms).toEqual([["alone", 7], ["close", 10]]);
+});
+
+it("shows hubs and lone stations from afar, others once there is room", () => {
+  const stations = [station("near", 8.6, 5), station("hub", 8, 50), station("alone", 14, 1)];
+  const zoom = new Map(withOverviewZoom(stations, new Map()).map((s) => [s.id, s.min_zoom ?? 0]));
+  expect(zoom.get("hub")).toBe(0);
+  expect(zoom.get("alone")).toBeLessThan(4.5);
+  expect(zoom.get("near")).toBeGreaterThan(4.5);
 });

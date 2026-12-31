@@ -2117,218 +2117,6 @@
       }
     },
     {
-      "id": "place_city",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "place",
-      "maxzoom": 14,
-      "filter": [
-        "all",
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "MultiPoint",
-            "Point"
-          ],
-          true,
-          false
-        ],
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "city"
-        ],
-        [
-          ">",
-          [
-            "get",
-            "rank"
-          ],
-          3
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "step",
-          [
-            "zoom"
-          ],
-          "circle-11",
-          9,
-          ""
-        ],
-        "icon-size": 0.4,
-        "text-anchor": [
-          "step",
-          [
-            "zoom"
-          ],
-          "left",
-          8,
-          "center"
-        ],
-        "text-field": [
-          "case",
-          [
-            "has",
-            "name:nonlatin"
-          ],
-          [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
-          ],
-          [
-            "coalesce",
-            [
-              "get",
-              "name_en"
-            ],
-            [
-              "get",
-              "name"
-            ]
-          ]
-        ],
-        "text-font": [
-          "Noto Sans Regular"
-        ],
-        "text-justify": "left",
-        "text-offset": [
-          0.5,
-          0.2
-        ],
-        "text-size": 10,
-        "text-transform": "uppercase"
-      },
-      "paint": {
-        "icon-opacity": 0.7,
-        "text-color": "#B9C3DE",
-        "text-halo-blur": 1,
-        "text-halo-color": "#101C36",
-        "text-halo-width": 1
-      }
-    },
-    {
-      "id": "place_city_large",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "place",
-      "maxzoom": 12,
-      "filter": [
-        "all",
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "MultiPoint",
-            "Point"
-          ],
-          true,
-          false
-        ],
-        [
-          "<=",
-          [
-            "get",
-            "rank"
-          ],
-          3
-        ],
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "city"
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "step",
-          [
-            "zoom"
-          ],
-          "circle-11",
-          9,
-          ""
-        ],
-        "icon-size": 0.4,
-        "text-anchor": [
-          "step",
-          [
-            "zoom"
-          ],
-          "left",
-          8,
-          "center"
-        ],
-        "text-field": [
-          "case",
-          [
-            "has",
-            "name:nonlatin"
-          ],
-          [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
-          ],
-          [
-            "coalesce",
-            [
-              "get",
-              "name_en"
-            ],
-            [
-              "get",
-              "name"
-            ]
-          ]
-        ],
-        "text-font": [
-          "Noto Sans Regular"
-        ],
-        "text-justify": "left",
-        "text-offset": [
-          0.5,
-          0.2
-        ],
-        "text-size": 14,
-        "text-transform": "uppercase"
-      },
-      "paint": {
-        "icon-opacity": 0.7,
-        "text-color": "#B9C3DE",
-        "text-halo-blur": 1,
-        "text-halo-color": "#101C36",
-        "text-halo-width": 1
-      }
-    },
-    {
       "id": "place_state",
       "type": "symbol",
       "source": "openmaptiles",
@@ -2399,7 +2187,8 @@
         "text-halo-blur": 1,
         "text-halo-color": "#101C36",
         "text-halo-width": 1
-      }
+      },
+      "minzoom": 7
     },
     {
       "id": "place_country_other",
@@ -2686,6 +2475,210 @@
         "text-color": "#B9C3DE",
         "text-halo-color": "#101C36",
         "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "place_city",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "place",
+      "maxzoom": 14,
+      "filter": [
+        "all",
+        [
+          "match",
+          [
+            "geometry-type"
+          ],
+          [
+            "MultiPoint",
+            "Point"
+          ],
+          true,
+          false
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "city"
+        ],
+        [
+          ">",
+          [
+            "get",
+            "rank"
+          ],
+          3
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "case",
+          [
+            "has",
+            "name:nonlatin"
+          ],
+          [
+            "concat",
+            [
+              "get",
+              "name:latin"
+            ],
+            "\n",
+            [
+              "get",
+              "name:nonlatin"
+            ]
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "name_en"
+            ],
+            [
+              "get",
+              "name"
+            ]
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          4,
+          11,
+          7,
+          13,
+          11,
+          18
+        ],
+        "text-variable-anchor": [
+          "left",
+          "right",
+          "bottom",
+          "top"
+        ],
+        "text-radial-offset": 0.6,
+        "text-justify": "auto"
+      },
+      "paint": {
+        "text-color": "#FFFFFF",
+        "text-halo-blur": 1,
+        "text-halo-color": "#101C36",
+        "text-halo-width": 1.5
+      }
+    },
+    {
+      "id": "place_city_large",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "place",
+      "maxzoom": 12,
+      "filter": [
+        "all",
+        [
+          "match",
+          [
+            "geometry-type"
+          ],
+          [
+            "MultiPoint",
+            "Point"
+          ],
+          true,
+          false
+        ],
+        [
+          "<=",
+          [
+            "get",
+            "rank"
+          ],
+          3
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "city"
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "case",
+          [
+            "has",
+            "name:nonlatin"
+          ],
+          [
+            "concat",
+            [
+              "get",
+              "name:latin"
+            ],
+            "\n",
+            [
+              "get",
+              "name:nonlatin"
+            ]
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "name_en"
+            ],
+            [
+              "get",
+              "name"
+            ]
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          4,
+          13,
+          7,
+          16,
+          11,
+          20
+        ],
+        "text-variable-anchor": [
+          "left",
+          "right",
+          "bottom",
+          "top"
+        ],
+        "text-radial-offset": 0.6,
+        "text-justify": "auto"
+      },
+      "paint": {
+        "text-color": "#FFFFFF",
+        "text-halo-blur": 1,
+        "text-halo-color": "#101C36",
+        "text-halo-width": 1.5
       }
     }
   ]

@@ -1,0 +1,43 @@
+# Make the start map look like a rail network
+
+## Design
+
+Comes from comparing us with stations.toekom.st. Their map says "trains" at first sight; ours starts as blue dots
+between region names. Ours stays better at the actual question ("how far can I get, and how do I book it?"), so we take
+over the look, not the atlas.
+
+**Start map (no station picked):** real railway tracks as a background, high-speed track in a second colour, big stations
+as white dots with an outline, city names instead of region names.
+
+**After picking a station:** the tracks disappear completely and our smooth journey lines take over. Never both, because
+two sets of lines over each other look messy (Aaron, 2026-12-31).
+
+**Why real tracks work this time:** in July every journey was routed along the tracks, and some took the wrong rails.
+A background needs no matching of trains to tracks. The file is made once on the workstation and shipped as a static
+file; the server computes nothing. Tracks end at zoom 8, where the base map draws its own.
+
+**Not doing:** schematic map, population figures, accounts, their UK timetable source (non-commercial licence).
+
+## Tasks
+
+1. **Names and dots.** City names win over region and country names, region names only from zoom 7, capital stars no
+   longer push their own city's name away. Hubs are white with an outline, small stops stay specks. Zoomed out, a
+   station only shows once it has room next to a bigger one (Aaron: fewer stations when zoomed out). On phones From and
+   To sit side by side; on a PC they stay stacked.
+2. **Track background.** `scripts/rail_tracks.py` turns the cached OSM extracts into `web/public/rail-tracks.json`
+   (goal: under 500 KB compressed). Parallel tracks merge into one line; short high-speed scraps count as ordinary track,
+   so the colour doesn't break into pieces. Loaded after the stations, hidden while a station is picked.
+3. **Station pages for search engines.** One light page per station with direct trains, "Direct trains from Berlin Hbf",
+   and a link to the map, made from the data we already have. Plus a real `robots.txt`, `sitemap.xml` (both return the
+   homepage today) and a large preview image. Needs its own short design: address format, since station ids change
+   between refreshes (backlog AM), and how the pages are renewed with the weekly data.
+4. **More countries.** Recheck Belgium (download failed in July) and Czechia (no coordinates in July). The other site
+   uses both.
+5. **Known gaps per country** in the About window.
+6. **Later: line thickness by trains per day.** Needs trains matched to tracks, the problem from July.
+
+## Results
+
+- Tasks 1 and 2 done 2026-12-31: `rail-tracks.json` is 239 KB compressed, 343 web tests pass.
+- Still open: some big cities have no name at the first zoom level (Hannover, Cologne), because the base map leaves them
+  out there. The track file is from July extracts; rerun the script to refresh it.

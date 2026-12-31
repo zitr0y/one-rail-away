@@ -1,5 +1,6 @@
 // Data-palette and theme colors.
 // Spec: docs/superpowers/specs/2026-07-11-branding-design.md §Color tokens.
+import { IS_HUB } from "./dots";
 
 /** Travel-time colours, short to long, for the map and the slider legend. One
  *  lightness ramp per theme so every step stays visible on its background and
@@ -17,9 +18,16 @@ export function bucketColorExpression(theme: "light" | "dark") {
 /** Coral, the bus mascot's accent: marks stops where only buses leave. */
 const BUS_COLOR = "#FF6B5E";
 
-/** Colour of the plain station dots. */
-export function stationDotColor(theme: "light" | "dark") {
-  return ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR, themeTokens(theme).stationDot];
+/** Plain station dots: hubs white with an outline, the rest one flat colour. */
+export function stationDotColors(theme: "light" | "dark") {
+  const color = ["case", ["to-boolean", ["get", "only_bus"]], BUS_COLOR, themeTokens(theme).stationDot];
+  return { "circle-color": ["case", IS_HUB, "#fff", color], "circle-stroke-color": color };
+}
+
+/** Railway tracks behind the start map: high-speed track stands out. */
+export function railTrackColor(theme: "light" | "dark") {
+  const [fast, ordinary] = theme === "dark" ? ["#E8894A", "#4F6BB0"] : ["#D2622A", "#7F97C9"];
+  return ["case", ["get", "fast"], fast, ordinary];
 }
 
 /** Reached places in their travel-time colour: filled by train, a ring by bus. */

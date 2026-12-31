@@ -19,6 +19,7 @@ const mockNavigationControl = vi.fn();
 const mockAttributionControl = vi.fn();
 
 const mockSetPaintProperty = vi.fn();
+const mockSetLayoutProperty = vi.fn();
 const mockSetStyle = vi.fn();
 
 const handlers: Record<string, () => void> = {};
@@ -33,6 +34,8 @@ vi.mock("maplibre-gl", () => {
     }
     addSource(id: string) { sources.set(id, { setData: vi.fn() }); }
     addLayer() {}
+    getStyle() { return { layers: [] }; }
+    setLayoutProperty(...args: unknown[]) { mockSetLayoutProperty(...args); }
     addImage() {}
     getSource(id: string) { return sources.get(id); }
     setFilter() {}
@@ -114,6 +117,15 @@ describe("MapView station sources", () => {
     mockSetPaintProperty.mockClear();
     mockSetStyle.mockClear();
     for (const key of Object.keys(handlers)) delete handlers[key];
+  });
+
+  it("hides the railway tracks while a station is picked", () => {
+    const root = renderMap({ reach: { origin: "A", computed_at: "", sample_date: "", destinations: [] } });
+    act(() => handlers.load());
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("rail-tracks", "visibility", "none");
+    act(() => root.render(<MapView {...baseProps} reach={null} />));
+    expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("rail-tracks", "visibility", "visible");
+    act(() => root.unmount());
   });
 
   it("populates station dots when stations arrived before the map loaded", () => {

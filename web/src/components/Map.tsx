@@ -6,8 +6,8 @@ import {
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { bucketColorExpression, reachDotColors, stationDotColor, themeTokens } from "../lib/colors";
-import { mergeCustomStyle } from "../lib/themeswap";
+import { bucketColorExpression, railTrackColor, reachDotColors, stationDotColors, themeTokens } from "../lib/colors";
+import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { cityForStation } from "../lib/cities";
 import { baseLineOpacity, selectedLineFilter, stationOpacityExpression } from "../lib/highlight";
@@ -22,13 +22,14 @@ import {
   dotRadiusExpression,
   reachDotRadiusExpression,
   dotStrokeWidthExpression,
+  hubStrokeWidthExpression,
   lineDashExpression,
   lineWidthExpression,
   starSizeExpression,
   drawStarIcon,
   drawStopSignIcon,
 } from "../lib/dots";
-import { hiddenStations, overviewReach, type HiddenStations } from "../lib/smallStations";
+import { hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
@@ -62,7 +63,7 @@ class CollapsedAttributionControl extends maplibregl.AttributionControl {
   };
 }
 
-/** Small stations wait for their zoom level; everything else is always there. */
+/** Every station waits for its zoom level, the biggest ones are always there. */
 const ZOOM_FILTER = [">=", ["zoom"], ["get", "min_zoom"]] as never;
 
 function stationPoints(stations: Station[], pinned = new Set<string | null | undefined>()) {
@@ -108,9 +109,10 @@ export default function MapView(props: Props) {
   const lastEasedOriginId = useRef<string | null>(null);
 
   const { stations, reach, smallStations, selectedDest, byBus, maxTrains, maxMinutes } = props;
-  const stationsById = useMemo(() => new Map(stations.map((s) => [s.id, s])), [stations]);
   const hidden = useMemo<HiddenStations>(
     () => (smallStations ? new Map() : hiddenStations(stations)), [stations, smallStations]);
+  const stationsById = useMemo(
+    () => new Map(withOverviewZoom(stations, hidden).map((s) => [s.id, s])), [stations, hidden]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
   // Regional trains to thousands of small stations get no base line either.
@@ -199,6 +201,7 @@ export default function MapView(props: Props) {
       m.addSource("reach-dots", { type: "geojson", data: EMPTY as never });
       m.addSource("coverage", { type: "geojson", data: EMPTY as never });
       m.addSource("capitals", { type: "geojson", data: EMPTY as never });
+      const belowLabels = firstLabelId(m.getStyle().layers);
       m.addLayer({
         id: "coverage-veil",
         type: "fill",
@@ -207,7 +210,23 @@ export default function MapView(props: Props) {
           "fill-color": tokens.veil,
           "fill-opacity": ["match", ["get", "tier"], "light", 0.08, 0.16] as never,
         },
-      });
+      }, belowLabels);
+      // Railway tracks, only while no station is picked: next to the smoothed
+      // journey lines they would read as a second line. The base map draws its
+      // own tracks from zoom 8.
+      m.addSource("rail-tracks", { type: "geojson", data: "/rail-tracks.json" });
+      m.addLayer({
+        id: "rail-tracks", type: "line", source: "rail-tracks", maxzoom: 8,
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": railTrackColor(propsRef.current.theme) as never,
+          "line-opacity": ["case", ["get", "fast"], 0.9, 0.5] as never,
+          "line-width": [
+            "interpolate", ["linear"], ["zoom"],
+            4, ["case", ["get", "fast"], 1.4, 0.6], 8, ["case", ["get", "fast"], 3, 1.6],
+          ] as never,
+        },
+      }, belowLabels);
       // Base layer draws deduped physical segments (backlog X): a shared trunk
       // is one feature, not one per destination. The selected layer keeps full
       // per-destination lines from "reach-lines" so its filter-by-id still works.
@@ -220,7 +239,7 @@ export default function MapView(props: Props) {
           "line-opacity": baseLineOpacity(false),
           "line-dasharray": lineDashExpression(),
         },
-      });
+      }, belowLabels);
       m.addLayer({
         id: "reach-lines-selected", type: "line", source: "reach-lines",
         layout: { "line-cap": "round", "line-join": "round" },
@@ -231,12 +250,14 @@ export default function MapView(props: Props) {
           "line-opacity": 1,
           "line-dasharray": lineDashExpression(),
         },
-      });
+      }, belowLabels);
       m.addLayer({
         id: "all-stations", type: "circle", source: "all-stations", filter: ZOOM_FILTER,
+        layout: { "circle-sort-key": ["get", "n_routes"] }, // hubs on top
         paint: {
           "circle-radius": dotRadiusExpression(),
-          "circle-color": stationDotColor(propsRef.current.theme) as never, "circle-opacity": 0.6,
+          "circle-stroke-width": hubStrokeWidthExpression(),
+          ...stationDotColors(propsRef.current.theme) as object,
         },
       });
       m.addLayer({
@@ -268,6 +289,7 @@ export default function MapView(props: Props) {
           "icon-image": "star-icon",
           "icon-size": starSizeExpression() as never,
           "icon-allow-overlap": true,
+          "icon-ignore-placement": true, // else it pushes its own city's name away
         },
       });
       // Transfer stop-signs are the TOPMOST layer: an interchange marker must
@@ -528,16 +550,16 @@ export default function MapView(props: Props) {
   function syncStations() {
     const m = map.current;
     if (!m) return;
-    const { stations, reach, selectedDest } = propsRef.current;
-    const { hidden, journeyStops } = view.current;
+    const { reach, selectedDest } = propsRef.current;
+    const { stationsById, hidden, journeyStops } = view.current;
     const pinned = new Set([reach?.origin, selectedDest, ...(journeyStops ?? [])]);
     (m.getSource("all-stations") as maplibregl.GeoJSONSource).setData(stationPoints(
-      stations.filter((s) =>
+      [...stationsById.values()].filter((s) =>
         pinned.has(s.id) || (s.has_reach && !s.is_capital && !hidden.has(s.id))), pinned) as never);
   }
 
   useEffect(syncStations, [
-    props.stations, props.reach, props.selectedDest, hidden, journeyStops,
+    stationsById, props.reach, props.selectedDest, hidden, journeyStops,
   ]);
 
   // Only when the stations change: MapLibre's queryRenderedFeatures (every
@@ -591,6 +613,7 @@ export default function MapView(props: Props) {
     const { selectedDest, reach, maxTrains, maxMinutes } = propsRef.current;
     m.setFilter("reach-lines-selected", selectedLineFilter(selectedDest) as never);
 
+    m.setLayoutProperty("rail-tracks", "visibility", reach ? "none" : "visible");
     m.setFilter("origin-dot", selectedLineFilter(reach?.origin ?? null) as never);
     // Null when the filters hide the selected journey: then nothing dims.
     const selectedStationIds = view.current.journeyStops;
@@ -600,10 +623,10 @@ export default function MapView(props: Props) {
     // With a reach shown, unreachable stations fade into the background: the
     // colored reach-dots already mark everything reachable (user calibration
     // 2026-07-11 round 2). Journey selection then dims via the match expression.
-    const normalOpacity = selectedStationIds || !reach ? 0.6 : 0.2;
-    m.setPaintProperty("all-stations", "circle-opacity",
-      stationOpacityExpression(selectedStationIds, normalOpacity) as never);
+    const normalOpacity = selectedStationIds || !reach ? 1 : 0.2;
     for (const property of ["circle-opacity", "circle-stroke-opacity"]) {
+      m.setPaintProperty("all-stations", property,
+        stationOpacityExpression(selectedStationIds, normalOpacity) as never);
       m.setPaintProperty(
         "reach-dots", property, stationOpacityExpression(selectedStationIds, 1.0) as never);
     }

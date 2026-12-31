@@ -71,7 +71,7 @@ describe("mergeCustomStyle", () => {
     const merged = mergeCustomStyle(fakePrevious(), fakeNext(), "dark");
     const byId = new Map(merged.layers.map((l) => [l.id, l]));
     const stations = byId.get("all-stations") as { paint: Record<string, unknown> };
-    expect(stations.paint["circle-color"]).toContain("#5B7FDB");
+    expect(stations.paint["circle-stroke-color"]).toContain("#5B7FDB");
     expect(stations.paint["circle-opacity"]).toBe(0.25); // live value carried, not reset
     const veil = byId.get("coverage-veil") as { paint: Record<string, unknown> };
     expect(veil.paint["fill-color"]).toBe("#6B7590");
@@ -92,6 +92,14 @@ describe("mergeCustomStyle", () => {
     const merged = mergeCustomStyle(fakePrevious(), fakeNext(), "light");
     const stations = merged.layers.find((l) => l.id === "all-stations") as
       { paint: Record<string, unknown> };
-    expect(stations.paint["circle-color"]).toContain("#003399");
+    expect(stations.paint["circle-stroke-color"]).toContain("#003399");
+  });
+
+  it("puts lines below the base map's names and dots above them", () => {
+    const next = fakeNext();
+    next.layers.push({ id: "place_city", type: "symbol", source: "openmaptiles" });
+    const ids = mergeCustomStyle(fakePrevious(), next, "dark").layers.map((l) => l.id);
+    expect(ids.indexOf("reach-lines-selected")).toBeLessThan(ids.indexOf("place_city"));
+    expect(ids.indexOf("all-stations")).toBeGreaterThan(ids.indexOf("place_city"));
   });
 });
