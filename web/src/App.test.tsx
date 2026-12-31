@@ -270,6 +270,19 @@ it("opens a shared bus trip with the switch still off", async () => {
   expect(window.location.search).toBe(link);
 });
 
+it("waits for the train stations when the bus stops arrive first", async () => {
+  useBuses();
+  let deliver = (_: { stations: Station[] }) => {};
+  api.getStations.mockReturnValue(new Promise((resolve) => { deliver = resolve; }));
+  window.history.replaceState(null, "", "/?from=Berlin&to=Paris&trains=1&bus=1");
+  render(<App />);
+  await flush();
+  expect(window.location.search).toContain("from=Berlin"); // not given up yet
+  await act(async () => deliver({ stations }));
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "par"]);
+});
+
 it("starts from a bus stop, and walks back to a train trip", async () => {
   useBuses();
   window.history.replaceState(null, "", "/?from=Paris&trains=1");

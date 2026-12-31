@@ -288,7 +288,8 @@ export default function App() {
   }, [stations, stationsById, cityGroups, small, smallStations, setSmallStations, bus, busOn,
     setBusOn, loadReach, clearSelection]);
 
-  const dataReady = stations.length > 0 && citiesLoaded && (!smallStations || regional !== null)
+  // mainStations: bus or small stations alone can arrive first (browser cache).
+  const dataReady = mainStations.length > 0 && citiesLoaded && (!smallStations || regional !== null)
     && (!busOn || busFile !== null);
   useEffect(() => {
     if (!dataReady) return;

@@ -258,7 +258,7 @@ def test_bus_api_404_when_absent_and_precompressed_when_present(tmp_path):
         gz = bus_client.get(url, headers={"Accept-Encoding": "gzip"})
         assert gz.status_code == 200
         assert gz.headers.get("content-encoding") == "gzip"
-        assert gz.headers.get("cache-control") == "public, max-age=21600"
+        assert gz.headers.get("cache-control") == "public, no-cache"
         assert gz.content == on_disk
 
         plain = bus_client.get(url, headers={"Accept-Encoding": "identity"})

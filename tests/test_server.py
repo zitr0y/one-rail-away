@@ -131,7 +131,7 @@ def test_content_encoding_reflects_accept_encoding(client, url):
 @pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/reach/1111111"])
 def test_cache_control_header_present(client, url):
     r = client.get(url)
-    assert r.headers.get("cache-control") == "public, max-age=21600"
+    assert r.headers.get("cache-control") == "public, no-cache"
 
 
 @pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/reach/1111111"])

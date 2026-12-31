@@ -14,9 +14,9 @@ from starlette.responses import FileResponse, RedirectResponse, Response
 
 from server.booking import booking_config, booking_partner, booking_prefix, booking_target
 
-# 6h: data only changes at the Monday 04:30 cron, but a modest max-age keeps
-# a botched deploy recoverable without waiting out a long cache lifetime.
-CACHE_CONTROL = "public, max-age=21600"
+# Browsers ask every time and get a 304 while the ETag matches: station ids change with
+# each weekly refresh, so an old file next to a new one would point at missing stations.
+CACHE_CONTROL = "public, no-cache"
 
 # Headers a 304 should carry, mirroring starlette.staticfiles.NotModifiedResponse
 # (representation metadata only - no Content-Encoding/Content-Length, there's no body).
