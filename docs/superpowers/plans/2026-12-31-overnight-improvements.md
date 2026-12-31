@@ -1,7 +1,7 @@
 # Overnight improvement run (2026-12-31)
 
 **Goal:** fix real bugs, make failures visible, polish the UI and make the project harder to break when data or code changes.
-**Branch:** `overnight-2026-12-31`. Nothing is pushed or deployed; `main` stays untouched until Aaron reviews.
+**Branch:** `overnight-2026-12-31`. Aaron allowed deploying to the VPS overnight (nobody uses the site): merge to `main`, push and deploy tested batches.
 
 ## Design
 
@@ -18,7 +18,7 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 
 | # | Task | Files | Status |
 |---|------|-------|--------|
-| 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py` | running (Opus) |
+| 1 | Merge duplicate hub stations across feeds (AP) | `pipeline/merge.py` | merged |
 | 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | tests, `.github/`, `scripts/` | merged |
 | 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | running (Opus) |
 | 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | running (Opus) |
@@ -28,10 +28,11 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | after 3 |
 | 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
-| 11 | Backend audit fixes | tbd | audit running |
+| 11 | Backend audit fixes | `pipeline/`, `server/app.py` | running (Opus) |
 
 Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default behind a setting; real-track geometry
 stays out (it did not work well), fewer stops per line is the way to calmer lines.
+The station circles look cheap, worst when zoomed out with many on screen: task 6 redesigns them.
 
 ## Worker rules
 
@@ -45,3 +46,4 @@ stays out (it did not work well), fewer stops per line is the way to calmer line
 
 ## Results
 
+- Task 1: local data 2608 -> 2548 stations, cross-feed pairs under 400 m 67 -> 3; all 60 merges read by hand, none wrong.
