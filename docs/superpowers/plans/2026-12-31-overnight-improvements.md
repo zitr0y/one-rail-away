@@ -22,13 +22,14 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 2 | Tests without live ids (AD), CI workflow, stricter publish check (AC) | tests, `.github/`, `scripts/` | merged |
 | 3 | Web audit fixes: crashes, silent errors, stale selections, keyboard, mobile sheet | `web/src/App.tsx`, `lib/`, planner, `Map.tsx` | merged |
 | 4 | Header train drives across the page on click (W), better favicon, bus mascot SVG | `components/Header.tsx`, assets, `public/` | merged |
-| 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | running (Gemini) |
+| 5 | Regional trains: size and feasibility for small German stations (AR) | research doc only | merged: full routing doesn't fit, one feeder hop does |
 | 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | running (Opus) |
-| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | running (Opus) |
-| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | running with 7 |
+| 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | merged |
+| 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | merged |
 | 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
 | 11 | Backend audit fixes | `pipeline/`, `server/app.py` | running (Opus) |
+| 12 | Small German stations through one regional feeder hop, behind the small stations switch (option D of the study) | pipeline, server, web | after 6, 7, 11 |
 
 Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default behind a setting; real-track geometry
 stays out (it did not work well), fewer stops per line is the way to calmer lines.
@@ -59,3 +60,7 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
 
 - Task 1: local data 2608 -> 2548 stations, cross-feed pairs under 400 m 67 -> 3; all 60 merges read by hand, none wrong.
 - Task 3: 15 of 15 audit findings confirmed and fixed; web tests 259 -> 281 (with task 4).
+- Fresh feeds, first build: ÖBB and SBB links still pointed at the 2026 timetable (ended mid December), so both were sampled on other
+  days than the rest of Europe and had no connections to it. 2027 files checked with our filters: SBB 1480 trains on a Tuesday (2026: 1481),
+  ÖBB 496 (2026: 547 on a holiday). The same date gap reordered the feeds in the merge and left about 15 duplicate stations.
+  Both go to task 11; no deploy before a clean build.

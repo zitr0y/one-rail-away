@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { keyNav } from "../lib/keynav";
 import type { FieldOption } from "../lib/planner";
 
@@ -34,7 +34,7 @@ export default function StationField(
 
   // When the parent supplies a new selected value (e.g. filled by a map click),
   // drop back to the chip display.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setEditing(false);
     setQ("");
   }, [value]);
@@ -65,22 +65,23 @@ export default function StationField(
     };
   }, [q, editing, search]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!autoEdit || disabled) return;
     setEditing(true);
     setQ("");
-    setResults([]);
-    requestAnimationFrame(() => inputRef.current?.focus());
     onAutoEditDone?.();
   }, [autoEdit, disabled, onAutoEditDone]);
+
+  // Focus within the tap itself: iOS opens the keyboard only then.
+  useLayoutEffect(() => {
+    if (editing) inputRef.current?.focus({ preventScroll: true });
+  }, [editing]);
 
   function beginEdit() {
     if (disabled) return;
     onFocusField();
     setEditing(true);
     setQ("");
-    setResults([]);
-    requestAnimationFrame(() => inputRef.current?.focus());
   }
 
   function pick(option: FieldOption) {

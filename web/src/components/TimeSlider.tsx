@@ -23,15 +23,20 @@ export default function TimeSlider(props: {
   value: number; theme: Theme; onChange: (v: number) => void;
 }) {
   const atMax = props.value >= TIME_MAX;
-  const label = atMax ? "max" : `≤ ${Math.round(props.value / 60)} h`;
+  const label = atMax ? "any" : `up to ${Math.round(props.value / 60)} h`;
   return (
     <label className="time-slider">
-      Max travel time: <strong>{label}</strong>
+      <span>Travel time: <strong>{label}</strong></span>
       <input type="range" aria-valuetext={label} min={MIN} max={TIME_MAX} step={60}
              value={Math.min(props.value, TIME_MAX)}
              onChange={(e) => props.onChange(Number(e.target.value))}
              style={{ background: gradient(BUCKET_COLORS[props.theme]) }} />
-      <span className="time-scale" aria-hidden="true"><span>1 h</span><span>max</span></span>
+      <span className="time-scale" aria-hidden="true">
+        <span>1 h</span>
+        {BOUNDS.map((m) => <span key={m} style={{ left: `${pct(m)}%` }}>{m / 60} h</span>)}
+        <span>any</span>
+      </span>
+      <span className="time-legend">Lines and dots on the map use these colours.</span>
     </label>
   );
 }

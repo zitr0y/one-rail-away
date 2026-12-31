@@ -1,0 +1,63 @@
+// Shareable links: ?from=Berlin+Hbf&to=Paris+Est&trains=2&hours=8
+// Stations are written by NAME: feed ids change with every data refresh.
+import { TIME_MAX } from "../components/TimeSlider";
+import { initialMaxTrains, type MaxTrains } from "./geojson";
+import { cityLabel, norm, type FieldOption } from "./planner";
+import type { CityGroups, Station } from "./types";
+
+export interface Trip {
+  from: string | null; // station name, or "Berlin (All stations)"
+  to: string | null;
+  maxTrains: MaxTrains;
+  maxMinutes: number; // TIME_MAX = no limit
+}
+
+export function readTrip(search: string, hostname: string): Trip {
+  const params = new URLSearchParams(search);
+  const minutes = Number(params.get("hours")) * 60;
+  return {
+    from: params.get("from"),
+    to: params.get("to"),
+    maxTrains: initialMaxTrains(search, hostname),
+    maxMinutes: Number.isInteger(minutes / 60) && minutes >= 60 && minutes < TIME_MAX
+      ? minutes : TIME_MAX,
+  };
+}
+
+/** The query string for a trip ("" for the plain start page). Unrelated
+ *  parameters already in `search` are kept. */
+export function writeTrip(search: string, hostname: string, trip: Trip): string {
+  const params = new URLSearchParams(search);
+  const showTrains = trip.from || trip.maxTrains !== initialMaxTrains("", hostname);
+  const values = {
+    from: trip.from,
+    to: trip.to,
+    trains: showTrains ? String(trip.maxTrains) : null,
+    hours: trip.maxMinutes < TIME_MAX ? String(trip.maxMinutes / 60) : null,
+  };
+  for (const [key, value] of Object.entries(values)) {
+    params.delete(key); // re-added at the end, so the order is always the same
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query && `?${query}`;
+}
+
+/** The station with this name. A few names occur twice: the busier one wins. */
+export function findStation(name: string, stations: Station[]): Station | undefined {
+  return stations
+    .filter((s) => norm(s.name) === norm(name))
+    .sort((a, b) => Number(b.has_reach) - Number(a.has_reach) || (b.n_dest ?? 0) - (a.n_dest ?? 0))[0];
+}
+
+/** The From choice (city or station) with this name. */
+export function findOrigin(
+  name: string, stations: Station[], cityGroups: CityGroups,
+): FieldOption | undefined {
+  const city = Object.keys(cityGroups).find((c) => norm(cityLabel(c)) === norm(name));
+  if (city) {
+    return { kind: "city", city, memberIds: cityGroups[city], label: cityLabel(city), group: "", disabled: false };
+  }
+  const station = findStation(name, stations);
+  return station && { kind: "station", station, group: "", disabled: false };
+}
