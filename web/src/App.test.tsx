@@ -231,6 +231,9 @@ const useBuses = () => {
   });
   api.getBusReach.mockReset().mockResolvedValue(busReach("par", "bus:x"));
 };
+const rememberFlixBus = () => vi.stubGlobal("localStorage", {
+  getItem: (key: string) => key === "ose-flixbus" ? "1" : null, setItem: () => {},
+});
 const flixBus = () => screen.getByRole("switch", { name: "FlixBus" });
 
 it("loads buses only with the switch on, and keeps the train trip first", async () => {
@@ -262,7 +265,7 @@ it("loads buses only with the switch on, and keeps the train trip first", async 
 
 it("opens a shared bus trip with the switch still off", async () => {
   useBuses();
-  const link = "?from=Berlin&to=Dorf+%28Markt%29&trains=1&bus=1";
+  const link = "?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&bus=1";
   window.history.replaceState(null, "", `/${link}`);
   render(<App />);
   await flush();
@@ -298,7 +301,7 @@ it("starts from a bus stop, and walks back to a train trip", async () => {
   await click("bus:zob");
   expect(map.reach?.destinations.map((d) => d.id)).toContain("bus:x");
   expect(api.getReach).not.toHaveBeenCalledWith("bus:zob");
-  expect(window.location.search).toBe("?from=Berlin+ZOB&trains=1&bus=1");
+  expect(window.location.search).toBe("?from=Berlin+ZOB+%28FlixBus%29&trains=1&bus=1");
   fireEvent.click(flixBus());
   await flush();
   expect(map.reach).toBeNull();
@@ -325,4 +328,80 @@ it("still shows the trains when the bus routes fail to load", async () => {
   await click("ber");
   expect(map.reach?.destinations.map((d) => d.id)).toEqual(["par", "lon"]);
   expect(screen.getByRole("status").textContent).toContain("Couldn’t load the FlixBus routes");
+});
+
+const setSlider = (hours: number) =>
+  fireEvent.change(screen.getByRole("slider"), { target: { value: String(hours * 60) } });
+
+it("tells a bus stop from the train station with the same name in links", async () => {
+  useBuses();
+  api.getBusStations.mockResolvedValue({
+    stations: [{ ...station("bus:zob", "Berlin"), n_dest: 400 }, station("bus:x", "Paris")], shared_ids: [], walks: [],
+  });
+  rememberFlixBus();
+  window.history.replaceState(null, "", "/?from=Berlin&to=Paris&trains=1");
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "par"]);
+  expect(window.location.search).toBe("?from=Berlin&to=Paris&trains=1");
+  cleanup();
+
+  const link = "?from=Berlin+%28FlixBus%29&to=Paris+%28FlixBus%29&trains=1&bus=1";
+  window.history.replaceState(null, "", `/${link}`);
+  render(<App />);
+  await flush();
+  expect([map.reach?.origin, map.selectedDest]).toEqual(["bus:zob", "bus:x"]);
+  expect(window.location.search).toBe(link);
+});
+
+it("raises the stop filter for a train picked in the search, but not for a bus clicked on the map", async () => {
+  useBuses();
+  const reach = reachFrom("ber");
+  reach.destinations[0].journeys[0].trains = 2;
+  api.getReach.mockResolvedValue(reach);
+  render(<App />);
+  await flush();
+  fireEvent.click(flixBus());
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  expect([map.selectedDest, map.maxTrains]).toEqual(["par", 1]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear To" }));
+  const to = screen.getByRole("combobox", { name: "To" });
+  fireEvent.focus(to);
+  fireEvent.change(to, { target: { value: "Paris" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Paris/ }));
+  await flush();
+  expect([map.selectedDest, map.maxTrains]).toEqual(["par", 2]);
+});
+
+it("keeps a bus trip's link a bus link when the filters hide the trip", async () => {
+  useBuses();
+  window.history.replaceState(null, "", "/?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&bus=1");
+  render(<App />);
+  await flush();
+  setSlider(4);
+  await flush();
+  expect(window.location.search).toBe("?from=Berlin&to=Dorf+%28Markt%29+%28FlixBus%29&trains=1&hours=4&bus=1");
+});
+
+it("keeps a start picked while the bus stops were still loading", async () => {
+  useBuses();
+  const file = await api.getBusStations();
+  let deliver = (_: unknown) => {};
+  api.getBusStations.mockReturnValue(new Promise((resolve) => { deliver = resolve; }));
+  rememberFlixBus();
+  render(<App />);
+  await flush();
+  await click("ber");
+  let arrive = (_: ReachFile) => {};
+  api.getReach.mockImplementation((id: string) => id === "par"
+    ? new Promise((resolve) => { arrive = resolve; }) : Promise.resolve(reachFrom(id)));
+  fireEvent.click(screen.getByRole("button", { name: "Berlin" })); // the next map click fills From
+  await click("par");
+  await act(async () => deliver(file));
+  await act(async () => arrive(reachFrom("par")));
+  await flush();
+  expect(map.reach?.origin).toBe("par");
 });

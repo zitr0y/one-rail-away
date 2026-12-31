@@ -4,11 +4,15 @@ import type { CityGroups, ReachFile, Station } from "./types";
 import { CITY_EXONYMS, type CityLookup } from "./cities";
 import { journeysWithin } from "./geojson";
 
+// Letters NFKD leaves whole, so "bialystok" finds "Białystok".
+const FOLD: Record<string, string> = { ł: "l", ø: "o", đ: "d", æ: "ae", œ: "oe", ß: "ss" };
+
 /** Fold diacritics + lowercase so "zur" matches "Zürich", "munch" → "München".
- *  Mirrors the server's NFKD-to-base-letter folding (ö→o, not ö→oe). */
+ *  Same as normalize() in server/app.py (ö→o, not ö→oe). */
 export function norm(s: string): string {
-  // ̀-ͯ = combining diacritical marks left after NFD decomposition.
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  // \u0300-\u036f = combining diacritical marks left after NFKD decomposition.
+  return s.toLowerCase().replace(/[łøđæœß]/g, (letter) => FOLD[letter])
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 export type DestGroup =
