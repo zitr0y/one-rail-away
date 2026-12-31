@@ -3,6 +3,7 @@ from pathlib import Path
 
 from pipeline.cities import load_cities, load_transfers
 from pipeline.models import Station
+from pipeline.names import clean_name
 
 
 def _station(sid: str, name: str) -> Station:
@@ -132,6 +133,14 @@ def test_shipped_transfer_config_matches_approved_appendix_verbatim():
     ).read_text(encoding="utf-8")
     approved = spec.split("```toml\n", 1)[1].split("\n```", 1)[0]
     shipped = repo.joinpath("cities.toml").read_text(encoding="utf-8")
+    # The appendix has the feeds' raw names, cities.toml the cleaned display names.
+    for raw, clean in [
+        ("Paris Gare de Lyon Hall 1 - 2", "Paris Gare de Lyon"),
+        ("Paris Montparnasse Hall 1 - 2", "Paris Montparnasse"),
+        ("MILANO PORTA GARIBALDI", "Milano Porta Garibaldi"),
+    ]:
+        assert clean_name(raw) == clean
+        approved = approved.replace(raw, clean)
     assert approved in shipped
 
 
@@ -157,22 +166,22 @@ def test_rome_city_group_resolves():
     cities_path = Path(__file__).parent.parent / "cities.toml"
     assert cities_path.exists()
 
-    # Case A: all stations exist (should resolve all 4 to the Roma group)
+    # Case A: an unmerged ÖBB duplicate shares the display name and joins the group
     stations_all = [
-        _station("roma-t", "ROMA TERMINI"),
-        _station("roma-tib", "ROMA TIBURTINA"),
-        _station("roma-o", "ROMA OSTIENSE"),
-        _station("roma-obb", "Roma, Stazione di Roma Tiburtina"),
+        _station("roma-t", "Roma Termini"),
+        _station("roma-tib", "Roma Tiburtina"),
+        _station("roma-o", "Roma Ostiense"),
+        _station("roma-obb", "Roma Tiburtina"),
     ]
     groups, warnings = load_cities(cities_path, stations_all)
-    assert groups["Roma"] == ["roma-t", "roma-tib", "roma-o", "roma-obb"]
+    assert groups["Roma"] == ["roma-t", "roma-tib", "roma-obb", "roma-o"]
 
     # Case B: only ÖBB leak duplicate station exists (fewer than 2 matched,
     # should skip Roma group with warning)
     stations_partial = [
-        _station("roma-obb", "Roma, Stazione di Roma Tiburtina"),
+        _station("roma-obb", "Roma Tiburtina"),
     ]
     groups, warnings = load_cities(cities_path, stations_partial)
     assert "Roma" not in groups
-    assert any("ROMA TERMINI" in warning for warning in warnings)
+    assert any("Roma Termini" in warning for warning in warnings)
     assert any("Roma" in warning and "<2 stations" in warning for warning in warnings)
