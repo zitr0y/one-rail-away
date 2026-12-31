@@ -9,7 +9,7 @@ const bins = (fill: Record<number, number> = {}): number[] =>
   Array.from({ length: 24 }, (_, hour) => fill[hour] ?? 0);
 
 describe("histogramRows", () => {
-  it("buckets 24 hour bins into morning/afternoon/evening per sorted date", () => {
+  it("buckets 24 hour bins into morning/afternoon/evening per weekday, Monday first", () => {
     const rows = histogramRows({
       "2026-07-21": bins({ 6: 2, 13: 1, 20: 3 }), // a Tuesday
       "2026-07-20": bins({ 0: 1, 11: 1 }),        // a Monday
@@ -17,6 +17,13 @@ describe("histogramRows", () => {
     expect(rows.map((row) => row.weekday)).toEqual(["Mon", "Tue"]);
     expect(rows[0].dayparts).toEqual([2, 0, 0]);
     expect(rows[1].dayparts).toEqual([2, 1, 3]);
+  });
+
+  it("adds up equal weekdays, because feeds are sampled in different weeks", () => {
+    const rows = histogramRows({
+      "2026-12-13": bins({ 8: 1 }), "2026-12-28": bins({ 8: 2 }), "2027-01-03": bins({ 9: 4 }),
+    })!;
+    expect(rows.map((row) => [row.weekday, row.dayparts[0]])).toEqual([["Mon", 2], ["Sun", 5]]);
   });
 
   it("rejects missing, empty, wrong-length, and negative histograms", () => {
@@ -87,19 +94,19 @@ describe("FrequencyHeatStrip", () => {
     expect(legend.querySelectorAll(".frequency-heat-swatch")).toHaveLength(5);
     const counts = [...legend.querySelectorAll(".frequency-heat-legend-count")].map((el) => el.textContent);
     expect(counts).toEqual(["0", "4"]);
-    expect(legend.textContent).toContain("direct trains / daypart");
+    expect(legend.textContent).toContain("direct trains");
   });
 
   it("names what it counts after the trains filter", () => {
     const { container } = render(<FrequencyHeatStrip rows={rows} maxTrains={2} />);
     const cells = [...container.querySelectorAll(".frequency-heat-cell")];
-    expect(cells[0].getAttribute("title")).toBe("Mon morning: 4 connections (≤1 change)");
+    expect(cells[0].getAttribute("title")).toBe("Mon morning: 4 connections (up to 1 change)");
     expect(container.querySelector(".frequency-heat-legend")!.textContent)
-      .toContain("connections (≤1 change) / daypart");
+      .toContain("connections (up to 1 change)");
     cleanup();
     const three = render(<FrequencyHeatStrip rows={rows} maxTrains={3} />).container;
     expect(three.querySelector(".frequency-heat-legend")!.textContent)
-      .toContain("connections (≤2 changes) / daypart");
+      .toContain("connections (up to 2 changes)");
   });
 
   it("is a plain display, not a toggle button", () => {
@@ -112,6 +119,6 @@ describe("FrequencyHeatStrip", () => {
   it("keeps the sampling note beneath the strip", () => {
     const { container } = renderStrip();
     expect(container.querySelector(".frequency-heat-note")!.textContent)
-      .toBe("Sampled timetable evidence, not a promise.");
+      .toBe("From one sample week. Check times before booking.");
   });
 });

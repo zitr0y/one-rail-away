@@ -7,11 +7,11 @@ const DAYPARTS = [
   { name: "afternoon", label: "Afternoon", start: 12, end: 18 },
   { name: "evening", label: "Evening", start: 18, end: 24 },
 ] as const;
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const COUNTED: Record<MaxTrains, string> = {
   1: "direct trains",
-  2: "connections (≤1 change)",
-  3: "connections (≤2 changes)",
+  2: "connections (up to 1 change)",
+  3: "connections (up to 2 changes)",
 };
 
 /** The histogram for a trains filter: the highest tier present at or below it. */
@@ -26,22 +26,28 @@ export function histogramForTrains(
 }
 
 export interface HistogramRow {
-  date: string;
   weekday: string;
   dayparts: number[];
 }
 
+/** One row per weekday. Every feed is sampled for one week of its own, so the
+ *  dates can span several weeks: adding up equal weekdays gives a full week. */
 export function histogramRows(histogram: HourlyHistogram | undefined): HistogramRow[] | null {
   if (!histogram) return null;
-  const entries = Object.entries(histogram).sort(([left], [right]) => left.localeCompare(right));
+  const entries = Object.entries(histogram);
   if (!entries.length || entries.some(([, bins]) => !Array.isArray(bins) || bins.length !== 24
     || bins.some((count) => !Number.isFinite(count) || count < 0))) return null;
-  return entries.map(([date, bins]) => ({
-    date,
-    weekday: WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()],
-    dayparts: DAYPARTS.map(({ start, end }) => bins.slice(start, end)
-      .reduce((total, count) => total + count, 0)),
-  }));
+  return WEEKDAYS.flatMap((weekday, index) => {
+    const days = entries
+      .filter(([date]) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 === index)
+      .map(([, bins]) => bins);
+    if (!days.length) return [];
+    return [{
+      weekday,
+      dayparts: DAYPARTS.map(({ start, end }) => days.flatMap((bins) => bins.slice(start, end))
+        .reduce((total, count) => total + count, 0)),
+    }];
+  });
 }
 
 /** Faint daypart glyphs: sunrise, sun, crescent moon. Stroke follows text color. */
@@ -98,12 +104,13 @@ export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
   const maximum = Math.max(...rows.flatMap((row) => row.dayparts));
   return (
     <>
+      <h3>How often it runs</h3>
       <div className="frequency-heat-strip">
         <span className="frequency-heat-grid"
               style={{ "--heat-days": rows.length } as CSSProperties}>
           <span className="frequency-heat-corner" aria-hidden="true" />
           {rows.map((row) => (
-            <span className="frequency-heat-day" key={row.date}>{row.weekday}</span>
+            <span className="frequency-heat-day" key={row.weekday}>{row.weekday}</span>
           ))}
           {DAYPARTS.map((daypart, index) => (
             <Fragment key={daypart.name}>
@@ -117,7 +124,7 @@ export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
                 const level = count === 0 ? 0 : Math.max(1, Math.ceil(count / maximum * 4));
                 const detail = `${row.weekday} ${daypart.name}: ${count} ${counted}`;
                 return <span className={`frequency-heat-cell frequency-heat-level-${level}`}
-                             title={detail} role="img" aria-label={detail} key={row.date} />;
+                             title={detail} role="img" aria-label={detail} key={row.weekday} />;
               })}
             </Fragment>
           ))}
@@ -129,10 +136,10 @@ export default function FrequencyHeatStrip({ rows, maxTrains }: Props) {
                   aria-hidden="true" key={level} />
           ))}
           <span className="frequency-heat-legend-count">{maximum}</span>
-          <span className="frequency-heat-legend-caption">{counted} / daypart</span>
+          <span className="frequency-heat-legend-caption">{counted}</span>
         </span>
       </div>
-      <p className="frequency-heat-note">Sampled timetable evidence, not a promise.</p>
+      <p className="frequency-heat-note">From one sample week. Check times before booking.</p>
     </>
   );
 }
