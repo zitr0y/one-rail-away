@@ -241,3 +241,9 @@
 "sncb@Lille Flandres (FR)" = "sncf@Lille Flandres"
 "sncb@Tourcoing (FR)" = "sncf@Tourcoing"
 "czptt@Ostrava uhelné nádraží" = "db_fern@Ostrava hl.n."
+
+# The same station listed twice (2026-12-31): Rejseplanen puts Praha hl.n. 2.4 km off, Trenitalia
+# puts the two Austrian ones 400 to 500 m off.
+"rejseplanen:000005457076" = "db_fern@Praha hl.n."
+"trenitalia:IT::ScheduledStopPoint:railTRENITALIA:810003171" = "db_fern@Graz Hbf"
+"trenitalia:IT::ScheduledStopPoint:railTRENITALIA:810003126" = "db_fern@Wiener Neustadt Hbf"
