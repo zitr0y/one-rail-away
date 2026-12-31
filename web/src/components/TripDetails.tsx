@@ -101,9 +101,12 @@ export default function TripDetails(
       <div className="booking-date-picker">
         <input ref={dateInputRef} className="booking-date-native" type="date"
                value={bookingDate} min={today} tabIndex={-1}
-               aria-label="Travel date" onChange={(event) => setBookingDate(event.target.value)} />
+               aria-label="Travel date" onChange={(event) => {
+                 const date = event.target.value; // "" when the picker's Clear is used
+                 if (date) setBookingDate(date < today ? today : date);
+               }} />
         <button type="button" className="booking-date-step" aria-label="Previous day"
-                disabled={bookingDate === today}
+                disabled={bookingDate <= today}
                 onClick={() => setBookingDate(shiftDate(bookingDate, -1))}>‹</button>
         <button type="button" className="booking-date-current" onClick={openCalendar}
                 aria-label={`Choose travel date, ${friendlyDateLabel(bookingDate, today)}`}>

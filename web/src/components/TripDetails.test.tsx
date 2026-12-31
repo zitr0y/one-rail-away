@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TripDetails from "./TripDetails";
 import { frequencyLabel, transferModeIcon } from "./TripDetails";
@@ -56,6 +57,18 @@ describe("TripDetails booking date", () => {
     expect(container.querySelector<HTMLAnchorElement>("a.book")!.getAttribute("href"))
       .toBe("/api/book?from=A&to=B&date=2026-07-14");
     act(() => root.unmount());
+  });
+
+  it("keeps the date when the picker is cleared and clamps past dates to today", () => {
+    render(<TripDetails origin={origin} destination={destination} dest={dest}
+                        maxTrains={2} stationsById={stationsById} />);
+    const input = screen.getByLabelText<HTMLInputElement>("Travel date");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("2026-07-13");
+    fireEvent.change(input, { target: { value: "2026-07-01" } });
+    expect(input.value).toBe("2026-07-12");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Previous day" }).disabled).toBe(true);
+    cleanup();
   });
 
   it("does not render a date input without an eligible journey", () => {
