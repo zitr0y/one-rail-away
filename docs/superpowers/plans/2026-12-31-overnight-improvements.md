@@ -26,10 +26,10 @@ Live site: 2567 stations, 137 pairs closer than 400 m, most of them the same sta
 | 6 | Map look: small stations hidden by default with a setting, simpler lines between big stations (AI), clearer colours and legend | `Map.tsx`, `lib/dots.ts`, `lib/smoothPaths.ts` | merged |
 | 7 | Newcomer pass: intro hint, labels, wording, page description, "timetables as of", data credit (BC) | planner, About, `index.html` | merged |
 | 8 | Shareable URLs by station name | `App.tsx`, `lib/urlState.ts` | merged |
-| 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | after 1 and 6 |
+| 9 | FlixBus as an optional layer with its own mascot (K, AS) | pipeline, server, web | backend running (Gemini), web after 12 |
 | 10 | Booking partners: Omio / Rail Europe instead of Trainline (S) | `server/app.py`, research doc | after backend audit |
-| 11 | Backend audit fixes | `pipeline/`, `server/app.py` | running (Opus) |
-| 12 | Small German stations through one regional feeder hop, behind the small stations switch (option D of the study) | pipeline, server, web | after 6, 7, 11 |
+| 11 | Backend audit fixes | `pipeline/`, `server/app.py` | merged |
+| 12 | Small German stations through one regional feeder hop, behind the small stations switch (option D of the study) | pipeline, server, web | running (Opus) |
 
 Decided by Aaron 2026-12-31: FlixBus goes in; small stations are off by default behind a setting; real-track geometry
 stays out (it did not work well), fewer stops per line is the way to calmer lines.
@@ -66,3 +66,4 @@ container capped at 2.5 GB and takes about 65 minutes; one data set is 3.2 GB an
   Both go to task 11; no deploy before a clean build.
 - Task 6: dots shown at the start view 2040 -> 481, Berlin with one change 1063 -> 304; map settled 1.8 -> 1.7 s.
 - White strip under the map in headless screenshots: capture artefact, the canvas itself is drawn to the last row.
+- Task 11: all backend findings handled, 369 Python tests; compute worker memory about 1250 -> 605 MB, about a third faster (20 origins, noisy machine).
