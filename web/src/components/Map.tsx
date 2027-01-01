@@ -30,12 +30,16 @@ import {
   starSizeExpression,
   drawStarIcon,
   drawChangeIcon,
+  drawStationIcon,
+  stationIconSizeExpression,
+  MAIN_STATION_ROUTES,
 } from "../lib/dots";
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { distanceKm } from "../lib/smoothPaths";
 import { journeyPaths, tripStops, type TripLeg } from "../lib/trip";
 import { styleUrl } from "../lib/mapstyle";
 import { bundledLookupFor } from "../lib/bundle";
+import { contains, reachInBox, withMargin, type Box } from "../lib/closeLines";
 import { biggestNetwork, knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, HubLink, ReachFile, Station } from "../lib/types";
@@ -150,11 +154,13 @@ export default function MapView(props: Props) {
     hubs.forEach((id) => result.delete(id));
     return result;
   }, [stations, hubs]);
-  // Lines never lead to the small stations: thousands of them would bury the map.
+  // From afar the lines skip the small stations. Close up they run through every stop, in
+  // `area`, the surroundings of the screen.
+  const [area, setArea] = useState<Box | null>(null);
   const local = useMemo<HiddenStations>(
     () => new Map(stations.filter((s) => s.local).map((s) => [s.id, null])), [stations]);
   const lineHidden = useMemo<HiddenStations>(
-    () => (close ? local : new Map([...hiddenFromAfar, ...local])), [close, hiddenFromAfar, local]);
+    () => new Map([...hiddenFromAfar, ...local]), [hiddenFromAfar, local]);
   const hidden = close ? NONE_HIDDEN : hiddenFromAfar;
   const stationsById = useMemo(
     () => new Map(withOverviewZoom(stations, hiddenFromAfar, hubs).map((s) => [s.id, s])),
@@ -171,10 +177,14 @@ export default function MapView(props: Props) {
       .map((d) => (d.bus ? { ...d, bus: undefined } : d)),
   }, [reach]);
   const overview = useMemo(
-    () => mainReach && overviewReach(mainReach, lineHidden, stationsById),
-    [mainReach, lineHidden, stationsById]);
+    () => mainReach && !area ? overviewReach(mainReach, lineHidden, stationsById) : null,
+    [mainReach, area, lineHidden, stationsById]);
+  const closeUp = useMemo(
+    () => mainReach && area ? reachInBox(mainReach, area, stationsById, maxTrains) : null,
+    [mainReach, area, stationsById, maxTrains]);
+  const lines = overview ?? closeUp;
   const overviewGeometry = useMemo(
-    () => overview && bundledLookupFor(overview, stationsById), [overview, stationsById]);
+    () => lines && bundledLookupFor(lines, stationsById), [lines, stationsById]);
   // The bus network is drawn the same way, from its own reach. Zoomed in it gets
   // all its stops, but the lines stay bundled: they would bury the trains.
   const busReach = useMemo(() => reach?.bus ? {
@@ -206,14 +216,14 @@ export default function MapView(props: Props) {
   }, [reach, selectedDest, byBus, maxTrains, maxMinutes]);
   const journey = trip?.j ?? null;
   // The chosen journey with all its real stops, in the shapes of the lines on the map.
-  const lines = trip?.d.mode === "bus" ? busOverview : overview;
+  const tripLines = trip?.d.mode === "bus" ? busOverview : lines;
   const journeyGeometry = useMemo(
-    () => lines && trip && bundledLookupFor(
-      { ...lines, destinations: [...lines.destinations, trip.d] }, stationsById),
-    [lines, trip, stationsById]);
+    () => tripLines && trip && bundledLookupFor(
+      { ...tripLines, destinations: [...tripLines.destinations, trip.d] }, stationsById),
+    [tripLines, trip, stationsById]);
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const latest = {
-    stationsById, hidden, overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
+    stationsById, hidden, lines, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
     trip, journeyStops, journeyGeometry, tracks,
   };
   const view = useRef(latest);
@@ -235,7 +245,18 @@ export default function MapView(props: Props) {
       compact: true,
       customAttribution: '<a href="/legal.html">Legal</a> · <a href="/privacy.html">Privacy</a>',
     }));
-    m.on("zoom", () => setClose(m.getZoom() >= CLOSE_ZOOM));
+    m.on("zoom", () => {
+      setClose(m.getZoom() >= CLOSE_ZOOM);
+      if (m.getZoom() < CLOSE_ZOOM) setArea(null);
+    });
+    m.on("moveend", () => {
+      if (m.getZoom() < CLOSE_ZOOM) return;
+      const b = m.getBounds();
+      const screen = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+      // Far closer than before: less to draw than the old area holds.
+      const fits = (old: Box) => contains(old, screen) && old.east - old.west < 8 * (screen.east - screen.west);
+      setArea((old) => (old && fits(old) ? old : withMargin(screen)));
+    });
     // Not "load": that waits for every tile, and the tracks should show before.
     let started = false; // a change of theme loads a style again
     m.on("style.load", () => {
@@ -354,7 +375,21 @@ export default function MapView(props: Props) {
       m.on("styleimagemissing", (e) => {
         if (e.id === "star-icon") m.addImage(e.id, drawStarIcon(44), { pixelRatio: 2 });
         if (e.id === "change-icon") m.addImage(e.id, drawChangeIcon(44), { pixelRatio: 2 });
+        if (e.id === "station-icon") m.addImage(e.id, drawStationIcon(44), { pixelRatio: 2 });
       });
+      // Close up, a train sits in the dots of the main stations; the dot's colour stays
+      // visible around it.
+      m.addImage("station-icon", drawStationIcon(44), { pixelRatio: 2 });
+      for (const source of ["all-stations", "reach-dots"]) {
+        m.addLayer({
+          id: `main-${source}`, type: "symbol", source, minzoom: CLOSE_ZOOM,
+          filter: [">=", ["get", "n_routes"], MAIN_STATION_ROUTES],
+          layout: {
+            "icon-image": "station-icon", "icon-size": stationIconSizeExpression(),
+            "icon-allow-overlap": true, "icon-ignore-placement": true,
+          },
+        });
+      }
       m.addImage("star-icon", drawStarIcon(44), { pixelRatio: 2 });
       m.addLayer({
         id: "capital-stars", type: "symbol", source: "capitals",
@@ -406,7 +441,12 @@ export default function MapView(props: Props) {
             2.5, 9, 4, ["case", ["get", "major"], 12, 11], 9, ["case", ["get", "major"], 17, 14],
           ],
           "text-anchor": "left", // always right of the dot
-          "text-offset": ["case", ["get", "numbered"], ["literal", [1.25, 0]], ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
+          "text-offset": ["step", ["zoom"],
+            ["case", ["get", "numbered"], ["literal", [1.25, 0]],
+              ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
+            // Close up the dots are bigger, most of all those of main stations.
+            CLOSE_ZOOM, ["case", ["get", "numbered"], ["literal", [1.25, 0]],
+              ["get", "main"], ["literal", [1.1, 0]], ["literal", [0.8, 0]]]],
           "text-justify": "left",
           "text-max-width": 12,
           "text-padding": NAME_SPACE_PX,
@@ -617,9 +657,9 @@ export default function MapView(props: Props) {
     if (!m) return;
     const { reach, maxTrains, maxMinutes } = propsRef.current;
     const {
-      stationsById, overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
+      stationsById, lines, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
     } = view.current;
-    const trains = overview ? shown(overview, maxTrains, maxMinutes) : [];
+    const trains = lines ? shown(lines, maxTrains, maxMinutes) : [];
     const buses = busOverview
       ? shown(busOverview, maxTrains, maxMinutes).filter(({ d }) => busPlaces.has(d.id)) : [];
     (m.getSource("reach-segments") as maplibregl.GeoJSONSource).setData({
@@ -642,7 +682,7 @@ export default function MapView(props: Props) {
   }
 
   useEffect(syncData, [
-    overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
+    lines, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
     props.maxTrains, props.maxMinutes,
   ]);
 
@@ -743,6 +783,7 @@ export default function MapView(props: Props) {
           // Where names compete for room, big cities go first.
           importance: (tripIds.has(s.id) ? 1000 : 0) + routes + (s.hub ? 100 : 0) + (s.is_capital ? 40 : 0),
           major: s.hub ?? false, numbered: tripIds.has(s.id),
+          main: (s.n_routes ?? 0) >= MAIN_STATION_ROUTES,
           min_zoom: journeyStops || s.id === reach?.origin || tripIds.has(s.id) ? 0 : nameZoom(s),
         },
       })),
@@ -845,6 +886,10 @@ export default function MapView(props: Props) {
       m.setPaintProperty(
         "reach-dots", property, stationOpacityExpression(selectedStationIds, 1.0) as never);
     }
+    m.setPaintProperty("main-all-stations", "icon-opacity", stationOpacityExpression(
+      selectedStationIds ?? (reach && [reach.origin]), reach ? 1 : normalOpacity, normalOpacity) as never);
+    m.setPaintProperty("main-reach-dots", "icon-opacity",
+      stationOpacityExpression(selectedStationIds, 1.0) as never);
     // capital-stars is the topmost layer, but a 0.4-faded star still loses
     // visually to the full-opacity reach-dot beneath it — so during reach view
     // only UNREACHABLE capitals fade; reachable ones stay lit and cover their dot.

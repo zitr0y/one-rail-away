@@ -29,6 +29,9 @@ const sources = new Map<string, { setData: ReturnType<typeof vi.fn> }>();
 vi.mock("maplibre-gl", () => {
   class FakeMap {
     getZoom() { return mockZoom.value; }
+    getBounds() {
+      return { getWest: () => 7, getEast: () => 13, getSouth: () => 49, getNorth: () => 51, contains: () => true };
+    }
     on(event: string, a: unknown, b?: unknown) {
       if (typeof a === "function") handlers[event] = a as () => void;
       else if (typeof b === "function") handlers[`${event}:${a as string}`] = b as () => void;
@@ -177,6 +180,7 @@ describe("MapView station sources", () => {
     mockZoom.value = 7;
     act(() => handlers["zoom"]());
     expect(ids("reach-dots")).toEqual(["small", "far"]);
+    act(() => handlers["moveend"]());
     expect(ids("reach-segments")).toHaveLength(2);
     mockZoom.value = 4.5;
     act(() => root.unmount());
