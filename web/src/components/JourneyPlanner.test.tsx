@@ -7,7 +7,8 @@ import { buildCityLookup } from "../lib/cities";
 import type { SheetState } from "../lib/mobileLayout";
 
 vi.mock("../lib/api", () => ({
-  api: { searchStations: vi.fn(), getConfig: vi.fn(() => Promise.resolve({ affiliate_links: false })) },
+  api: { searchStations: vi.fn(), getConfig: vi.fn(() => Promise.resolve({ affiliate_links: false })),
+    getDetails: vi.fn(() => new Promise(() => {})) },
 }));
 
 const setPointerCapture = vi.fn();
@@ -41,7 +42,7 @@ function Harness({
   const [sheetState, setSheetState] = useState(initialSheetState);
   return (
     <JourneyPlanner
-      reach={selected ? { origin: "A", computed_at: "", sample_date: "", destinations: [dest] } : null}
+      reach={selected ? { origin: "A", destinations: [dest] } : null}
       stationsById={stationsById} cities={buildCityLookup({})} cityGroups={{}}
       origin={selected ? origin : undefined}
       destination={selected ? destination : undefined}

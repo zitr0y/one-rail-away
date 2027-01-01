@@ -13,7 +13,7 @@ const journey = (...legs: JourneyLeg[]): Journey =>
 
 /** One destination per journey list — enough shape for the geometry code. */
 const reachOf = (...journeyLists: Journey[][]): ReachFile => ({
-  origin: "A", computed_at: "", sample_date: "2026-07-14",
+  origin: "A", 
   destinations: journeyLists.map((journeys, i) => ({
     id: `dest${i}`, direct_per_day: 1, journeys,
   })),

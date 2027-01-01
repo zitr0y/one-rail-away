@@ -11,7 +11,7 @@ vi.mock("./components/Map", () => ({
 }));
 const api = vi.hoisted(() => ({
   getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(), getFeeders: vi.fn(),
-  getBusStations: vi.fn(), getBusReach: vi.fn(),
+  getBusStations: vi.fn(), getBusReach: vi.fn(), getDetails: vi.fn(),
 }));
 vi.mock("./lib/api", async (original) => ({ ...(await original<object>()), api }));
 
@@ -23,7 +23,7 @@ const stations = [
   station("ber", "Berlin"), station("par", "Paris"), station("lon", "London", false),
 ];
 const reachFrom = (origin: string): ReachFile => ({
-  origin, computed_at: "", sample_date: "",
+  origin, 
   destinations: stations.filter((s) => s.id !== origin).map((s) => ({
     id: s.id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 300, legs: [
       { train: "T", dep: "", arr: "", from: origin, to: s.id, via: [] },
@@ -50,6 +50,7 @@ beforeEach(async () => {
   api.getFeeders.mockReset().mockResolvedValue({ hubs: [], lines: [], stations: [] });
   api.getCities.mockResolvedValue({});
   api.getConfig.mockResolvedValue({ affiliate_links: false });
+  api.getDetails.mockReturnValue(new Promise(() => {}));
   api.getReach.mockReset().mockImplementation(async (id: string) => reachFrom(id));
 });
 afterEach(() => {
@@ -212,7 +213,7 @@ it("keeps working without the regional stations", async () => {
 });
 
 const busReach = (...ids: string[]): ReachFile => ({
-  origin: "bus:zob", computed_at: "", sample_date: "",
+  origin: "bus:zob", 
   destinations: ids.map((id) => ({
     id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 400, legs: [
       { train: "FlixBus 1", dep: "", arr: "", from: "bus:zob", to: id, via: [], mode: "bus" },

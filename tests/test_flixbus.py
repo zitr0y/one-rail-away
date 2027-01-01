@@ -237,7 +237,7 @@ def test_bus_api_404_when_absent_and_precompressed_when_present(tmp_path):
         )
     client = TestClient(create_app(out_dir))
     assert client.get("/api/stations").status_code == 200
-    assert client.get("/api/reach/1111111").status_code == 200
+    assert client.get("/api/journeys/1111111").status_code == 200
     assert client.get("/api/bus/stations").status_code == 404
     assert client.get("/api/bus/reach/1111111").status_code == 404
 

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from server.app import EXONYMS, normalize
+from tests.fixtures import read_reach
 
 GRAPH = Path("data/graph")
 OUT = Path("data/out")
@@ -130,10 +131,9 @@ def test_exonym_targets_exist():
 def test_berlin_praha_direct_reach():
     berlin = _find_station(*BERLIN)["id"]
     praha = _find_station(*PRAHA)["id"]
-    reach_path = OUT / f"reach_{berlin}.json"
-    if not reach_path.exists():
-        pytest.skip("no Berlin reach file")
-    reach = json.loads(reach_path.read_text(encoding="utf-8"))
+    if not (OUT / "timetable.bin").exists():
+        pytest.skip("no timetable")
+    reach = read_reach(OUT, berlin)
     dest = next(d for d in reach["destinations"] if d["id"] == praha)
     # journeys are ascending in train count; EC Berlin->Praha is direct, ~4h15
     assert dest["journeys"][0]["trains"] == 1
@@ -144,10 +144,9 @@ def test_berlin_praha_direct_reach():
 def test_wien_budapest_direct_reach():
     wien = _find_station(*WIEN)["id"]
     budapest = _find_station(*BUDAPEST_KELETI)["id"]
-    reach_path = OUT / f"reach_{wien}.json"
-    if not reach_path.exists():
-        pytest.skip("no Wien reach file")
-    reach = json.loads(reach_path.read_text(encoding="utf-8"))
+    if not (OUT / "timetable.bin").exists():
+        pytest.skip("no timetable")
+    reach = read_reach(OUT, wien)
     dest = next(d for d in reach["destinations"] if d["id"] == budapest)
     # direct railjet Wien->Budapest is ~2h40; pre-fix this showed 2 trains / 219 min
     assert dest["journeys"][0]["trains"] == 1

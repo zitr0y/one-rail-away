@@ -3,7 +3,7 @@ import { unionReach } from "./cityunion";
 import type { ReachFile } from "./types";
 
 const reach = (origin: string, destinations: ReachFile["destinations"]): ReachFile => ({
-  origin, computed_at: "2026-07-13", sample_date: "2026-07-14", destinations,
+  origin, destinations,
 });
 const journey = (trains: number, duration_min: number) => ({ trains, duration_min, legs: [] });
 
@@ -31,7 +31,7 @@ describe("unionReach", () => {
 
   it("returns an empty reach for no member reaches", () => {
     expect(unionReach([])).toEqual({
-      origin: "", computed_at: "", sample_date: "", destinations: [],
+      origin: "", destinations: [],
     });
   });
 });

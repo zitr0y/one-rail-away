@@ -1,6 +1,7 @@
 import contextlib
 import json
 import os
+import shutil
 from datetime import date
 
 import pytest
@@ -46,10 +47,38 @@ def test_stations_endpoint(client):
     assert "is_capital" in alpha
 
 
-def test_reach_endpoint(client):
-    r = client.get("/api/reach/1111111")
-    assert r.status_code == 200 and r.json()["origin"] == "1111111"
-    assert client.get("/api/reach/9999999").status_code == 404
+def test_journeys_name_stations_by_their_position_in_the_station_list(client):
+    listed = client.get("/api/stations").json()
+    answer = client.get("/api/journeys/1111111").json()
+    assert answer["version"] == listed["version"]
+    assert listed["stations"][answer["origin"]]["id"] == "1111111"
+    reached = {listed["stations"][row[0]]["id"] for row in answer["to"]}
+    assert reached == {"2222222", "3333333", "4444444"}
+    assert client.get("/api/journeys/9999999").status_code == 404
+
+
+def test_journey_details(client):
+    details = client.get("/api/journeys/1111111/2222222").json()
+    assert details["direct_per_day"] == 2  # IC 100 and IC 101
+    assert details["frequency"]["direct_trips"] >= 2
+    assert set(details["histogram_by_trains"]) >= {"1"}
+    assert client.get("/api/journeys/1111111/9999999").status_code == 404
+
+
+def test_journeys_follow_the_switch_to_a_new_data_set(client, tmp_path):
+    for slot in ("a", "b"):
+        shutil.copytree(client.data_dir, tmp_path / slot)
+    timetable = (tmp_path / "b" / "timetable.bin").read_bytes()
+    old = client.get("/api/journeys/1111111").json()["version"]
+    new = old[:-2] + ("1Z" if old[-2] != "1" else "2Z")
+    (tmp_path / "b" / "timetable.bin").write_bytes(timetable.replace(old.encode(), new.encode()))
+    (tmp_path / "out").symlink_to("a")
+    both = TestClient(create_app(tmp_path / "out"))
+    first = both.get("/api/journeys/1111111")
+    (tmp_path / "next").symlink_to("b")
+    (tmp_path / "next").replace(tmp_path / "out")
+    second = both.get("/api/journeys/1111111", headers={"If-None-Match": first.headers["etag"]})
+    assert (first.json()["version"], second.json()["version"]) == (old, new)
 
 
 def test_meta_and_503(client, tmp_path):
@@ -110,14 +139,7 @@ def test_artifact_body_is_byte_identical_to_disk(client, url, filename):
     assert client.get(url, headers={"Accept-Encoding": "identity"}).content == on_disk
 
 
-def test_reach_body_is_byte_identical_to_disk(client):
-    on_disk = (client.data_dir / "reach_1111111.json").read_bytes()
-    assert client.get("/api/reach/1111111").content == on_disk
-    identity = client.get("/api/reach/1111111", headers={"Accept-Encoding": "identity"})
-    assert identity.content == on_disk
-
-
-@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/reach/1111111"])
+@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/journeys/1111111"])
 def test_content_encoding_reflects_accept_encoding(client, url):
     r = client.get(url, headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200
@@ -128,13 +150,13 @@ def test_content_encoding_reflects_accept_encoding(client, url):
     assert "content-encoding" not in r.headers
 
 
-@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/reach/1111111"])
+@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/journeys/1111111"])
 def test_cache_control_header_present(client, url):
     r = client.get(url)
     assert r.headers.get("cache-control") == "public, no-cache"
 
 
-@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/reach/1111111"])
+@pytest.mark.parametrize("url", [*ARTIFACT_ENDPOINTS, "/api/journeys/1111111"])
 def test_conditional_request_returns_304(client, url):
     first = client.get(url)
     assert first.status_code == 200
@@ -144,8 +166,9 @@ def test_conditional_request_returns_304(client, url):
     assert second.status_code == 304
     assert second.content == b""
 
-    third = client.get(url, headers={"If-Modified-Since": first.headers["last-modified"]})
-    assert third.status_code == 304
+    if "last-modified" in first.headers:
+        third = client.get(url, headers={"If-Modified-Since": first.headers["last-modified"]})
+        assert third.status_code == 304
 
 
 def test_missing_gzip_sibling_is_a_loud_500_not_a_silent_fallback(tmp_path):
@@ -173,43 +196,24 @@ def test_stale_gzip_sibling_is_a_loud_500(tmp_path):
     assert client.get("/api/coverage", headers={"Accept-Encoding": "identity"}).status_code == 200
 
 
-def test_stations_and_search_mtime_cache_invalidation(tmp_path):
-    stations = [
-        {"id": "1", "name": "Alpha", "lat": 0, "lon": 0, "country": "AA"},
-        {"id": "2", "name": "Beta", "lat": 0, "lon": 0, "country": "AA"},
-    ]
-    (tmp_path / "stations.json").write_text(json.dumps({"stations": stations}))
-    (tmp_path / "reach_1.json").write_text("{}")
+def test_stations_and_search_notice_a_new_station_list(tmp_path):
+    def write(names, mtime):
+        (tmp_path / "stations.json").write_text(json.dumps({"stations": [
+            {"id": n, "name": n, "lat": 0, "lon": 0, "country": "AA", "has_reach": n != "Beta"}
+            for n in names]}))
+        os.utime(tmp_path / "stations.json", (mtime, mtime))
+
     client = TestClient(create_app(tmp_path))
 
-    first = client.get("/api/stations").json()["stations"]
-    assert {s["id"] for s in first} == {"1", "2"}
-    assert next(s for s in first if s["id"] == "1")["has_reach"] is True
-    assert next(s for s in first if s["id"] == "2")["has_reach"] is False
-    assert client.get("/api/stations/search", params={"q": "gam"}).json()["stations"] == []
+    def search(q):
+        found = client.get("/api/stations/search", params={"q": q}).json()["stations"]
+        return [s["id"] for s in found]
 
-    # Rewrite stations.json (adds "Gamma") and touch its mtime forward so the
-    # in-process cache is invalidated; also add reach files for "2" and "3" so
-    # both become searchable, which requires the reach-id cache (keyed on the
-    # containing directory's mtime) to notice too.
-    stations.append({"id": "3", "name": "Gamma", "lat": 0, "lon": 0, "country": "AA"})
-    (tmp_path / "stations.json").write_text(json.dumps({"stations": stations}))
-    newer = (tmp_path / "stations.json").stat().st_mtime + 5
-    os.utime(tmp_path / "stations.json", (newer, newer))
-    (tmp_path / "reach_2.json").write_text("{}")
-    (tmp_path / "reach_3.json").write_text("{}")
-    # Force the containing directory's mtime forward explicitly rather than
-    # relying on filesystem mtime resolution to have ticked between the two
-    # writes above (coarse on some filesystems, e.g. 1s on overlayfs).
-    dir_newer = tmp_path.stat().st_mtime + 5
-    os.utime(tmp_path, (dir_newer, dir_newer))
-
-    second = client.get("/api/stations").json()["stations"]
-    assert {s["id"] for s in second} == {"1", "2", "3"}
-    assert next(s for s in second if s["id"] == "2")["has_reach"] is True
-
-    search_hit = client.get("/api/stations/search", params={"q": "gam"}).json()["stations"]
-    assert [s["id"] for s in search_hit] == ["3"]
+    write(["Alpha", "Beta"], 1000)
+    assert [s["id"] for s in client.get("/api/stations").json()["stations"]] == ["Alpha", "Beta"]
+    assert (search("alp"), search("bet"), search("gam")) == (["Alpha"], [], [])
+    write(["Alpha", "Beta", "Gamma"], 2000)
+    assert search("gam") == ["Gamma"]
 
 
 @pytest.fixture
@@ -307,7 +311,7 @@ def test_book_rejects_disallowed_prefix_host(client, monkeypatch):
 
 def test_overlong_input_is_rejected(client):
     long = "a" * 300
-    assert client.get(f"/api/reach/{long}").status_code == 404
+    assert client.get(f"/api/journeys/{long}").status_code == 404
     assert client.get("/api/book", params={"from": long}).status_code == 422
     assert client.get("/api/stations/search", params={"q": long}).status_code == 422
 
@@ -315,7 +319,7 @@ def test_overlong_input_is_rejected(client):
 @pytest.mark.parametrize(("accept", "encoding"), [
     ("gzip;q=0", None), ("br, gzip; q=0.0, *", None), ("GZIP", "gzip"), ("gzip;q=0.5", "gzip"),
 ])
-@pytest.mark.parametrize("url", ["/api/reach/1111111", "/api/coverage"])
+@pytest.mark.parametrize("url", ["/api/journeys/1111111", "/api/coverage"])
 def test_accept_encoding_variants(client, url, accept, encoding):
     response = client.get(url, headers={"Accept-Encoding": accept})
     assert response.status_code == 200

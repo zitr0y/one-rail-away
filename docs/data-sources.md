@@ -52,7 +52,7 @@ switch; buses are never mixed with trains in one journey.
 | **Natural Earth II** shaded relief raster (served by OpenFreeMap) | Terrain shading | Public domain |
 | **Trainline EU stations** (`github.com/trainline-eu/stations`, `stations.csv`) | Mapping our stations to Trainline ids for the Book button (`trainline_ids.json`) | ODbL 1.0 — attribution in the map credits |
 
-Everything in `data/out/` (`stations.json`, `reach_*.json`, `cities.json`,
+Everything in `data/out/` (`stations.json`, `timetable.bin`, `cities.json`,
 `coverage.json`) is **derived by our own pipeline**, not ingested.
 
 ## Wanted — not obtained

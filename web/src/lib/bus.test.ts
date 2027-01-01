@@ -19,7 +19,7 @@ const dest = (id: string, trains: number, duration_min: number, from: string): D
   journeys: [{ trains, duration_min, legs: [{ train: "T", dep: "", arr: "", from, to: id }] }],
 });
 const reach = (origin: string, ...destinations: Destination[]): ReachFile =>
-  ({ origin, computed_at: "", sample_date: "", destinations });
+  ({ origin, destinations });
 
 const trains = reach("A", dest("C", 2, 200, "A"));
 const starts = busStarts(["A"], bus);

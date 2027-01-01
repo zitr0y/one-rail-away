@@ -50,12 +50,9 @@ export function bestWays(ways: Way[]): Way[] {
 function destination(id: string, ways: Way[]): Destination | null {
   const kept = bestWays(ways);
   if (kept.length === 0) return null;
-  // How often the long-distance part runs. Its direct trains are not direct trains to here.
-  const frequency = kept[kept.length - 1].via?.frequency;
-  return {
-    id, direct_per_day: 0, journeys: kept.map((w) => w.journey),
-    ...(frequency && { frequency: { ...frequency, direct_days: 0, direct_trips: 0 } }),
-  };
+  // As often as the long-distance part. Its direct trains are not direct trains to here.
+  const limited = kept[kept.length - 1].via?.limited;
+  return { id, direct_per_day: 0, journeys: kept.map((w) => w.journey), ...(limited && { limited }) };
 }
 
 /** Everywhere a small station gets to, from the reach files of its hubs. */

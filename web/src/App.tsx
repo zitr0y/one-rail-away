@@ -55,7 +55,7 @@ async function fetchCityReach(
 async function fetchReach(station: Station, bus: BusFile | null): Promise<ReachFile> {
   if (!station.small) {
     const trains = station.only_bus
-      ? { origin: station.id, computed_at: "", sample_date: "", destinations: [] }
+      ? { origin: station.id, destinations: [] }
       : await api.getReach(station.id);
     return addBus(trains, [station.id], bus);
   }

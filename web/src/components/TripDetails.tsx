@@ -1,16 +1,17 @@
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import { bookingEnds, bookingLink, localDate } from "../lib/booking";
 import { bestTrip, type MaxTrains, type ShownEntry } from "../lib/geojson";
 import { changesLabel, durationLabel } from "../lib/planner";
 import { journeyStart } from "../lib/trip";
-import type { Destination, Station } from "../lib/types";
+import type { Destination, JourneyDetails, Station } from "../lib/types";
 import { useSiteConfig } from "../lib/useSiteConfig";
 import DatePicker from "./DatePicker";
 import JourneyLegs from "./JourneyLegs";
 import FrequencyHeatStrip, { histogramForTrains, histogramRows } from "./FrequencyHeatStrip";
 
 export function frequencyLabel(dest: Destination): string {
-  const f = dest.frequency;
-  if (!f) return `${dest.direct_per_day}× per day`;
+  const f = dest.frequency!;
   const availability = f.availability === "coverage_limited"
     ? `limited feed coverage · route found on ${f.available_days}/${f.sample_days} covered dates`
     : f.availability === "year_round"
@@ -24,6 +25,21 @@ export function frequencyLabel(dest: Destination): string {
     return `${f.direct_per_active_day} direct ${vehicles} per day · ${availability}`;
   }
   return `about ${f.weekly_direct_estimate ?? 0} direct ${vehicles} per week · ${availability}`;
+}
+
+/** How often the trains of a journey run. Null while loading and where it is not known. */
+function useDetails(from: string, to: string, wanted: boolean): JourneyDetails | null {
+  const [loaded, setLoaded] = useState<{ key: string; details: JourneyDetails } | null>(null);
+  const key = `${from}>${to}`;
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    api.getDetails(from, to)
+      .then((details) => { if (live) setLoaded({ key: `${from}>${to}`, details }); })
+      .catch((error) => console.error(error)); // the journey is complete without it
+    return () => { live = false; };
+  }, [from, to, wanted]);
+  return loaded?.key === key ? loaded.details : null;
 }
 
 interface Props {
@@ -45,17 +61,20 @@ export default function TripDetails(
 ) {
   const siteConfig = useSiteConfig();
   const trip = bestTrip(dest, maxTrains, maxMinutes, byBus);
+  // A city origin covers several stations: name the one this journey leaves from.
+  const start = (trip && journeyStart(trip.j, stationsById)) ?? origin;
+  const byTrainOnly = trip !== null && trip.d.mode !== "bus" && !start.small && !destination.small;
+  const details = useDetails(start.id, trip?.d.id ?? "", byTrainOnly);
   if (!trip) return <p className="hint">No trip within your limits. Allow more changes or a longer travel time.</p>;
   const journey = trip.j;
   const isBus = trip.d.mode === "bus";
-  const rows = histogramRows(histogramForTrains(trip.d.histogram_by_trains, maxTrains));
+  const runs: Destination = { ...trip.d, ...details };
+  const rows = histogramRows(histogramForTrains(runs.histogram_by_trains, maxTrains));
   const byTrain = bestTrip({ ...dest, bus: undefined }, maxTrains, maxMinutes);
-  // A city origin covers several stations: name the one this journey leaves from.
-  const start = journeyStart(journey, stationsById) ?? origin;
   // Trainline doesn't know every small station; then book the long-distance part.
   const { bookFrom, bookTo } = bookingEnds(journey, start, destination, stationsById);
   const estimated = !isBus && (start.small || destination.small);
-  const frequency = !rows && (trip.d.frequency || !estimated) ? frequencyLabel(trip.d) : null;
+  const frequency = !rows && runs.frequency ? frequencyLabel(runs) : null;
   return (
     <div className="trip-details">
       <h2>{start.name} → {destination.name}</h2>

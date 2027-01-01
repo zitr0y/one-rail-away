@@ -22,3 +22,4 @@ data/out/
 .superpowers/
 .playwright-mcp/
 data/osm/
+server/librouter.so

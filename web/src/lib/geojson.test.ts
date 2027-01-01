@@ -12,7 +12,7 @@ const S = (id: string, lon: number): Station =>
 const stationsById = new Map(["A", "B", "C", "D"].map((id, i) => [id, S(id, 8 + i)]));
 
 const reach: ReachFile = {
-  origin: "A", computed_at: "", sample_date: "2026-07-14",
+  origin: "A", 
   destinations: [
     { id: "C", direct_per_day: 1, journeys: [
       { trains: 1, duration_min: 120, legs: [{ train: "IC 100", dep: "08:00", arr: "10:00", from: "A", to: "C", via: ["B"] }] } ] },
@@ -131,7 +131,7 @@ describe("linesGeoJSON per-leg splitting", () => {
     ["C", { id: "C", name: "C", lat: 48, lon: 3.3, country: "XX", has_reach: true }],
   ]);
   const hairpinReach: ReachFile = {
-    origin: "A", computed_at: "", sample_date: "2026-07-14",
+    origin: "A", 
     destinations: [
       { id: "C", direct_per_day: 0, journeys: [
         { trains: 2, duration_min: 300, legs: [
@@ -167,7 +167,7 @@ describe("linesGeoJSON per-leg splitting", () => {
 
   it("journeys sharing a trunk produce identical trunk coordinates (backlog X)", () => {
     const splayReach: ReachFile = {
-      origin: "A", computed_at: "", sample_date: "2026-07-14",
+      origin: "A", 
       destinations: [
         { id: "B", direct_per_day: 4, journeys: [
           { trains: 1, duration_min: 20, legs: [
@@ -265,7 +265,7 @@ describe("journeyLegPaths", () => {
 
   it("is exactly the geometry linesGeoJSON renders", () => {
     const reachData = {
-      origin: "a", computed_at: "", sample_date: "",
+      origin: "a", 
       destinations: [{ id: "c", direct_per_day: 0, journeys: [journey] }],
     };
     const line = linesGeoJSON(reachData, stations, 3, 1440, null).features[0];

@@ -22,7 +22,7 @@ function isBetter(candidate: Destination, current: Destination): boolean {
 /** Union member reaches, retaining the best route per destination station. */
 export function unionReach(reaches: ReachFile[]): ReachFile {
   if (reaches.length === 0) {
-    return { origin: "", computed_at: "", sample_date: "", destinations: [] };
+    return { origin: "", destinations: [] };
   }
 
   const destinations = new Map<string, Destination>();

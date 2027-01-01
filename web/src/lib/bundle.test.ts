@@ -11,7 +11,7 @@ const byId = new Map([
 ].map((s) => [s.id, s]));
 /** One direct train per list of stops. */
 const reach = (...trains: string[][]): ReachFile => ({
-  origin: "O", computed_at: "", sample_date: "",
+  origin: "O", 
   destinations: trains.map((stops) => ({
     id: stops.at(-1)!, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 60, legs: [
       { train: "", dep: "", arr: "", from: stops[0], via: stops.slice(1, -1), to: stops.at(-1)! },

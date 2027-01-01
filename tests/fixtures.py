@@ -17,11 +17,14 @@ Verified timetable truths (sample date 2026-07-14, a Tuesday; 10-min minimum tra
 - Nothing reaches Alpha from Delta (no return trips exist).
 """
 
+import gzip
 import io
+import json
 import zipfile
 from pathlib import Path
 
 from pipeline.config import FeedConfig
+from server.router import Timetable
 
 CAL = (
     "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
@@ -104,3 +107,39 @@ def make_fixture_feeds(dir: Path) -> dict[str, FeedConfig]:
             uic_regex="(\\d{7})",
         ),
     }
+
+
+def read_reach(out_dir, station_id) -> dict:
+    """What the website knows about a start: the compact answer unpacked, with the details."""
+    stations = json.loads((out_dir / "stations.json").read_text())["stations"]
+    ids = [s["id"] for s in stations]
+    answer = Timetable(out_dir / "timetable.bin").answer(ids.index(station_id))
+    packed = json.loads(gzip.decompress(answer.gzipped))
+    legs = [
+        {"train": train, "dep": dep, "arr": arr, "from": ids[stops[0]], "to": ids[stops[-1]],
+         "via": [ids[i] for i in stops[1:-1]]}
+        for train, dep, arr, *stops in packed["legs"]
+    ]
+
+    def journey(row):
+        minutes, *numbers = row
+        parts = []
+        for n in numbers:
+            if n >= 0:
+                parts.append(legs[n])
+            else:
+                to, walk, mode = packed["walks"][-1 - n]
+                parts.append({"type": "transfer", "mode": mode, "minutes": walk,
+                              "from_id": parts[-1]["to"], "to_id": ids[to]})
+        return {"trains": sum("train" in p for p in parts), "duration_min": minutes, "legs": parts}
+
+    destinations = []
+    for station, per_day, limited, *journeys in packed["to"]:
+        details = answer.details(station)
+        assert details["direct_per_day"] == per_day
+        assert (details["frequency"]["availability"] == "limited") == bool(limited)
+        if details["histogram_by_trains"] is None:
+            del details["histogram_by_trains"]
+        destinations.append(
+            {"id": ids[station], "journeys": [journey(j) for j in journeys], **details})
+    return {"origin": ids[packed["origin"]], "destinations": destinations}

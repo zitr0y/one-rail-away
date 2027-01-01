@@ -122,7 +122,7 @@ describe("MapView station sources", () => {
   });
 
   it("hides the tracks while a station is picked", () => {
-    const root = renderMap({ reach: { origin: "A", computed_at: "", sample_date: "", destinations: [] } });
+    const root = renderMap({ reach: { origin: "A", destinations: [] } });
     act(() => handlers.load());
     expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("hub-rails", "visibility", "none");
     act(() => root.render(<MapView {...baseProps} reach={null} />));
@@ -153,7 +153,7 @@ describe("MapView station sources", () => {
     const station = (id: string, lon: number, n_routes: number) =>
       ({ id, name: id, lat: 50, lon, country: "DE", has_reach: true, n_routes });
     const line = [station("hub", 8, 50), station("small", 8.2, 1), station("far", 12, 30)];
-    const reach = { origin: "hub", computed_at: "", sample_date: "", destinations: ["small", "far"]
+    const reach = { origin: "hub", destinations: ["small", "far"]
       .map((to) => ({ id: to, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 60, legs: [
         { train: "", dep: "", arr: "", from: "hub", to, via: to === "far" ? ["small"] : [] },
       ] }] })) };
@@ -194,7 +194,7 @@ describe("MapView station sources", () => {
   it("dims other lines only while the selected journey is within the time limit", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true })); // reduced motion: no rider animation
     const leg = { train: "ICE", dep: "", arr: "", from: "A", to: "B" }; // no via
-    const reach = { origin: "A", computed_at: "", sample_date: "", destinations: [
+    const reach = { origin: "A", destinations: [
       { id: "B", direct_per_day: 1, journeys: [{ trains: 1, duration_min: 360, legs: [leg] }] },
     ] };
     const lastPaint = (layer: string) =>

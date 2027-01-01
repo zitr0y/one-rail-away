@@ -64,7 +64,7 @@ it("draws a journey from its first to its last stop", () => {
 it("joins two journeys when the stop between them goes, also at another station of the city", () => {
   const [a, b, c, c2] = [station("a", 8), station("b", 9), station("c", 10), station("c2", 10.01)];
   const byId = new Map([a, b, c, c2].map((s) => [s.id, s]));
-  const reach = { origin: "a", computed_at: "", sample_date: "", destinations: [
+  const reach = { origin: "a", destinations: [
     { id: "b", direct_per_day: 1, journeys: [journey(1, "a", "b")] },
     { id: "c2", direct_per_day: 1, journeys: [journey(2, "a", "c2")] },
   ] };

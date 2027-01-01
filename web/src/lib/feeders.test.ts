@@ -16,7 +16,7 @@ const to = (id: string, ...journeys: [trains: number, minutes: number][]): Desti
   })),
 });
 const reach = (origin: string, ...destinations: Destination[]): ReachFile =>
-  ({ origin, computed_at: "", sample_date: "", destinations });
+  ({ origin, destinations });
 const times = (r: ReachFile, id: string) =>
   r.destinations.find((d) => d.id === id)?.journeys.map((j) => [j.trains, j.duration_min]);
 

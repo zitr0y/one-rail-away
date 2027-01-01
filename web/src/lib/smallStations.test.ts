@@ -32,7 +32,7 @@ describe("overviewReach", () => {
     train: "", dep: "", arr: "", from: stops[0], via: stops.slice(1, -1), to: stops.at(-1)!,
   });
   const reach = (...journeys: ReturnType<typeof leg>[][]): ReachFile => ({
-    origin: "A", computed_at: "", sample_date: "",
+    origin: "A", 
     destinations: journeys.map((legs) => ({
       id: legs.at(-1)!.to, direct_per_day: 1, journeys: [{ trains: legs.length, duration_min: 60, legs }],
     })),

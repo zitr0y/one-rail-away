@@ -36,7 +36,7 @@ export function journeysWithin(d: Destination, maxMinutes: number): Journey[] {
  *  value), so anything but the honest "limited" signal renders solid. */
 export function frequencyClass(d: Destination): "frequent" | "infrequent" | "bus" {
   if (d.mode === "bus") return "bus";
-  return d.frequency?.availability === "limited" ? "infrequent" : "frequent";
+  return d.limited || d.frequency?.availability === "limited" ? "infrequent" : "frequent";
 }
 
 export function timeBucket(min: number): 0 | 1 | 2 | 3 {

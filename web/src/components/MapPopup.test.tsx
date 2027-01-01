@@ -17,8 +17,7 @@ const choices: StationChoice[] = [
 
 const mockReach: ReachFile = {
   origin: "berlin-hbf",
-  computed_at: "",
-  sample_date: "",
+
   destinations: [
     {
       id: "paris-nord",

@@ -25,7 +25,7 @@ esac
 
 LOG=/home/aaron/logs/trains-pipeline.log
 DATA=/home/aaron/docker/trains-data
-MIN_REACH_FILES=100   # sanity floor: refuse to publish an obviously broken run
+MIN_STARTS=100   # sanity floor: refuse to publish an obviously broken run
 
 mkdir -p /home/aaron/logs
 [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 5000000 ] && mv "$LOG" "$LOG.1"
@@ -73,15 +73,19 @@ case "$STAGE" in
 esac || { echo "ABORT: pipeline container failed (stage $STAGE). Keeping $active live."; exit 1; }
 
 test -s "$DATA/$next/stations.json" || { echo "ABORT: no stations.json"; exit 1; }
-n=$(find "$DATA/$next" -maxdepth 1 -name "reach_*.json" | wc -l)
-if [ "$n" -lt "$MIN_REACH_FILES" ]; then
-  echo "ABORT: only $n reach files (floor $MIN_REACH_FILES). Keeping $active live."
+test -s "$DATA/$next/timetable.bin" || { echo "ABORT: no timetable.bin"; exit 1; }
+starts() {  # stations with at least one journey
+  python3 -c 'import json, sys; print(sum(s["has_reach"] for s in json.load(open(sys.argv[1]))["stations"]))' "$1/stations.json"
+}
+n=$(starts "$DATA/$next")
+if [ "$n" -lt "$MIN_STARTS" ]; then
+  echo "ABORT: only $n stations with journeys (floor $MIN_STARTS). Keeping $active live."
   exit 1
 fi
 # A feed that silently vanished shrinks the set; ALLOW_SHRINK=1 publishes anyway.
-live=$(find "$DATA/$active/" -maxdepth 1 -name "reach_*.json" 2>/dev/null | wc -l || true)
+live=$(starts "$DATA/$active" 2>/dev/null || echo 0)
 if [ "$((n * 100))" -lt "$((live * 80))" ] && [ "${ALLOW_SHRINK:-0}" != 1 ]; then
-  echo "ABORT: $n reach files, live has $live (under 80%). Keeping $active live. ALLOW_SHRINK=1 overrides."
+  echo "ABORT: $n stations with journeys, live has $live (under 80%). Keeping $active live. ALLOW_SHRINK=1 overrides."
   exit 1
 fi
 
@@ -100,5 +104,5 @@ PY
 ln -sfnT "$next" "$DATA/out.tmp"
 mv -fT "$DATA/out.tmp" "$DATA/out"
 
-echo "PUBLISHED: out -> $next  ($n reach files)"
+echo "PUBLISHED: out -> $next  ($n stations with journeys)"
 echo "=== pipeline run finished OK $(date -Is) ==="

@@ -1,4 +1,7 @@
-import type { HubLink, BusFile, CityGroups, CoverageCollection, FeederFile, ReachFile, Station } from "./types";
+import { unpackReach, type CompactReach } from "./journeys";
+import type {
+  HubLink, BusFile, CityGroups, CoverageCollection, FeederFile, JourneyDetails, ReachFile, Station,
+} from "./types";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -13,11 +16,36 @@ async function get<T>(path: string): Promise<T> {
 // the same rejection forever.
 const reachCache = new Map<string, Promise<ReachFile>>();
 
-function getReachCached(id: string, base = "/api/reach"): Promise<ReachFile> {
-  const path = `${base}/${encodeURIComponent(id)}`;
+interface StationList { version: string; stations: Station[] }
+let stationList: Promise<StationList> | null = null;
+
+function getStations(): Promise<StationList> {
+  stationList = get<StationList>("/api/stations");
+  stationList.catch(() => { stationList = null; });
+  return stationList;
+}
+
+const RELOADED_FOR = "ose-reloaded-for";
+
+async function getTrains(id: string): Promise<ReachFile> {
+  const [answer, list] = await Promise.all([
+    get<CompactReach>(`/api/journeys/${encodeURIComponent(id)}`), stationList ?? getStations()]);
+  if (answer.version !== list.version) {
+    // A new timetable went live while this page was open: its stations are numbered anew.
+    if (sessionStorage.getItem(RELOADED_FOR) !== answer.version) {
+      sessionStorage.setItem(RELOADED_FOR, answer.version);
+      window.location.reload();
+    }
+    throw new Error("the timetable was just updated");
+  }
+  return unpackReach(answer, list.stations.map((s) => s.id));
+}
+
+function getReachCached(id: string, load: (id: string) => Promise<ReachFile>, kind: string): Promise<ReachFile> {
+  const path = `${kind}/${id}`;
   const cached = reachCache.get(path);
   if (cached) return cached;
-  const promise = get<ReachFile>(path);
+  const promise = load(id);
   promise.catch(() => reachCache.delete(path));
   reachCache.set(path, promise);
   return promise;
@@ -34,6 +62,7 @@ async function getBusStations(): Promise<BusFile | null> {
 /** Test-only escape hatch — the cache has no public clear otherwise. */
 export function __clearReachCacheForTests(): void {
   reachCache.clear();
+  stationList = null;
 }
 
 export interface SiteConfig { affiliate_links: boolean; booking_partner?: string }
@@ -52,10 +81,13 @@ export function __clearConfigCacheForTests(): void {
 }
 
 export const api = {
-  getStations: () => get<{ stations: Station[] }>("/api/stations"),
-  getReach: (id: string) => getReachCached(id),
+  getStations,
+  getReach: (id: string) => getReachCached(id, getTrains, "trains"),
+  getDetails: (from: string, to: string) => get<JourneyDetails>(
+    `/api/journeys/${encodeURIComponent(from)}/${encodeURIComponent(to)}`),
   getBusStations,
-  getBusReach: (id: string) => getReachCached(id, "/api/bus/reach"),
+  getBusReach: (id: string) => getReachCached(
+    id, () => get<ReachFile>(`/api/bus/reach/${encodeURIComponent(id)}`), "bus"),
   searchStations: (q: string) =>
     get<{ stations: Station[] }>(`/api/stations/search?q=${encodeURIComponent(q)}`),
   getCoverage: () => get<CoverageCollection>("/api/coverage"),

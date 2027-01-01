@@ -1,67 +1,58 @@
 // Backlog AX: session-lifetime reach cache + race guard for reach selections.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __clearReachCacheForTests, api, latestOnly } from "./api";
-import type { ReachFile } from "./types";
 
-const reachFile = (origin: string): ReachFile => ({
-  origin, computed_at: "2026-07-13", sample_date: "2026-07-14", destinations: [],
-});
+const stations = ["berlin", "paris", "koeln"].map((id) => ({ id }));
+const answer = (origin: number, version = "v1") =>
+  ({ version, origin, walks: [], legs: [["ICE 1", "07:05", "14:50", 0, 2, 1]], to: [[1, 1, 0, [465, 0]]] });
 
-function mockFetchOk(data: unknown) {
-  return vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(data) });
+/** Serves the station list, and `journeys(path)` for everything else. */
+function mockServer(journeys: (path: string) => unknown) {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+    if (path !== "/api/stations") asked.push(path);
+    const data = path === "/api/stations" ? { version: "v1", stations } : journeys(path);
+    return data === null
+      ? { ok: false, status: 500, text: async () => "boom" } : { ok: true, json: async () => data };
+  }));
+  return asked;
 }
 
-describe("api.getReach cache", () => {
-  beforeEach(() => {
-    __clearReachCacheForTests();
+describe("api.getReach", () => {
+  beforeEach(() => __clearReachCacheForTests());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("unpacks the answer and asks only once per start", async () => {
+    const asked = mockServer(() => answer(0));
+    const first = api.getReach("berlin");
+    expect(api.getReach("berlin")).toBe(first);
+    expect((await first).destinations[0].journeys[0].legs).toEqual(
+      [{ train: "ICE 1", dep: "07:05", arr: "14:50", from: "berlin", to: "paris", via: ["koeln"] }]);
+    await api.getReach("berlin");
+    await api.getReach("paris");
+    expect(asked).toEqual(["/api/journeys/berlin", "/api/journeys/paris"]);
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  it("asks again after a failure", async () => {
+    let broken = true;
+    const asked = mockServer(() => (broken ? null : answer(0)));
+    await expect(api.getReach("berlin")).rejects.toThrow();
+    broken = false;
+    expect((await api.getReach("berlin")).origin).toBe("berlin");
+    expect(asked).toHaveLength(2);
   });
 
-  it("returns the same in-flight/resolved promise on a repeat call (no second fetch)", async () => {
-    const fetchMock = mockFetchOk(reachFile("berlin-hbf"));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const first = api.getReach("berlin-hbf");
-    const second = api.getReach("berlin-hbf");
-
-    expect(second).toBe(first); // same cached promise, not just equal data
-    await expect(first).resolves.toEqual(reachFile("berlin-hbf"));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    // A third call after the promise has settled must still hit the cache.
-    await api.getReach("berlin-hbf");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("fetches independently for different ids", async () => {
-    const fetchMock = mockFetchOk(reachFile("x"));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await api.getReach("paris-nord");
-    await api.getReach("amsterdam-centraal");
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("evicts the cache entry on failure so a retry actually refetches", async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: false, status: 500, text: () => Promise.resolve("boom") })
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(reachFile("koln-hbf")) });
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(api.getReach("koln-hbf")).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    // Retry after failure must issue a fresh fetch, not replay the rejection.
-    await expect(api.getReach("koln-hbf")).resolves.toEqual(reachFile("koln-hbf"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-
-    // ...and the successful result is now cached.
-    await api.getReach("koln-hbf");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it("reloads the page once when a new timetable went live", async () => {
+    const reload = vi.fn();
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", { location: { reload } });
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v),
+    });
+    mockServer(() => answer(0, "v2"));
+    await expect(api.getReach("berlin")).rejects.toThrow();
+    await expect(api.getReach("berlin")).rejects.toThrow();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

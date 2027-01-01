@@ -12,7 +12,7 @@ export function knownLinks(links: HubLink[], stationsById: Map<string, Station>)
 export function trackCurves(known: HubLink[], stationsById: Map<string, Station>): HopGeometryLookup {
   // The curves come from a reach file, so every line poses as a direct trip.
   const asReach: ReachFile = {
-    origin: "", computed_at: "", sample_date: "",
+    origin: "", 
     destinations: known.map(([from, to]) => ({
       id: to, direct_per_day: 1,
       journeys: [{ trains: 1, duration_min: 0, legs: [{ train: "", dep: "", arr: "", from, to }] }],

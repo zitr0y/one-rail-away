@@ -1,34 +1,30 @@
-"""`ose compute`: run reachability from every station and write the per-station
-reach files, the station registry (with `has_reach` flags), and run metadata
-consumed by the server.
+"""`ose compute`: write the data set the server works from: the timetable it searches
+(timetable.bin), the station list, cities, coverage and run metadata.
 
-Per-origin work is independent, so it runs on a process pool by default
-(workers=1 forces the serial in-process path). Reach files left over from
-previous runs are pruned afterwards: the server derives `has_reach` from files
-on disk, so a stale file for a renamed canonical id (Konstanz alias,
-2026-07-09) would resurrect a dead station in search.
+Journeys are computed by server/router.c when somebody picks a start. The Python search
+in this file and raptor.py still makes the FlixBus files (flixbus.py).
 """
 
-import gc
 import json
 import os
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from multiprocessing import get_context
 from pathlib import Path
 
 from pipeline.artifacts import write_json_with_gzip
 from pipeline.capitals import load_capitals
 from pipeline.cities import ResolvedTransfer, load_cities, load_transfers
 from pipeline.coverage import build_coverage, covered_from_feeds
-from pipeline.models import Destination, Frequency, Journey, Leg, ReachFile, Station, Trip
+from pipeline.models import Destination, Frequency, Journey, Leg, Station, Trip
 from pipeline.raptor import (
     INF,
     DepartureEvidence,
     compute_departure_evidence,
     compute_reachability,
 )
+from pipeline.timetable import write_timetable
 from pipeline.trainline import load_candidates, match_stations
+from server.router import Timetable
 
 MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -274,89 +270,6 @@ def _aggregate_reach(
     return destinations
 
 
-def _write_reach(
-    trips_by_date: dict[str, list[Trip]],
-    station_id: str,
-    out_dir: Path,
-    sample_date: str,
-    now: str,
-    feed_validity_by_date: dict[str, dict[str, dict[str, object]]] | None = None,
-    extra_trips: list[Trip] | None = None,
-    footpaths: list[ResolvedTransfer] | None = None,
-    display_offsets: dict[str, int] | None = None,
-) -> int:
-    """Compute one origin's reachability and write its reach file.
-
-    Returns the destination count (0 = nothing reachable, no file written)."""
-    destinations = _aggregate_reach(
-        trips_by_date, station_id, feed_validity_by_date, extra_trips, footpaths,
-        display_offsets,
-    )
-    if not destinations:
-        return 0
-    rf = ReachFile(
-        origin=station_id,
-        computed_at=now,
-        sample_date=sample_date,
-        destinations=destinations,
-    )
-    write_json_with_gzip(out_dir / f"reach_{station_id}.json", rf.model_dump_json(by_alias=True))
-    return len(destinations)
-
-
-# Worker-process state, loaded once by _worker_init before the workers fork,
-# instead of the parent pickling the whole trip list for every origin.
-_worker_trips_by_date: dict[str, list[Trip]] = {}
-_worker_feed_validity_by_date: dict[str, dict[str, dict[str, object]]] = {}
-_worker_extra_trips: list[Trip] = []
-_worker_footpaths: list[ResolvedTransfer] = []
-_worker_display_offsets: dict[str, int] = {}
-
-
-def _load_trips_json(graph_dir: Path) -> tuple[
-    dict[str, list[Trip]], dict[str, dict[str, dict[str, object]]], list[Trip]
-]:
-    raw = json.loads((graph_dir / "trips.json").read_text())
-    by_date = raw.get("trips_by_date") or {"legacy": raw["trips"]}
-    trips_by_date = {day: [Trip(**t) for t in trips] for day, trips in by_date.items()}
-    extra_trips = [Trip(**trip) for trip in raw.get("extra_trips", [])]
-    return trips_by_date, raw.get("feed_validity_by_date", {}), extra_trips
-
-
-def _worker_init(
-    graph_dir_str: str,
-    footpaths: list[ResolvedTransfer],
-    display_offsets: dict[str, int],
-) -> None:
-    global _worker_trips_by_date, _worker_feed_validity_by_date
-    global _worker_extra_trips, _worker_footpaths, _worker_display_offsets
-    _worker_trips_by_date, _worker_feed_validity_by_date, _worker_extra_trips = (
-        _load_trips_json(Path(graph_dir_str))
-    )
-    _worker_footpaths = footpaths
-    _worker_display_offsets = display_offsets
-
-
-def _free_worker_data() -> None:
-    global _worker_trips_by_date, _worker_extra_trips
-    _worker_trips_by_date, _worker_extra_trips = {}, []
-
-
-def _compute_one(args: tuple[str, str, str, str]) -> tuple[str, int]:
-    station_id, out_dir_str, sample_date, now = args
-    return station_id, _write_reach(
-        _worker_trips_by_date,
-        station_id,
-        Path(out_dir_str),
-        sample_date,
-        now,
-        _worker_feed_validity_by_date,
-        _worker_extra_trips,
-        _worker_footpaths,
-        _worker_display_offsets,
-    )
-
-
 def route_counts(trips_path: Path) -> dict[str, int]:
     """Distinct train routes (unordered endpoint pair) calling at each station.
 
@@ -387,13 +300,7 @@ def compute_all(
     trainline_csv: Path = Path("data/raw/trainline_stations.csv"),
     flix_zip: Path | None = None,
 ) -> None:
-    """For each station in the graph, compute reachability and, if any
-    destination is reached, write `out_dir/reach_<id>.json`. Always writes
-    `out_dir/stations.json` (registry with `has_reach` flags) and
-    `out_dir/meta.json` (run metadata, including upstream feed metadata when
-    available). Stale reach files from previous runs are deleted.
-
-    `workers` defaults to one per CPU; 1 runs serially in-process."""
+    """Write the data set for `graph_dir` into `out_dir`. `workers`: default one per CPU."""
     graph = json.loads((graph_dir / "stations.json").read_text())
     sample_date = graph["sample_date"]
     stations = [Station(**s) for s in graph["stations"]]
@@ -405,61 +312,39 @@ def compute_all(
     now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     workers = workers or os.process_cpu_count() or 1
 
-    display_offsets = station_display_offsets(stations)
-    results: dict[str, int] = {}
-    if workers == 1:
-        trips_by_date, feed_validity_by_date, extra_trips = _load_trips_json(graph_dir)
-        for station in stations:
-            results[station.id] = _write_reach(
-                trips_by_date, station.id, out_dir, sample_date, now, feed_validity_by_date,
-                extra_trips, footpaths, display_offsets,
-            )
-    else:
-        # Load once, then fork: the workers share the parent's pages. Each loading its own
-        # copy ran past the server's 2.5 GB cap. freeze() keeps the GC from touching them.
-        _worker_init(str(graph_dir), footpaths, display_offsets)
-        gc.freeze()
-        with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("fork")) as pool:
-            tasks = [(s.id, str(out_dir), sample_date, now) for s in stations]
-            for station_id, n in pool.map(_compute_one, tasks, chunksize=8):
-                results[station_id] = n
-        gc.unfreeze()
-        _free_worker_data()  # before the FlixBus layer loads its own trips
+    raw = json.loads((graph_dir / "trips.json").read_text())
+    timetable_path = out_dir / "timetable.bin"
+    write_timetable(
+        timetable_path, [s.id for s in stations],
+        raw.get("trips_by_date") or {sample_date: raw["trips"]}, raw.get("extra_trips", []),
+        footpaths, station_display_offsets(stations), raw.get("feed_validity_by_date", {}), now,
+    )
+    del raw
+    # The search runs outside Python's lock, so threads are enough.
+    timetable = Timetable(timetable_path)
+    with ThreadPoolExecutor(workers) as pool:
+        reached = list(pool.map(timetable.count_reached, range(len(stations))))
 
     capital_ids, cap_warnings = load_capitals(capitals_path, stations)
     for w in cap_warnings:
         print(w)
 
     n_routes = route_counts(graph_dir / "trips.json")
-    written: set[str] = set()
-    for station in stations:
-        n = results[station.id]
+    for station, n in zip(stations, reached, strict=True):
         station.n_dest = n
         station.n_routes = n_routes.get(station.id, 0)
-        if n:
-            station.has_reach = True
-            written.add(f"reach_{station.id}.json")
+        station.has_reach = n > 0
         if station.id in capital_ids:
             station.is_capital = True
 
-    pruned = 0
-    for path in out_dir.glob("reach_*.json"):
-        if path.name not in written:
-            path.unlink()
-            gz_path = path.with_name(path.name + ".gz")
-            if gz_path.exists():
-                gz_path.unlink()
-            pruned += 1
-    print(f"wrote {len(written)} reach files, pruned {pruned} stale")
+    print(f"timetable: {sum(n > 0 for n in reached)} of {len(stations)} stations have journeys")
 
     # The build's recoverable problems ship with the data set they describe.
     issues_path = graph_dir / "build_issues.json"
     if issues_path.exists():
         (out_dir / "build_issues.json").write_text(issues_path.read_text())
 
-    # stations.json has no .gz sibling: the server merges it with a live
-    # has_reach set per request, so it's never served verbatim (see
-    # server/app.py's _cached_stations).
+    # No .gz sibling: the server adds the timetable's version (server/app.py).
     (out_dir / "stations.json").write_text(
         json.dumps({"stations": [s.model_dump() for s in stations]}, ensure_ascii=False)
     )

@@ -18,7 +18,7 @@ const stationsById = new Map<string, Station>([
 ]);
 
 const reach: ReachFile = {
-  origin: "o", computed_at: "", sample_date: "",
+  origin: "o", 
   destinations: [
     { id: "arn", direct_per_day: 20, journeys: [jrny(1, 20)] },
     { id: "aar", direct_per_day: 2, journeys: [jrny(2, 400)] },
@@ -74,7 +74,7 @@ describe("destOptions", () => {
       ["paris-lyon", st("paris-lyon", "Paris Gare de Lyon")],
     ]);
     const localReach: ReachFile = {
-      origin: "paris-nord", computed_at: "", sample_date: "", destinations: [],
+      origin: "paris-nord", destinations: [],
     };
     const cities = buildCityLookup({ Paris: ["paris-nord", "paris-lyon"] });
 
@@ -89,7 +89,7 @@ describe("destOptions", () => {
       ["berlin", st("berlin", "Berlin Hbf")],
     ]);
     const localReach: ReachFile = {
-      origin: "paris-nord", computed_at: "", sample_date: "", destinations: [],
+      origin: "paris-nord", destinations: [],
     };
     const cities = buildCityLookup({ Paris: ["paris-nord", "paris-lyon"] });
 
@@ -104,7 +104,7 @@ describe("destOptions", () => {
       ["paris-lyon", st("paris-lyon", "Paris Gare de Lyon")],
     ]);
     const localReach: ReachFile = {
-      origin: "utrecht", computed_at: "", sample_date: "", destinations: [],
+      origin: "utrecht", destinations: [],
     };
     const cities = buildCityLookup({ Paris: ["paris-nord", "paris-lyon"] });
 

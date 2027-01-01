@@ -49,15 +49,19 @@ export type HourlyHistogram = Record<string, number[]>;
 /** Keyed by max trains; a tier equal to the one below is omitted (fall back downwards). */
 export type HistogramByTrains = Partial<Record<"1" | "2" | "3", HourlyHistogram>>;
 export interface Destination {
-  id: string; direct_per_day: number; journeys: Journey[]; frequency?: Frequency | null;
+  id: string; direct_per_day: number; journeys: Journey[];
+  limited?: boolean; // not on every day of the week
+  frequency?: Frequency | null; // for trains only after api.getDetails
   histogram_by_trains?: HistogramByTrains;
   mode?: "bus"; // its journeys are bus trips
   bus?: Destination; // the same place by bus; journeys is empty when no train goes there
 }
 export interface ReachFile {
-  origin: string; computed_at: string; sample_date: string; destinations: Destination[];
+  origin: string; destinations: Destination[];
   bus?: "loaded" | "failed"; // whether the bus trips were added (lib/bus.ts)
 }
+/** /api/journeys/{from}/{to}: how often the journeys run. */
+export type JourneyDetails = Pick<Destination, "direct_per_day" | "frequency" | "histogram_by_trains">;
 export type CityGroups = Record<string, string[]>;
 
 export interface CoverageFeature {

@@ -112,7 +112,7 @@ export function journeyPaths(journey: Journey, byId: Map<string, Station>): [num
   const first = journey.legs.find(isTrainLeg);
   if (!first) return [];
   const alone: ReachFile = {
-    origin: first.from, computed_at: "", sample_date: "",
+    origin: first.from, 
     destinations: [{ id: "", direct_per_day: 1, journeys: [journey] }],
   };
   return journeyLegPaths(journey, byId, bundleLines(alone, byId));

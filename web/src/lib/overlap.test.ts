@@ -44,7 +44,7 @@ const choice = (id: string, name: string, nDest: number): StationChoice =>
 
 describe("reachableMinTrains", () => {
   const reach = {
-    origin: "o", computed_at: "", sample_date: "",
+    origin: "o", 
     destinations: [
       { id: "d1", direct_per_day: 1, journeys: [
         { trains: 2, duration_min: 100, legs: [] },
@@ -72,7 +72,7 @@ describe("reachableMinTrains", () => {
 
 describe("rawMinTrains", () => {
   const reach = {
-    origin: "o", computed_at: "", sample_date: "",
+    origin: "o", 
     destinations: [
       { id: "d1", direct_per_day: 1, journeys: [
         { trains: 2, duration_min: 100, legs: [] },

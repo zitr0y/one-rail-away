@@ -12,7 +12,7 @@ or three trains — colored by travel time — and click through to book.
 
 ## Refresh the data
 
-    just pipeline     # fetch -> build graph -> compute reachability
+    just pipeline     # fetch -> build graph -> write the data set the server searches
 
 Runs weekly via cron on the production host. Feeds are declared in `feeds.toml`; station-merge
 overrides live in `station_aliases.toml`. Everything lands in `data/out/`, which is

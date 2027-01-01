@@ -1,3 +1,4 @@
+import gzip
 import json
 import re
 import unicodedata
@@ -13,6 +14,7 @@ from starlette.datastructures import Headers
 from starlette.responses import FileResponse, RedirectResponse, Response
 
 from server.booking import booking_config, booking_partner, booking_prefix, booking_target
+from server.router import Router, Timetable
 
 # Browsers ask every time and get a 304 while the ETag matches: station ids change with
 # each weekly refresh, so an old file next to a new one would point at missing stations.
@@ -126,21 +128,16 @@ def _cached_trainline_ids(data_dir: Path) -> dict[str, str]:
     return _trainline_ids_cache[path][1]
 
 
-_reach_ids_cache: dict[Path, tuple[float, set[str]]] = {}
+_positions_cache: dict[Path, tuple[list[dict], dict[str, int]]] = {}
 
 
-def _cached_reach_ids(data_dir: Path) -> set[str]:
-    """Wraps `_reach_ids_on_disk`, re-globbing only when `data_dir`'s own
-    mtime changes -- adding/removing a `reach_*.json` entry (pipeline write
-    or stale-file prune) bumps a directory's mtime on POSIX filesystems, so
-    this stays correct without re-globbing on every search keystroke."""
-    if not data_dir.is_dir():
-        return set()
-    mtime = data_dir.stat().st_mtime
-    cached = _reach_ids_cache.get(data_dir)
-    if cached is None or cached[0] != mtime:
-        _reach_ids_cache[data_dir] = (mtime, _reach_ids_on_disk(data_dir))
-    return _reach_ids_cache[data_dir][1]
+def _station_positions(data_dir: Path) -> dict[str, int]:
+    """Station id -> its position in stations.json, which is its number in the timetable."""
+    stations = _cached_stations(data_dir)
+    cached = _positions_cache.get(data_dir)
+    if cached is None or cached[0] is not stations:
+        _positions_cache[data_dir] = (stations, {s["id"]: i for i, s in enumerate(stations)})
+    return _positions_cache[data_dir][1]
 
 
 # Letters NFKD leaves whole, so "bialystok" finds "Białystok".
@@ -441,24 +438,6 @@ def _cached_bus_reach_ids(data_dir: Path) -> set[str]:
     return _bus_reach_ids_cache[data_dir][1]
 
 
-def _reach_ids_on_disk(data_dir: Path) -> set[str]:
-    """Station ids with an actual reach_*.json file present.
-
-    stations.json's has_reach flag reflects what the pipeline computed, which may
-    not match what's on disk for this data dir (partial sample, partial local run,
-    fresh clone with only a few force-added sample files). Derive the servable set
-    from the filesystem so every endpoint that reports has_reach agrees with what
-    /api/reach can actually serve.
-    """
-    if not data_dir.is_dir():
-        return set()
-    return {p.stem.removeprefix("reach_") for p in data_dir.glob("reach_*.json")}
-
-
-def _with_disk_has_reach(stations: list[dict], reach_ids: set[str]) -> list[dict]:
-    return [{**s, "has_reach": s["id"] in reach_ids} for s in stations]
-
-
 class _NormalizeAcceptEncoding:
     """Reduce Accept-Encoding to "gzip" or nothing for the rare clients that send
     "GZIP" or "gzip;q=0", because the checks further in only look for "gzip"."""
@@ -480,23 +459,23 @@ class _NormalizeAcceptEncoding:
 
 def create_app(data_dir: Path) -> FastAPI:
     app = FastAPI(title="onestopeurope")
+    router = Router(data_dir)
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"])
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
     app.add_middleware(_NormalizeAcceptEncoding)  # added last, so it runs first
 
     @app.get("/api/stations")
     def stations() -> dict:
-        all_stations = _cached_stations(data_dir)
-        reach_ids = _cached_reach_ids(data_dir)
-        return {"stations": _with_disk_has_reach(all_stations, reach_ids)}
+        timetable = router.timetable()
+        # Answers name stations by their position in this list, valid for this version.
+        return {"version": timetable and timetable.version, "stations": _cached_stations(data_dir)}
 
     @app.get("/api/stations/search")
     def search(q: str = Query(max_length=128), limit: int = Query(10, ge=1, le=50)) -> dict:
         variants = _query_variants(normalize(q))
-        reach_ids = _cached_reach_ids(data_dir)
         scored = []
         for s in _cached_stations(data_dir):
-            if s["id"] not in reach_ids:
+            if not s["has_reach"]:
                 continue
             name = normalize(s["name"])
             tier = None
@@ -517,16 +496,39 @@ def create_app(data_dir: Path) -> FastAPI:
                 key = (tier, 0 if s.get("is_capital") else 1, -s.get("n_dest", 0), len(name))
                 scored.append((key, s))
         scored.sort(key=lambda x: x[0])
-        return {"stations": [{**s, "has_reach": True} for _, s in scored[:limit]]}
+        return {"stations": [s for _, s in scored[:limit]]}
 
-    @app.get("/api/reach/{station_id}")
-    def reach(request: Request, station_id: str) -> Response:
-        if station_id not in _cached_reach_ids(data_dir):  # also catches overlong names
+    def find(station_id: str) -> tuple[Timetable, int]:
+        timetable = router.timetable()
+        position = _station_positions(data_dir).get(station_id)
+        if timetable is None or position is None:
             raise HTTPException(status_code=404, detail=f"No data for station {station_id}")
-        return _artifact_response(
-            request, data_dir / f"reach_{station_id}.json",
-            404, f"No data for station {station_id}",
-        )
+        return timetable, position
+
+    @app.get("/api/journeys/{station_id}")
+    def journeys(request: Request, station_id: str) -> Response:
+        """The best journeys to everywhere, in the compact form of web/src/lib/journeys.ts."""
+        timetable, origin = find(station_id)
+        headers = {
+            "Cache-Control": CACHE_CONTROL, "Vary": "Accept-Encoding",
+            "ETag": f'"{timetable.version}"',
+        }
+        unchanged = Response(status_code=304, headers=headers)
+        if _is_not_modified(unchanged.headers, request.headers):
+            return unchanged
+        body = router.answer(timetable, origin).gzipped
+        if "gzip" in request.headers.get("accept-encoding", ""):
+            headers["Content-Encoding"] = "gzip"
+        else:
+            body = gzip.decompress(body)
+        return Response(body, media_type="application/json", headers=headers)
+
+    @app.get("/api/journeys/{station_id}/{destination_id}")
+    def journey_details(station_id: str, destination_id: str) -> dict:
+        """How often the journeys to one destination run."""
+        timetable, origin = find(station_id)
+        _, destination = find(destination_id)
+        return router.answer(timetable, origin).details(destination)
 
     @app.get("/api/meta")
     def meta(request: Request) -> Response:
