@@ -21,3 +21,13 @@ export function pickFeature(hits: FeatureHit[]): FeaturePick | null {
   if (origin) return { type: "origin", id: origin.id };
   return null;
 }
+
+/** The hits of the nearest station, for a tap that missed all of them. While a
+ *  destination is being picked, reachable ones go first. */
+export function nearestStation<T extends FeatureHit & { distance: number }>(hits: T[], target: "from" | "to"): T[] {
+  const reachable = target === "to" ? hits.filter((h) => h.layer === "reach-dots") : [];
+  const candidates = reachable.length ? reachable : hits;
+  if (candidates.length === 0) return [];
+  const nearest = candidates.reduce((a, b) => (b.distance < a.distance ? b : a));
+  return hits.filter((h) => h.id === nearest.id);
+}

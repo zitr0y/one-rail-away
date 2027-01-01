@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickFeature } from "./pickfeature";
+import { nearestStation, pickFeature } from "./pickfeature";
 
 describe("pickFeature", () => {
   it("returns null when nothing was hit", () => {
@@ -66,5 +66,19 @@ describe("pickFeature", () => {
       { layer: "background", id: "x" },
       { layer: "capital-stars", id: "CAP1" },
     ])).toEqual({ type: "origin", id: "CAP1" });
+  });
+});
+
+describe("nearestStation", () => {
+  const hits = [
+    { layer: "all-stations", id: "unreachable", distance: 5 },
+    { layer: "all-stations", id: "reachable", distance: 12 },
+    { layer: "reach-dots", id: "reachable", distance: 12 },
+    { layer: "reach-dots", id: "farther", distance: 20 },
+  ];
+  it("takes the nearest station, a reachable one while picking a destination", () => {
+    expect(nearestStation(hits, "from")).toEqual([hits[0]]);
+    expect(nearestStation(hits, "to")).toEqual([hits[1], hits[2]]);
+    expect(nearestStation([], "to")).toEqual([]);
   });
 });

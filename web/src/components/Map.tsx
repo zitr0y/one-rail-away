@@ -1,3 +1,4 @@
+import type { Point } from "geojson";
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,7 +13,7 @@ import type { Theme } from "../lib/theme";
 import { buildCityLookup, cityForStation } from "../lib/cities";
 import { namedStations } from "../lib/stationNames";
 import { baseLineOpacity, selectedLineFilter, stationOpacityExpression } from "../lib/highlight";
-import type { FeaturePick } from "../lib/pickfeature";
+import { nearestStation, type FeaturePick } from "../lib/pickfeature";
 import {
   overlapStationChoices, rankTargetChoices, reachableMinTrains, rawMinTrains,
   type StationChoice, type TargetChoice,
@@ -40,6 +41,8 @@ import type { CityGroups, HubLink, ReachFile, Station } from "../lib/types";
 
 const CLICK_LAYERS = ["reach-dots", "capital-stars", "all-stations"];
 const CLICK_TOLERANCE_PX = 6;
+/** TUNING POINT: a tap that hits nothing still takes the nearest station this close. */
+const NEAR_MISS_PX = 22;
 
 const START_ZOOM = 4.5;
 /** TUNING POINT: the pet train's speed at START_ZOOM. Zoomed in it goes slower,
@@ -369,11 +372,14 @@ export default function MapView(props: Props) {
       });
       m.on("click", (e) => {
         removeCityPopup();
-        const hits = m.queryRenderedFeatures([
-          [e.point.x - CLICK_TOLERANCE_PX, e.point.y - CLICK_TOLERANCE_PX],
-          [e.point.x + CLICK_TOLERANCE_PX, e.point.y + CLICK_TOLERANCE_PX],
-        ], { layers: CLICK_LAYERS })
-          .map((f) => ({ layer: f.layer.id, id: f.properties!.id as string }));
+        const hitsWithin = (px: number) => m.queryRenderedFeatures([
+          [e.point.x - px, e.point.y - px], [e.point.x + px, e.point.y + px],
+        ], { layers: CLICK_LAYERS }).map((f) => ({
+          layer: f.layer.id, id: f.properties!.id as string,
+          distance: m.project((f.geometry as Point).coordinates as [number, number]).dist(e.point),
+        }));
+        let hits = hitsWithin(CLICK_TOLERANCE_PX);
+        if (hits.length === 0) hits = nearestStation(hitsWithin(NEAR_MISS_PX), propsRef.current.armed);
         const choices = overlapStationChoices(hits, propsRef.current.stations);
         if (choices.length === 0) {
           propsRef.current.onEmptyClick();
