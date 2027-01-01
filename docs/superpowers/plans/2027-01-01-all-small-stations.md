@@ -1,6 +1,18 @@
 # All small stations: compute a start when it is picked
 
-Status: **steps 1-3 live since 2027-01-01** (today's stations, computed when picked). Next: step 4, German local trains.
+Status: **all steps live since 2027-01-01.** Left: Trenitalia's regional trains (NeTEx), Spanish Cercanías, Paris RER and
+Transilien, FlixBus on the new search.
+
+## Result of steps 4-5
+
+- 17,817 small stations in all countries (21,089 in total) with real times, from the files we already had plus one for
+  Germany (`[local.*]` in `feeds.toml`, `pipeline/local_trains.py`). `timetable.bin`: 66 MB for the week.
+- On the server: a typical start 0.03 s, Berlin 0.6 s. The 100 busiest starts are worked out ahead (about 40 s).
+- Memory of the API about 110 to 140 MB (limit 512 MB in the compose file). glibc kept freed memory at first: 850 MB.
+- Too many searches at once: 8 per visitor and 24 together, then a quick "try again" (503). Remembered starts always work.
+- Long-distance / Regional are real searches now (`?kinds=`).
+- Zoomed in, lines run through every stop, worked out only around the screen (`web/src/lib/closeLines.ts`).
+- Known: a local train cut at a border by two countries' files shows as a change; 13 names exist twice.
 
 ## Result of steps 1-3
 
@@ -13,10 +25,6 @@ Status: **steps 1-3 live since 2027-01-01** (today's stations, computed when pic
   `/api/journeys/{from}/{to}` when a journey is opened.
 - FlixBus still uses the old Python calculation (`raptor.py`, `compute.py`).
 - Going back: images `:before-on-demand`, Dockerfiles `*.before-on-demand` on the server. They need a data set with reach files.
-
-**Before step 4** (measured on the server with all German local trains, 10,164 stations): Berlin takes 0.6 s, a typical
-start 0.09 s. Most of the typical 0.09 s is setting aside and packing the hourly counts; do that only for stations reached.
-Remembered answers use Python lists per station; make them compact first.
 
 ## What the test showed
 
