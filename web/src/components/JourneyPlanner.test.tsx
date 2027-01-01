@@ -57,7 +57,7 @@ function Harness({
       bus={false} onBus={vi.fn()} byBus={false} onByBus={vi.fn()}
       longDistance onLongDistance={vi.fn()} regional onRegional={vi.fn()}
       date="2027-01-11" onDate={vi.fn()} trip={null} tripCities="" onStartTrip={vi.fn()}
-      onNights={vi.fn()} onRemoveLast={vi.fn()} onShare={vi.fn()} onEndTrip={vi.fn()}
+      onNights={vi.fn()} onRemove={vi.fn()} onShare={vi.fn()} onEndTrip={vi.fn()}
     />
   );
 }

@@ -436,7 +436,7 @@ it("plans a trip of several journeys, and opens it again from its link", async (
   expect(map.legs.map((leg) => leg.destination.id)).toEqual(["par"]);
   expect(map.selectedDest).toBeNull();
   await click("lil", "dest"); // arrived at one Paris station, leaves from the other
-  fireEvent.click(screen.getByRole("button", { name: "More nights in Paris" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Nights in Paris" }), { target: { value: "2" } });
   await flush();
   expect(screen.getByRole("region", { name: "My trip" }).textContent).toContain("8 h 47 min of travel in total");
   const links = ["from=ber&to=par&date=2027-01-02", "from=par2&to=lil&date=2027-01-04"];
@@ -455,7 +455,7 @@ it("plans a trip of several journeys, and opens it again from its link", async (
 
   await goBack();
   expect(map.legs).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Undo last stop" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove Berlin to Paris" }));
   await flush();
   expect([map.reach?.origin, map.selectedDest, map.legs.length]).toEqual(["ber", null, 0]);
   vi.useRealTimers();
@@ -500,4 +500,34 @@ it("hides long-distance or regional trains", async () => {
   fireEvent.click(screen.getByRole("switch", { name: "Long-distance" }));
   fireEvent.click(screen.getByRole("switch", { name: "Regional" }));
   expect(ids()).toEqual(["lon"]);
+});
+
+it("removes any journey of a trip, and connects the stops around it", async () => {
+  const all = [...stations.slice(0, 2), ...["rom", "nap"].map((id) => station(id, id))];
+  api.getStations.mockResolvedValue({ stations: all });
+  api.getReach.mockImplementation(async (origin: string) => ({ ...reachFrom("x"), origin,
+    destinations: all.filter((s) => s.id !== origin && !(origin === "par" && s.id === "nap")).map((s) => ({
+      id: s.id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 300, legs: [
+        { train: "T", dep: "", arr: "", from: origin, to: s.id, via: [] }] }] })) }));
+  render(<App />);
+  await flush();
+  await startTrip();
+  for (const id of ["ber", "par", "rom", "ber"]) await click(id, id === "ber" && !map.reach ? "origin" : "dest");
+  const stops = () => map.legs.map((leg) => `${leg.start.id}-${leg.destination.id}`);
+  const remove = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+    await flush();
+  };
+  expect(stops()).toEqual(["ber-par", "par-rom", "rom-ber"]);
+  await remove("Paris to rom");
+  expect(stops()).toEqual(["ber-par", "par-ber"]);
+  await click("rom", "dest");
+  await click("nap", "dest");
+  await remove("Berlin to rom");
+  expect(stops()).toEqual(["ber-par", "par-ber", "ber-nap"]);
+  await remove("Paris to Berlin"); // no train from Paris to nap
+  expect(stops()).toEqual(["ber-par", "par-ber", "ber-nap"]);
+  expect(screen.getByRole("status").textContent).toContain("No trip found from Paris to nap");
+  await remove("Berlin to Paris");
+  expect(stops()).toEqual(["par-ber", "ber-nap"]);
 });

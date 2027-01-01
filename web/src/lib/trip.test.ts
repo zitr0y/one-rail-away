@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
-  journeyPaths, legDates, linkedJourney, nextStart, readLegs, readStartDate, tripStops, writeLegs,
+  journeyPaths, legDates, linkedJourney, nextStart, readLegs, readStartDate, skipStop, tripStops, writeLegs,
+  type TripLeg,
 } from "./trip";
 import type { Destination, Journey, Station } from "./types";
 
@@ -58,4 +59,21 @@ it("draws a journey from its first to its last stop", () => {
   const byId = new Map([station("A", 8), station("B", 9)].map((s) => [s.id, s]));
   const [path] = journeyPaths(journey(1), byId);
   expect([path[0], path.at(-1)]).toEqual([[8, 50], [9, 50]]);
+});
+
+it("joins two journeys when the stop between them goes, also at another station of the city", () => {
+  const [a, b, c, c2] = [station("a", 8), station("b", 9), station("c", 10), station("c2", 10.01)];
+  const byId = new Map([a, b, c, c2].map((s) => [s.id, s]));
+  const reach = { origin: "a", computed_at: "", sample_date: "", destinations: [
+    { id: "b", direct_per_day: 1, journeys: [journey(1, "a", "b")] },
+    { id: "c2", direct_per_day: 1, journeys: [journey(2, "a", "c2")] },
+  ] };
+  const leg = (start: Station, destination: Station, nights: number): TripLeg => ({
+    from: start.name, start, destination, nights, byBus: false, reach, cityOrigin: null,
+    trip: { d: reach.destinations[0], j: journey(1, start.id, destination.id) },
+  });
+  const cityOf = (id: string) => (id.startsWith("c") ? "C" : undefined);
+  const joined = skipStop(leg(a, b, 1), leg(b, c, 3), reach, 1, byId, cityOf)!;
+  expect([joined.start.id, joined.destination.id, joined.nights, joined.trip.j.trains]).toEqual(["a", "c2", 3, 2]);
+  expect(skipStop(leg(a, b, 1), leg(b, station("z", 20), 1), reach, 3, byId, cityOf)).toBeNull();
 });

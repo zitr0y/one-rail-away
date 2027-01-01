@@ -18,7 +18,7 @@ import type { FeaturePick } from "./lib/pickfeature";
 import type { BusFile, CityGroups, ReachFile, Station } from "./lib/types";
 import { keepKinds } from "./lib/trainkinds";
 import {
-  journeyStart, legDates, linkedJourney, nextStart, readLegs, readStartDate, withNights, writeLegs,
+  journeyStart, legDates, linkedJourney, nextStart, readLegs, readStartDate, skipStop, withNights, writeLegs,
   type CityOrigin, type LegLink, type TripLeg,
 } from "./lib/trip";
 import { placeName } from "./lib/stationNames";
@@ -483,6 +483,21 @@ export default function App() {
     // Only a new pick adds a stop; after a failed load its message offers Retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripMode, restoring, selectedDest]);
+  /** Removing the first or last journey shortens the trip, one in the middle skips its stop. */
+  const removeJourney = (index: number) => {
+    if (index === legs.length) return clearDest();
+    if (index === legs.length - 1) return removeLastLeg();
+    if (index === 0) return setLegs(legs.slice(1));
+    const [leg, after] = [legs[index], legs[index + 1]];
+    const reached = withSmallStations(leg.reach, small, leg.cityOrigin?.memberIds ?? [leg.reach.origin]);
+    const joined = skipStop(leg, after, reached, maxTrains, stationsById, cities.cityForStation);
+    if (!joined) {
+      setNotice({ text: `No trip found from ${placeOf(leg.start)} to ${placeOf(after.destination)}, so the stop stays.` });
+      return;
+    }
+    setNotice(null);
+    setLegs([...legs.slice(0, index), joined, ...legs.slice(index + 2)]);
+  };
   const placeOf = (station: Station) => cities.cityForStation(station.id) ?? placeName(station.name);
   const share = async () => {
     const url = window.location.href;
@@ -589,7 +604,7 @@ export default function App() {
           setSheetState("collapsed");
         }}
         onNights={(index, nights) => setLegs(withNights(legs, index, nights))}
-        onRemoveLast={() => (dest ? clearDest() : removeLastLeg())}
+        onRemove={removeJourney}
         onShare={share}
         onEndTrip={() => {
           setTripMode(false);

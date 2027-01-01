@@ -48,7 +48,7 @@ interface Props {
   tripCities: string; // "Berlin → Paris", once the trip has a journey
   onStartTrip: () => void;
   onNights: (index: number, nights: number) => void;
-  onRemoveLast: () => void;
+  onRemove: (index: number) => void;
   onShare: () => void;
   onEndTrip: () => void;
   byBus: boolean; // show the bus trip although a train goes there too
@@ -253,7 +253,7 @@ export default function JourneyPlanner(props: Props) {
           <>
             <details className="trip-filters"><summary>Filters</summary>{filters}</details>
             <TripList rows={props.trip} stationsById={stationsById} onStartDate={props.onDate}
-                      onNights={props.onNights} onRemoveLast={props.onRemoveLast}
+                      onNights={props.onNights} onRemove={props.onRemove}
                       onShare={props.onShare} onEndTrip={props.onEndTrip} />
           </>
         ) : (

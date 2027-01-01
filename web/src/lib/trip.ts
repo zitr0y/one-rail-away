@@ -75,6 +75,24 @@ export function linkedJourney(dest: Destination, trains: number, byBus: boolean)
   return j ? { d, j } : bestTrip(d, 3 as MaxTrains, Infinity);
 }
 
+/** One journey in place of two, without the stop between them. `reach` is what the
+ *  first one's start reaches. Null when nothing goes there. */
+export function skipStop(
+  first: TripLeg, second: TripLeg, reach: ReachFile, maxTrains: MaxTrains,
+  byId: Map<string, Station>, cityOf: (id: string) => string | undefined,
+): TripLeg | null {
+  const city = cityOf(second.destination.id);
+  const dest = reach.destinations.find((d) => d.id === second.destination.id)
+    ?? reach.destinations.find((d) => city !== undefined && cityOf(d.id) === city);
+  const destination = dest && byId.get(dest.id);
+  const trip = dest && linkedJourney(dest, maxTrains, false);
+  if (!destination || !trip) return null;
+  return {
+    ...first, destination, trip, byBus: trip.d.mode === "bus", nights: second.nights,
+    start: journeyStart(trip.j, byId) ?? first.start,
+  };
+}
+
 const SAME_CITY_KM = 10;
 
 /** Where the next journey can start: the destination itself, or for a place

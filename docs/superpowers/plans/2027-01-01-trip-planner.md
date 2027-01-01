@@ -8,7 +8,8 @@ Status: **built and live 2027-01-01.**
 
 Changed against the design:
 - The link holds one `leg=From_To_trains_nights` per journey plus `start=`; the journey being picked stays in `from`/`to`.
-- "Undo last stop" removes the last journey and picks again from its start.
+- Every journey has a − button. First or last: the trip gets shorter. In the middle: its stop is skipped and the stops
+  around it are connected; if nothing goes there, the stop stays and a message says so.
 - Two switches beside FlixBus (Aaron): Long-distance and Regional (`lib/trainkinds.ts`). They filter the journeys we have;
   a journey that is hidden is not replaced by a slower one of the other kind, and regional data is mostly German.
 

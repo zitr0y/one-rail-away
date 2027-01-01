@@ -14,7 +14,7 @@ interface Props {
   stationsById: Map<string, Station>;
   onStartDate: (date: string) => void;
   onNights: (index: number, nights: number) => void;
-  onRemoveLast: () => void;
+  onRemove: (index: number) => void;
   onShare: () => void;
   onEndTrip: () => void;
 }
@@ -41,6 +41,8 @@ export default function TripList(props: Props) {
           return (
             <li key={i}>
               <div className="trip-row">
+                <button type="button" className="trip-remove" onClick={() => props.onRemove(i)}
+                        aria-label={`Remove ${from.name} to ${destination.name}`}>−</button>
                 <details>
                   <summary>
                     <strong>{from.name} → {destination.name}</strong>
@@ -54,11 +56,12 @@ export default function TripList(props: Props) {
               </div>
               {nights !== undefined && i < rows.length - 1 && (
                 <div className="trip-nights">
-                  <button type="button" aria-label={`Fewer nights in ${destination.name}`} disabled={nights === 0}
-                          onClick={() => props.onNights(i, nights - 1)}>−</button>
-                  <span>{nights === 0 ? "same day" : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>
-                  <button type="button" aria-label={`More nights in ${destination.name}`}
-                          onClick={() => props.onNights(i, nights + 1)}>+</button>
+                  <select aria-label={`Nights in ${destination.name}`} value={nights}
+                          onChange={(event) => props.onNights(i, Number(event.target.value))}>
+                    {Array.from({ length: Math.max(15, nights + 1) }, (_, n) => (
+                      <option key={n} value={n}>{n === 0 ? "same day" : `${n} ${n === 1 ? "night" : "nights"}`}</option>
+                    ))}
+                  </select>
                 </div>
               )}
             </li>
@@ -73,7 +76,6 @@ export default function TripList(props: Props) {
           : "Where next? Pick it on the map or type it above."}
       </p>
       <div className="trip-actions">
-        {rows.length > 0 && <button type="button" onClick={props.onRemoveLast}>Undo last stop</button>}
         {rows.length > 0 && <button type="button" onClick={props.onShare}>Share</button>}
         <button type="button" onClick={props.onEndTrip}>Close trip</button>
       </div>
