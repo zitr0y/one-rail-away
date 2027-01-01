@@ -20,7 +20,7 @@ from server.router import ALL_KINDS, LONG_DISTANCE, REGIONAL, Answer, Busy, Rout
 Kinds = Literal["all", "long", "regional"]
 KINDS = {"all": ALL_KINDS, "long": LONG_DISTANCE, "regional": REGIONAL}
 # The busiest starts are worked out before anybody asks.
-PREPARED_STARTS = 150
+PREPARED_STARTS = 100
 
 # Browsers ask every time and get a 304 while the ETag matches: station ids change with
 # each weekly refresh, so an old file next to a new one would point at missing stations.
@@ -525,11 +525,13 @@ def create_app(data_dir: Path, prepared_starts: int = 0) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"No data for station {station_id}")
         return timetable, position
 
-    def computed(request: Request, timetable: Timetable, origin: int, kinds: str) -> Answer:
+    def computed(
+        request: Request, timetable: Timetable, origin: int, kinds: str, counts: bool = False,
+    ) -> Answer:
         # The web server in front puts the visitor's address first.
         visitor = request.headers.get("x-forwarded-for", "").partition(",")[0].strip()
         try:
-            return router.answer(timetable, origin, KINDS[kinds], visitor)
+            return router.answer(timetable, origin, KINDS[kinds], visitor, counts)
         except Busy:
             raise HTTPException(
                 status_code=503, detail="Too many searches at once", headers={"Retry-After": "5"},
@@ -560,7 +562,7 @@ def create_app(data_dir: Path, prepared_starts: int = 0) -> FastAPI:
         """How often the journeys to one destination run."""
         timetable, origin = find(station_id)
         _, destination = find(destination_id)
-        return computed(request, timetable, origin, kinds).details(destination)
+        return computed(request, timetable, origin, kinds, counts=True).details(destination)
 
     @app.get("/api/meta")
     def meta(request: Request) -> Response:

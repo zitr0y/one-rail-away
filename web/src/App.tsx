@@ -342,8 +342,8 @@ export default function App() {
   }, [stations, stationsById, cityGroups, transport, bus, busOn, setBusOn, loadReach, clearSelection, restoreLegs]);
 
   // mainStations: bus or small stations alone can arrive first (browser cache).
-  // Only a link to a small station has to wait for those.
-  const dataReady = mainStations.length > 0 && citiesLoaded && (!initialTrip.small || regional !== null)
+  // A link may lead to a small station; its journeys need that list anyway.
+  const dataReady = mainStations.length > 0 && citiesLoaded && (initialTrip.from === null || regional !== null)
     && (!busOn || busFile !== null);
   useEffect(() => {
     if (!dataReady) return;

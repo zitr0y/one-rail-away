@@ -28,6 +28,7 @@ ALL_KINDS = MAIN_NETWORK | LOCAL
 # A whole city asks for all its stations at once (Paris: 6).
 MAX_SEARCHES_PER_VISITOR = 8
 MAX_SEARCHES = 24
+KEEP_COUNTS = 20
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 _INT32, _INT16, _UINT32 = (c.POINTER(t) for t in (c.c_int32, c.c_int16, c.c_uint32))
@@ -56,6 +57,16 @@ class _Found(c.Structure):
                 ("hop", (c.c_int32 * 4) * TIERS * TIERS)]
 
 
+def _return_memory() -> None:
+    """Each search needs some big arrays for a moment. By default glibc keeps them, in pieces,
+    and the server grew to 850 MB: always take blocks over 256 KB from the system and give
+    them back."""
+    try:
+        c.CDLL(None).mallopt(-3, 256 * 1024)  # M_MMAP_THRESHOLD
+    except AttributeError:
+        pass  # not glibc
+
+
 @cache
 def _library() -> c.CDLL:
     """librouter.so next to router.c; built on first use where the image didn't bring one."""
@@ -71,6 +82,7 @@ def _library() -> c.CDLL:
                 [compiler, "-O3", "-shared", "-fPIC", "-o", built, source, "-lm"], check=True)
             built.replace(library)
     lib = c.CDLL(str(library))
+    _return_memory()
     lib.search_day.argtypes = [
         c.POINTER(_Net), c.POINTER(_Places), c.c_int, c.c_int, c.c_int, c.c_int,
         c.c_void_p, c.c_void_p]
@@ -177,16 +189,23 @@ class Answer:
     def __init__(self, body: bytes, counts: bytes, covered: bytes, timetable: Timetable) -> None:
         self.gzipped = body
         self.timetable = timetable
-        self._counts, self._covered = counts, covered
+        self._counts: bytes | None = counts
+        self._covered = covered
         self._packed = False
 
     def pack(self) -> None:
         """Make the counts small for keeping. Takes longer than the answer may wait."""
-        if not self._packed:
+        if self._counts and not self._packed:
             self._counts, self._packed = zlib.compress(self._counts, 1), True
 
+    def has_counts(self) -> bool:
+        return self._counts is not None
+
+    def drop_counts(self) -> None:
+        self._counts = None
+
     def size(self) -> int:
-        return len(self.gzipped) + len(self._counts) + len(self._covered)
+        return len(self.gzipped) + len(self._counts or b"") + len(self._covered)
 
     def details(self, station: int) -> dict:
         """How often it runs: the website asks for it when a journey is opened.
@@ -240,7 +259,7 @@ class Router:
     """The journeys of a data directory. Follows the weekly switch to a new data set."""
 
     def __init__(
-        self, data_dir: Path, remembered_bytes: int = 200_000_000,
+        self, data_dir: Path, remembered_bytes: int = 80_000_000,
         on_new_timetable: Callable[[], list[int]] = list,
     ) -> None:
         """`on_new_timetable` names the starts to work out before anybody asks."""
@@ -272,12 +291,14 @@ class Router:
 
     def answer(
         self, timetable: Timetable, origin: int, kinds: int = ALL_KINDS, visitor: str = "",
+        counts: bool = False,
     ) -> Answer:
-        """Raises Busy when this visitor, or everyone together, asks for too much at once."""
+        """`counts`: for `details`, which most remembered answers can't give any more.
+        Raises Busy when this visitor, or everyone together, asks for too much at once."""
         key = (origin, kinds)
         with self._lock:
             known = self._answers.get(key)
-            if known and known.timetable is timetable:
+            if known and known.timetable is timetable and (known.has_counts() or not counts):
                 self._answers.move_to_end(key)
                 return known
             if (self._searching.total() >= MAX_SEARCHES
@@ -302,6 +323,12 @@ class Router:
             old = self._answers.pop(key, None)
             self._answers[key] = answer
             self._size += answer.size() - (old.size() if old else 0)
+            # Only the last starts keep their counts: more than half of the memory.
+            for other in list(self._answers.values())[:-KEEP_COUNTS]:
+                if other.has_counts():
+                    self._size -= other.size()
+                    other.drop_counts()
+                    self._size += other.size()
             while self._size > self._remembered_bytes:
                 _, dropped = self._answers.popitem(last=False)
                 self._size -= dropped.size()
@@ -314,4 +341,6 @@ class Router:
                     return  # a newer timetable went live
                 if (origin, ALL_KINDS) in self._answers:
                     continue
-            self._keep((origin, ALL_KINDS), timetable.answer(origin))
+            answer = timetable.answer(origin)
+            answer.drop_counts()
+            self._keep((origin, ALL_KINDS), answer)

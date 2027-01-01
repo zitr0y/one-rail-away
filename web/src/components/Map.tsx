@@ -873,27 +873,35 @@ export default function MapView(props: Props) {
     rider.current = null;
   }
 
-  // The start map's pet: the logo train wanders over the tracks, hub by hub.
-  const petAt = useRef<{ id: string; cameFrom: string | null } | null>(null);
+  // The start map's pet: the logo train wanders over the tracks, hub by hub. It is set
+  // up again whenever data arrives or the theme changes, and goes on where it was.
+  const pet = useRef<{ from: string; to: string; ms: number } | null>(null);
+
+  function petTimeline() {
+    const { stationsById, tracks: { curves } } = view.current;
+    const { from, to } = pet.current!;
+    const curve = curves.get(segmentKey(from, to));
+    if (!curve) return null;
+    const km = distanceKm(stationsById.get(from)!, stationsById.get(to)!);
+    return buildRideTimeline(
+      [from < to ? curve.fwd : curve.rev], { traverseMs: km / PET_KM_PER_SECOND * 1000, restMs: 0 });
+  }
 
   function nextPetRide(m: maplibregl.Map) {
-    const { stationsById, tracks: { petLinks: links, curves } } = view.current;
+    const { stationsById, tracks: { petLinks: links } } = view.current;
     if (links.length === 0) return null;
     const bounds = m.getBounds();
     const inView = (id: string) => bounds.contains(stationsById.get(id)!);
-    let at = petAt.current;
-    if (!at || !links.some((link) => link.includes(at!.id))) {
+    const last = pet.current;
+    let from = last?.to;
+    if (!from || !links.some((link) => link.includes(from!))) {
       const ids = links.flat();
       const visible = ids.filter(inView);
       const choices = visible.length ? visible : ids;
-      at = { id: choices[Math.floor(Math.random() * choices.length)], cameFrom: null };
+      from = choices[Math.floor(Math.random() * choices.length)];
     }
-    const to = nextHub(links, at.id, at.cameFrom, inView);
-    const curve = curves.get(segmentKey(at.id, to))!;
-    const km = distanceKm(stationsById.get(at.id)!, stationsById.get(to)!);
-    petAt.current = { id: to, cameFrom: at.id };
-    return buildRideTimeline(
-      [at.id < to ? curve.fwd : curve.rev], { traverseMs: km / PET_KM_PER_SECOND * 1000, restMs: 0 });
+    pet.current = { from, to: nextHub(links, from, last?.from ?? null, inView), ms: 0 };
+    return petTimeline();
   }
 
   function syncRider() {
@@ -909,7 +917,7 @@ export default function MapView(props: Props) {
       ? buildRideTimeline(
         [...before, ...(trip ? journeyLegPaths(trip.j, stationsById, journeyGeometry) : [])],
         { traverseMs: TRAVERSE_MS * (propsRef.current.legs.length + (trip ? 1 : 0)) })
-      : nextPetRide(m);
+      : (pet.current && petTimeline()) ?? nextPetRide(m);
     if (!timeline) return;
 
     const tokens = themeTokens(theme);
@@ -957,9 +965,9 @@ export default function MapView(props: Props) {
       rider.current = { marker, raf: 0 };
       return;
     }
-    apply(0, lastFrameNow);
+    apply(riding ? 0 : pet.current!.ms, lastFrameNow);
     marker.addTo(m);
-    let rideMs = 0;
+    let rideMs = riding ? 0 : pet.current!.ms;
     const frame = (now: number) => {
       const dtMs = Math.min(now - lastFrameNow, 100); // no jump after a pause in the background
       rideMs += riding ? dtMs : dtMs * 2 ** (START_ZOOM - m.getZoom());
@@ -967,6 +975,7 @@ export default function MapView(props: Props) {
         timeline = nextPetRide(m) ?? timeline;
         rideMs = 0;
       }
+      if (!riding) pet.current!.ms = rideMs;
       apply(rideMs, now);
       if (rider.current) rider.current.raf = requestAnimationFrame(frame);
     };

@@ -204,3 +204,19 @@ def test_details_are_the_same_before_and_after_packing(tmp_path):
     answer.pack()
     assert answer.details(1) == before
     assert before["frequency"]["direct_trips"] == 1
+
+
+def test_only_the_last_starts_keep_their_counts_and_others_get_them_again(tmp_path, monkeypatch):
+    monkeypatch.setattr("server.router.KEEP_COUNTS", 1)
+    _write(tmp_path, {"2027-01-04": [
+        _line("ICE 1", 600, 630), _line("ICE 2", 700, 730, "s1", "s2")]})
+    router = Router(tmp_path)
+    timetable = router.timetable()
+    for origin in (0, 1):
+        router._keep((origin, ALL_KINDS), timetable.answer(origin))
+    first, second = router._answers.values()
+    assert (first.has_counts(), second.has_counts()) == (False, True)
+    assert router._size == first.size() + second.size()
+    assert router.answer(timetable, 0) is first
+    details = router.answer(timetable, 0, counts=True).details(1)
+    assert details["frequency"]["direct_trips"] == 1
