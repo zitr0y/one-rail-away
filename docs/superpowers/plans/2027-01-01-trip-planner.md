@@ -2,9 +2,13 @@
 
 Status: **built and live 2027-01-01.**
 
+**Second version, same day** (Aaron: first one too crowded, mixed into the normal search). A separate mode, started by
+"Plan a trip with several stops" under the filters. In it every picked place becomes the next stop at once, only
+"Next stop from ..." is asked, the filters are folded up, and each journey has one Book link. "Close trip" leaves it.
+
 Changed against the design:
 - The link holds one `leg=From_To_trains_nights` per journey plus `start=`; the journey being picked stays in `from`/`to`.
-- The × of the last journey removes it and picks again from its start. Swap is off inside a trip.
+- "Undo last stop" removes the last journey and picks again from its start.
 - Two switches beside FlixBus (Aaron): Long-distance and Regional (`lib/trainkinds.ts`). They filter the journeys we have;
   a journey that is hidden is not replaced by a slower one of the other kind, and regional data is mostly German.
 

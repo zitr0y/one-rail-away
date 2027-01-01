@@ -21,6 +21,7 @@ import {
   journeyStart, legDates, linkedJourney, nextStart, readLegs, readStartDate, withNights, writeLegs,
   type CityOrigin, type LegLink, type TripLeg,
 } from "./lib/trip";
+import { placeName } from "./lib/stationNames";
 import { useTheme } from "./lib/theme";
 import { useRememberedSwitch, withMinZoom } from "./lib/smallStations";
 import { smallStationList, smallStationReach, withSmallStations } from "./lib/feeders";
@@ -81,7 +82,8 @@ export default function App() {
   const [mainReach, setReach] = useState<ReachFile | null>(null);
   const [initialTrip] = useState(() => readTrip(window.location.search, window.location.hostname));
   const [initialLegs] = useState(() => readLegs(window.location.search));
-  const [legs, setLegs] = useState<TripLeg[]>([]); // "My trip": the journeys before the one being picked
+  const [tripMode, setTripMode] = useState(initialLegs.length > 0); // every pick becomes the next stop
+  const [legs, setLegs] = useState<TripLeg[]>([]);
   const [startDate, setStartDate] = useState(
     () => readStartDate(window.location.search, localDate()) ?? localDate(1));
   const [maxTrains, setMaxTrains] = useState<MaxTrains>(initialTrip.maxTrains);
@@ -291,6 +293,7 @@ export default function App() {
       if (problem) setNotice({ text: problem });
     };
 
+    setTripMode(links.length > 0);
     if (!trip.from) return showStartPage();
     if ((trip.bus || links.some((leg) => leg.byBus)) && !busOn) { // Back to a bus trip: load the buses first
       restored.current = false;
@@ -441,30 +444,26 @@ export default function App() {
     || legs.some((leg) => leg.start.small || leg.destination.small));
   const onlyBus = dest?.journeys.length === 0; // still a bus trip when the filters hide it
   const isBusTrip = Boolean(origin?.only_bus || onlyBus || trip?.d.mode === "bus");
+  const next = tripMode && trip && destination ? nextStart(destination, stations) : null;
   useEffect(() => {
-    if (restoring) return;
+    if (restoring || next) return; // a picked stop is about to join the trip
     const query = queryFor({ from: fromName, to: toName, maxTrains, maxMinutes, small: smallTrip, bus: isBusTrip }, legLinks(legs), startDate);
     if (query === window.location.search) return;
     const shown = readTrip(window.location.search, window.location.hostname);
-    const newTrip = shown.from !== fromName || shown.to !== toName;
+    const oldLink = shown.to !== null && readLegs(window.location.search).length > 0;
+    const newTrip = !oldLink && (shown.from !== fromName || shown.to !== toName);
     window.history[newTrip ? "pushState" : "replaceState"](null, "", urlFor(query));
-  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip, isBusTrip, legs, startDate]);
+  }, [restoring, fromName, toName, maxTrains, maxMinutes, smallTrip, isBusTrip, legs, startDate, next]);
 
   const dates = legDates(startDate, legs.map((leg) => leg.nights));
-  const date = dates[legs.length]; // of the journey being picked
-  const changeDate = (next: string) => {
-    if (legs.length === 0) return setStartDate(next);
-    const days = Math.round((Date.parse(next) - Date.parse(date)) / 86_400_000);
-    setLegs(withNights(legs, legs.length - 1, legs[legs.length - 1].nights + days));
-  };
   const tripRows = [
     ...legs.map((leg, i) => ({ ...leg, date: dates[i] })),
-    ...(legs.length && trip && origin && destination ? [{ start: origin, destination, trip, date }] : []),
+    ...(trip && origin && destination ? [{ start: origin, destination, trip, date: dates[legs.length] }] : []),
   ];
 
-  const next = trip && destination ? nextStart(destination, stations) : null;
-  const addStop = () => {
-    if (!trip || !mainReach || !origin || !destination || !next || !fromName) return;
+  // In a trip a picked journey is kept at once, and its end is the next start.
+  useEffect(() => {
+    if (!tripMode || restoring || !next || !trip || !mainReach || !origin || !destination || !fromName) return;
     const leg: TripLeg = {
       from: fromName, start: journeyStart(trip.j, stationsById) ?? origin, destination, trip,
       byBus: trip.d.mode === "bus", nights: 1, reach: mainReach, cityOrigin,
@@ -481,7 +480,10 @@ export default function App() {
         setActiveField("to");
         setSheetState("collapsed"); // mobile: show the map with the places to go next
       });
-  };
+    // Only a new pick adds a stop; after a failed load its message offers Retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripMode, restoring, selectedDest]);
+  const placeOf = (station: Station) => cities.cityForStation(station.id) ?? placeName(station.name);
   const share = async () => {
     const url = window.location.href;
     try {
@@ -496,7 +498,7 @@ export default function App() {
     }
   };
 
-  const collapsedSummary = collapsedJourneySummary(dest, maxTrains, filterMinutes, byBus);
+  const collapsedSummary = tripMode ? null : collapsedJourneySummary(dest, maxTrains, filterMinutes, byBus);
   const hasContext = collapsedSummary !== null;
 
   useEffect(() => {
@@ -578,16 +580,21 @@ export default function App() {
         onLongDistance={setLongDistance}
         regional={regionalOn}
         onRegional={switchRegional}
-        trip={tripRows}
-        date={date}
-        minDate={legs.length ? dates[legs.length - 1] : localDate()}
-        onDate={changeDate}
-        onAddStop={next ? addStop : undefined}
-        onStartDate={setStartDate}
+        date={startDate}
+        onDate={setStartDate}
+        trip={tripMode ? tripRows : null}
+        tripCities={legs.length ? [legs[0].start, ...legs.map((leg) => leg.destination)].map(placeOf).join(" → ") : ""}
+        onStartTrip={() => {
+          setTripMode(true);
+          setSheetState("collapsed");
+        }}
         onNights={(index, nights) => setLegs(withNights(legs, index, nights))}
         onRemoveLast={() => (dest ? clearDest() : removeLastLeg())}
         onShare={share}
-        onStartOver={clearSelection}
+        onEndTrip={() => {
+          setTripMode(false);
+          clearSelection();
+        }}
         byBus={byBus}
         busTrip={busTrip}
         onByBus={(next) => {

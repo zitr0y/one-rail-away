@@ -384,41 +384,52 @@ button, input { font-family: inherit; }
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
 
-.trip-list .booking-date-picker { margin: 0; }
-.add-stop, .trip-actions button, .trip-nights button, .trip-remove {
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
-  color: var(--text); font: inherit; cursor: pointer;
+/* The trip planner: one quiet card under the filters. */
+.start-trip, .trip-actions button {
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
 }
-.add-stop { width: 100%; margin: 0 0 10px; padding: 9px; font-weight: 600; }
-.add-stop:hover, .trip-actions button:hover, .trip-nights button:hover:not(:disabled), .trip-remove:hover { background: var(--surface-hover); }
-/* "My trip": a dotted rail joins the numbered stops. */
-.trip-list { display: grid; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.start-trip { width: 100%; margin: 8px 0; }
+.start-trip:hover, .trip-actions button:hover { background: var(--surface-hover); }
+.trip-filters > summary { padding: 4px 0; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+.trip-list { display: grid; gap: 8px; margin-top: 4px; }
+.trip-list header { display: flex; align-items: center; justify-content: space-between; }
 .trip-list h2 { margin: 0; font-size: 16px; }
-.trip-list h2 small { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
-.trip-list > ol { margin: 0; padding: 0; list-style: none; }
-.trip-row { display: flex; align-items: center; gap: 8px; }
-.trip-row > div { flex: 1; min-width: 0; font-size: 14px; }
-.trip-date { display: block; font-size: 12px; color: var(--text-muted); }
-.trip-row summary { font-size: 13px; color: var(--text-muted); cursor: pointer; }
-.trip-row .legs { margin: 4px 0; padding-left: 18px; font-size: 13px; }
-.trip-book {
-  padding: 8px 12px; border-radius: 8px; background: #ffcc00; color: #003399;
-  font-weight: 700; font-size: 14px; text-decoration: none;
+.trip-list header label { font-size: 13px; color: var(--text-muted); }
+.trip-list header input {
+  margin-left: 4px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); font: inherit; color-scheme: light;
 }
-.trip-remove { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; }
+[data-theme="dark"] .trip-list header input { color-scheme: dark; }
+.trip-list > ol { margin: 0; padding: 0; list-style: none; }
+.trip-row { display: flex; align-items: flex-start; gap: 12px; }
+.trip-row details { flex: 1; min-width: 0; }
+.trip-row summary { display: block; cursor: pointer; } /* no triangle */
+.trip-row summary::-webkit-details-marker { display: none; }
+.trip-row summary strong { display: block; font-size: 15px; }
+.trip-row summary span { font-size: 13px; color: var(--text-muted); }
+.trip-row .legs { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.trip-book { padding: 6px 0; color: #003399; font-size: 15px; font-weight: 700; }
+[data-theme="dark"] .trip-book { color: #ffcc00; }
 .trip-nights {
-  display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 6px; padding: 4px 0 4px 12px;
+  display: flex; align-items: center; margin: 2px 0 2px 4px;
   border-left: 3px dotted var(--text-subtle); font-size: 13px; color: var(--text-muted);
 }
-.trip-nights button { width: 28px; height: 28px; padding: 0; }
-.trip-nights button:disabled { opacity: 0.45; cursor: default; }
-.trip-nights span { min-width: 62px; text-align: center; }
+.trip-nights button {
+  width: 32px; height: 32px; border: 0; background: none; color: var(--text); font-size: 18px; cursor: pointer;
+}
+.trip-nights button:disabled { opacity: 0.35; cursor: default; }
+.trip-nights span { min-width: 56px; text-align: center; }
 .trip-actions { display: flex; gap: 8px; }
-.trip-actions button { flex: 1; padding: 8px; }
-.trip-list .hint a { color: inherit; }
-.mobile-layout .trip-nights button, .mobile-layout .trip-remove { width: 44px; height: 44px; }
-.mobile-layout .trip-book, .mobile-layout .trip-actions button, .mobile-layout .add-stop { min-height: 44px; }
-.mobile-layout .trip-book { display: grid; place-items: center; }
+.planner-fields > .station-field:only-child { grid-column: 1 / -1; } /* only "Next stop from …" */
+.trip-actions button { flex: 1 1 auto; padding: 8px 6px; }
+.trip-note { margin: 0; font-size: 12px; color: var(--text-muted); }
+.trip-note a { color: inherit; }
+.mobile-layout .trip-nights button { width: 44px; height: 40px; }
+.mobile-layout .trip-book { padding: 10px 0 10px 12px; }
+.mobile-layout .start-trip, .mobile-layout .trip-actions button { min-height: 44px; }
+.mobile-layout .trip-filters > summary { padding: 10px 0; }
+.mobile-layout .trip-context p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Mobile bottom-sheet dimensions mirror mobileLayout.ts; TypeScript supplies
    the equivalent camera insets while CSS uses these values for presentation. */
@@ -568,9 +579,6 @@ button, input { font-family: inherit; }
   white-space: nowrap;
   min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px;
   background: #ffcc00; color: #003399; font: inherit; font-weight: 700; cursor: pointer;
-}
-.mobile-layout .sheet-context button.secondary {
-  margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
 .mobile-layout #planner-sheet-content {
   flex: 1;

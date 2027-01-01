@@ -410,8 +410,8 @@ it("keeps a start picked while the bus stops were still loading", async () => {
   expect(map.reach?.origin).toBe("par");
 });
 
-const addStop = async () => {
-  fireEvent.click(screen.getAllByRole("button", { name: /Add next stop/ })[0]);
+const startTrip = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Plan a trip with several stops" }));
   await flush();
 };
 const bookLinks = () => screen.getAllByRole("link", { name: /^Book / }).map((a) =>
@@ -431,17 +431,20 @@ it("plans a trip of several journeys, and opens it again from its link", async (
   await flush();
   await click("ber");
   await click("par", "dest");
-  await addStop();
+  await startTrip(); // the journey on screen becomes the first one
+  expect(screen.queryByText("Search on Trainline")).toBeNull();
   expect(map.legs.map((leg) => leg.destination.id)).toEqual(["par"]);
   expect(map.selectedDest).toBeNull();
   await click("lil", "dest"); // arrived at one Paris station, leaves from the other
   fireEvent.click(screen.getByRole("button", { name: "More nights in Paris" }));
   await flush();
-  expect(screen.getByRole("region", { name: "My trip" }).textContent).toContain("2 journeys · 8 h 47 min travel");
+  expect(screen.getByRole("region", { name: "My trip" }).textContent).toContain("8 h 47 min of travel in total");
   const links = ["from=ber&to=par&date=2027-01-02", "from=par2&to=lil&date=2027-01-04"];
   expect(bookLinks()).toEqual(links);
   const shared = window.location.search;
-  expect(shared).toContain("leg=Berlin_Paris_1_2&start=2027-01-02");
+  expect(shared).not.toContain("&to=");
+  expect(shared).toBe(
+    "?leg=Berlin_Paris_1_2&leg=Paris+%28All+stations%29_Lille_1_1&start=2027-01-02&from=Lille&trains=1");
   cleanup();
 
   window.history.replaceState(null, "", `/${shared}`);
@@ -450,22 +453,23 @@ it("plans a trip of several journeys, and opens it again from its link", async (
   expect(window.location.search).toBe(shared);
   expect(bookLinks()).toEqual(links);
 
-  fireEvent.click(screen.getByRole("button", { name: "Remove Paris Nord to Lille" }));
-  fireEvent.click(screen.getByRole("button", { name: "Remove Berlin to Paris" }));
+  await goBack();
+  expect(map.legs).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Undo last stop" }));
   await flush();
   expect([map.reach?.origin, map.selectedDest, map.legs.length]).toEqual(["ber", null, 0]);
   vi.useRealTimers();
 });
 
-it("keeps the trip when the map is tapped beside a station, and starts over on request", async () => {
+it("keeps the trip when the map is tapped beside a station, and closes it on request", async () => {
   render(<App />);
   await flush();
+  await startTrip();
   await click("ber");
   await click("par", "dest");
-  await addStop();
   act(() => map.onEmptyClick());
   expect(map.legs).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close trip" }));
   await flush();
   expect([map.legs.length, map.reach]).toEqual([0, null]);
   expect(window.location.search).toBe("");

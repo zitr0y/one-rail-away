@@ -1,4 +1,4 @@
-import { bookingEnds, bookingLink } from "../lib/booking";
+import { bookingEnds, bookingLink, localDate } from "../lib/booking";
 import { bestTrip, type MaxTrains, type ShownEntry } from "../lib/geojson";
 import { changesLabel, durationLabel } from "../lib/planner";
 import { journeyStart } from "../lib/trip";
@@ -37,13 +37,11 @@ interface Props {
   busTrip?: ShownEntry | null; // the bus to compare the train with, perhaps to another stop in the city
   onByBus?: (byBus: boolean) => void;
   date: string;
-  minDate: string;
   onDate: (date: string) => void;
-  onAddStop?: () => void; // missing when no journey can start at the destination
 }
 
 export default function TripDetails(
-  { origin, destination, dest, maxTrains, maxMinutes, stationsById, byBus, busTrip, onByBus, date, minDate, onDate, onAddStop }: Props,
+  { origin, destination, dest, maxTrains, maxMinutes, stationsById, byBus, busTrip, onByBus, date, onDate }: Props,
 ) {
   const siteConfig = useSiteConfig();
   const trip = bestTrip(dest, maxTrains, maxMinutes, byBus);
@@ -62,9 +60,6 @@ export default function TripDetails(
     <div className="trip-details">
       <h2>{start.name} → {destination.name}</h2>
       <p className="duration">{estimated && "about "}{durationLabel(journey.duration_min)} · {changesLabel(journey.trains)}{frequency && ` · ${frequency}`}</p>
-      {onAddStop && (
-        <button type="button" className="add-stop" onClick={onAddStop}>+ Add next stop</button>
-      )}
       {byTrain && busTrip && (
         <div className="stop-toggle" role="group" aria-label="Train or bus">
           <button type="button" aria-pressed={!isBus} className={isBus ? "" : "active"}
@@ -96,7 +91,7 @@ export default function TripDetails(
         </a>
       ) : (
         <>
-          <DatePicker date={date} min={minDate} onChange={onDate} />
+          <DatePicker date={date} min={localDate()} onChange={onDate} />
           <a className="book" href={bookingLink(trip, start, destination, stationsById, date)}
              target="_blank" rel="noopener noreferrer">
             Search on {siteConfig.booking_partner ?? "Trainline"}

@@ -4,7 +4,7 @@ import TripDetails from "./TripDetails";
 import StopToggle from "./StopToggle";
 import TimeSlider from "./TimeSlider";
 import MapSwitch from "./MapSwitch";
-import TripList, { tripSummary, type TripRow } from "./TripList";
+import TripList, { type TripRow } from "./TripList";
 import { api } from "../lib/api";
 import type { CityLookup } from "../lib/cities";
 import { cityOptions, destOptions, swapEnabled, smallOptions, toEnabled, toFieldOptions } from "../lib/planner";
@@ -42,16 +42,15 @@ interface Props {
   onLongDistance: (show: boolean) => void;
   regional: boolean;
   onRegional: (show: boolean) => void;
-  trip: TripRow[]; // the journeys so far and the one being picked; empty without "+ Add next stop"
-  date: string; // of the journey being picked
-  minDate: string;
-  onDate: (date: string) => void;
-  onAddStop?: () => void;
-  onStartDate: (date: string) => void;
+  date: string;
+  onDate: (date: string) => void; // also the first day of a trip
+  trip: TripRow[] | null; // null outside the trip planner
+  tripCities: string; // "Berlin → Paris", once the trip has a journey
+  onStartTrip: () => void;
   onNights: (index: number, nights: number) => void;
   onRemoveLast: () => void;
   onShare: () => void;
-  onStartOver: () => void;
+  onEndTrip: () => void;
   byBus: boolean; // show the bus trip although a train goes there too
   busTrip?: ShownEntry | null; // the bus alternative to the shown train
   onByBus: (byBus: boolean) => void;
@@ -99,6 +98,40 @@ export default function JourneyPlanner(props: Props) {
     [reach, stationsById, filterMinutes, cities],
   );
 
+  const filters = (
+    <>
+      <div className="planner-divider" />
+      <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
+      <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
+      <div className="map-switches">
+        <MapSwitch label="Long-distance" checked={props.longDistance} onChange={props.onLongDistance} />
+        <MapSwitch label="Regional" checked={props.regional} onChange={props.onRegional} />
+        {props.bus !== null && (
+          <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
+        )}
+      </div>
+      {!props.longDistance && (
+        <p className="hint">
+          {props.regional
+            ? "Regional trains are incomplete: mostly direct ones between big and small stations in Germany."
+            : props.bus ? "Only buses are shown." : "Nothing to show: switch on at least one."}
+        </p>
+      )}
+      {!origin && (
+        <p className="hint">Tracks join the big cities. Zoom in for all other stations.</p>
+      )}
+      {props.bus && (
+        <p className="hint">
+          {origin
+            ? "Green dotted lines and green rings: places only a bus reaches within your limits."
+            : "Green dots: stops with buses only."}
+        </p>
+      )}
+    </>
+  );
+  // In a trip the next start is always the last stop: only ask where to go.
+  const onTheWay = props.tripCities !== "";
+
   return (
     <aside className={`panel planner${props.mobile ? ` sheet-${props.sheetState}` : ""}`}>
       {props.mobile && (
@@ -137,7 +170,7 @@ export default function JourneyPlanner(props: Props) {
       )}
       {!origin && (
         <p className="intro">
-          <strong>How far can you get by train?</strong>
+          <strong>{props.trip ? "Where does your trip start?" : "How far can you get by train?"}</strong>
           Pick a starting station, here or on the map.
         </p>
       )}
@@ -155,28 +188,32 @@ export default function JourneyPlanner(props: Props) {
         </p>
       ) : (
       <div className="planner-fields">
-        <span className="fields-gutter" aria-hidden="true" hidden={collapsed} />
-        <StationField
-          label="From"
-          placeholder={props.mobile ? "From" : "From: city or station"}
-          armed={armed === "from"}
-          value={originLabel ?? origin?.name ?? ""}
-          search={searchFrom}
-          onPick={props.onSetOrigin}
-          onClear={props.onClearOrigin}
-          onFocusField={() => {
-            props.onArm("from");
-            expandIfCollapsed();
-          }}
-          autoEdit={pendingEdit === "from"}
-          onAutoEditDone={clearPendingEdit}
-        />
-        <button className="swap-btn" onClick={props.onSwap}
-                disabled={props.trip.length > 0 || !swapEnabled(!!origin, !!destination?.has_reach)}
-                aria-label="Swap From and To" hidden={collapsed}>⇄</button>
+        {!onTheWay && (
+          <>
+            <span className="fields-gutter" aria-hidden="true" hidden={collapsed} />
+            <StationField
+              label="From"
+              placeholder={props.mobile ? "From" : "From: city or station"}
+              armed={armed === "from"}
+              value={originLabel ?? origin?.name ?? ""}
+              search={searchFrom}
+              onPick={props.onSetOrigin}
+              onClear={props.onClearOrigin}
+              onFocusField={() => {
+                props.onArm("from");
+                expandIfCollapsed();
+              }}
+              autoEdit={pendingEdit === "from"}
+              onAutoEditDone={clearPendingEdit}
+            />
+            <button className="swap-btn" onClick={props.onSwap}
+                    disabled={!swapEnabled(!!origin, !!destination?.has_reach)}
+                    aria-label="Swap From and To" hidden={collapsed}>⇄</button>
+          </>
+        )}
         <StationField
           label="To"
-          placeholder={props.mobile ? "To" : origin ? "To: station, or pick on the map" : "To: pick a start first"}
+          placeholder={onTheWay ? `Next stop from ${originLabel ?? origin?.name}` : props.mobile ? "To" : origin ? "To: station, or pick on the map" : "To: pick a start first"}
           disabled={!toEnabled(!!origin)}
           armed={armed === "to"}
           value={destination?.name ?? ""}
@@ -198,65 +235,44 @@ export default function JourneyPlanner(props: Props) {
       {collapsed && props.collapsedSummary && (
         <div className="sheet-context">
           <p role="status">{props.collapsedSummary}</p>
-          {props.onAddStop && (
-            <button type="button" className="secondary" onClick={props.onAddStop} aria-label="Add next stop">+ Stop</button>
-          )}
           <button type="button" onClick={() => props.onSheetStateChange("expanded")}>
             Tickets
           </button>
         </div>
       )}
 
-      {collapsed && !props.collapsedSummary && props.trip.length > 0 && (
+      {collapsed && onTheWay && (
         <div className="sheet-context trip-context">
-          <p>{tripSummary(props.trip)}</p>
+          <p>{props.tripCities}</p>
           <button type="button" onClick={() => props.onSheetStateChange("expanded")}>My trip</button>
         </div>
       )}
 
       <div id="planner-sheet-content" hidden={collapsed}>
-        {props.trip.length > 0 && (
-          <TripList rows={props.trip} stationsById={stationsById} onStartDate={props.onStartDate}
-                    onNights={props.onNights} onRemoveLast={props.onRemoveLast}
-                    onShare={props.onShare} onStartOver={props.onStartOver} />
-        )}
-        {props.trip.length === 0 && <div className="planner-divider" />}
-        <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
-        <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
-        <div className="map-switches">
-          <MapSwitch label="Long-distance" checked={props.longDistance} onChange={props.onLongDistance} />
-          <MapSwitch label="Regional" checked={props.regional} onChange={props.onRegional} />
-          {props.bus !== null && (
-            <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
-          )}
-        </div>
-        {!props.longDistance && (
-          <p className="hint">
-            {props.regional
-              ? "Regional trains are incomplete: mostly direct ones between big and small stations in Germany."
-              : props.bus ? "Only buses are shown." : "Nothing to show: switch on at least one."}
-          </p>
-        )}
-        {!origin && (
-          <p className="hint">Tracks join the big cities. Zoom in for all other stations.</p>
-        )}
-        {props.bus && (
-          <p className="hint">
-            {origin
-              ? "Green dotted lines and green rings: places only a bus reaches within your limits."
-              : "Green dots: stops with buses only."}
-          </p>
+        {props.trip ? (
+          <>
+            <details className="trip-filters"><summary>Filters</summary>{filters}</details>
+            <TripList rows={props.trip} stationsById={stationsById} onStartDate={props.onDate}
+                      onNights={props.onNights} onRemoveLast={props.onRemoveLast}
+                      onShare={props.onShare} onEndTrip={props.onEndTrip} />
+          </>
+        ) : (
+          <>
+            {filters}
+            <button type="button" className="start-trip" onClick={props.onStartTrip}>
+              Plan a trip with several stops
+            </button>
+          </>
         )}
 
-        {origin && destination && dest && (
+        {!props.trip && origin && destination && dest && (
           <>
           <div className="planner-divider" />
           <TripDetails origin={origin} destination={destination} dest={dest}
                        maxTrains={maxTrains} maxMinutes={filterMinutes}
                        stationsById={stationsById}
                        byBus={props.byBus} busTrip={props.busTrip} onByBus={props.onByBus}
-                       date={props.date} minDate={props.minDate} onDate={props.onDate}
-                       onAddStop={props.onAddStop} />
+                       date={props.date} onDate={props.onDate} />
           </>
         )}
       </div>
