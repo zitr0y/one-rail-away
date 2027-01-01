@@ -63,9 +63,9 @@ describe("map sizes", () => {
   });
 
   it("scales capital stars by n_routes", () => {
-    const stops = starSizeExpression().slice(3);
-    expect(stops[1]).toBe(0.55);
-    expect(stops[stops.length - 1]).toBe(1.05);
+    const normal = starSizeExpression().at(-1) as unknown[]; // from zoom 4.5 on, smaller before
+    expect(normal[4]).toBe(0.55);
+    expect(normal.at(-1)).toBe(1.05);
   });
 });
 

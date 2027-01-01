@@ -22,7 +22,7 @@ function radiusByZoom(stops: [number, number, number][]): ExpressionSpecificatio
 
 /** Plain station dots: quiet specks from afar, clear targets close up. */
 export function dotRadiusExpression(): ExpressionSpecification {
-  return radiusByZoom([[4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]]);
+  return radiusByZoom([[2.5, 0.4, 1.8], [4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]]);
 }
 
 /** Hubs are white dots with an outline; closer in, other important stations
@@ -37,12 +37,13 @@ export function forHubs(hub: unknown, other: unknown) {
 }
 
 export function hubStrokeWidthExpression(): ExpressionSpecification {
-  return forHubs(1.6, 0) as unknown as ExpressionSpecification;
+  const [step, zoom, fromAfar, ...closer] = forHubs(1.6, 0);
+  return [step, zoom, ["*", 0.5, fromAfar], 3.5, fromAfar, ...closer] as unknown as ExpressionSpecification;
 }
 
 /** Reachable stations sit above the plain dots, so they are slightly larger. */
 export function reachDotRadiusExpression(): ExpressionSpecification {
-  return radiusByZoom([[4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);
+  return radiusByZoom([[2.5, 0.7, 2.6], [4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);
 }
 
 /** The ring that separates touching dots: a hairline from afar. Places reached
@@ -74,7 +75,7 @@ export function lineWidthExpression(): ExpressionSpecification {
     ["interpolate", ["linear"], ["ln", ["get", "weight"]], 0, branch, 6, trunk];
   return [
     "interpolate", ["linear"], ["zoom"],
-    4, byWeight(1.2, 4), 6, byWeight(1.5, 5.5), 9, byWeight(2, 8),
+    2.5, byWeight(0.6, 2), 4, byWeight(1.2, 4), 6, byWeight(1.5, 5.5), 9, byWeight(2, 8),
   ] as unknown as ExpressionSpecification;
 }
 
@@ -84,13 +85,16 @@ export function lineWidthExpression(): ExpressionSpecification {
  * 0.55–1.05 of the 22px logical star = ~12px to ~23px.
  */
 export function starSizeExpression(): ExpressionSpecification {
-  return [
+  const size = [
     "interpolate",
     ["linear"],
     ["sqrt", ["max", ["get", "n_routes"], 0]],
     0, 0.55,
     Math.sqrt(74), 1.05,
-  ] as ExpressionSpecification;
+  ];
+  return [
+    "interpolate", ["linear"], ["zoom"], 2.5, ["*", 0.45, size], 4.5, size,
+  ] as unknown as ExpressionSpecification;
 }
 
 function insidePolygon(x: number, y: number, poly: [number, number][]): boolean {

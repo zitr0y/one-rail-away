@@ -214,6 +214,7 @@ export default function MapView(props: Props) {
       style: styleUrl(props.theme),
       center: [8, 50],
       zoom: START_ZOOM,
+      minZoom: 2.5, // all of Europe on a phone
       // Attribution is added below as CollapsedAttributionControl: always the
       // compact ⓘ button, never auto-expanded; the timetable credits
       // (condition of use, see below) stay one tap away.
@@ -259,7 +260,7 @@ export default function MapView(props: Props) {
         id: "hub-sleepers", type: "line", source: "hub-tracks",
         paint: {
           "line-color": track.sleepers, "line-dasharray": [0.25, 0.85],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 5, 5, 8, 8, 13],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 2.5, 2.5, 4, 6.5, 5, 8, 8, 13],
         },
       }, belowLabels);
       m.addLayer({
@@ -267,8 +268,8 @@ export default function MapView(props: Props) {
         layout: { "line-join": "round" },
         paint: {
           "line-color": track.rails,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 5, 1, 8, 1.8],
-          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 3, 1.4, 5, 2.4, 8, 4.5], // between the rails
+          "line-width": ["interpolate", ["linear"], ["zoom"], 2.5, 0.4, 4, 0.85, 5, 1, 8, 1.8],
+          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 2.5, 0.8, 4, 1.9, 5, 2.4, 8, 4.5], // between the rails
         },
       }, belowLabels);
       // Base layer draws deduped physical segments (backlog X): a shared trunk
@@ -359,7 +360,7 @@ export default function MapView(props: Props) {
             ["literal", ["Noto Sans Bold"]], ["literal", ["Noto Sans Regular"]]],
           "text-size": [
             "interpolate", ["linear"], ["zoom"],
-            4, ["case", ["get", "major"], 12, 11], 9, ["case", ["get", "major"], 17, 14],
+            2.5, 9, 4, ["case", ["get", "major"], 12, 11], 9, ["case", ["get", "major"], 17, 14],
           ],
           "text-anchor": "left", // always right of the dot
           "text-offset": ["case", ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
@@ -845,7 +846,8 @@ export default function MapView(props: Props) {
       prevMirror = tf.mirror;
       marker.setLngLat([s.lng, s.lat]);
       marker.setRotation(tf.rotateDeg);
-      inner.style.transform = tf.mirror ? "scaleX(-1)" : "";
+      const size = Math.min(1, 2 ** ((m!.getZoom() - START_ZOOM) / 2)); // smaller from afar
+      inner.style.transform = `scale(${tf.mirror ? -size : size}, ${size})`;
     }
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
