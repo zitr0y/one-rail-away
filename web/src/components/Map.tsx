@@ -33,7 +33,7 @@ import {
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { distanceKm, smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
-import { knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
+import { biggestNetwork, knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, HubLink, ReachFile, Station } from "../lib/types";
 
@@ -43,7 +43,8 @@ const CLICK_TOLERANCE_PX = 6;
 const START_ZOOM = 4.5;
 /** TUNING POINT: the pet train's speed at START_ZOOM. Zoomed in it goes slower,
  *  so it always looks equally fast. */
-const PET_KM_PER_SECOND = 45;
+const PET_KM_PER_SECOND = 28;
+const PET_WIDTH_PX = 34;
 const NONE_HIDDEN: HiddenStations = new Map();
 const EMPTY = { type: "FeatureCollection", features: [] } as const;
 /**
@@ -143,7 +144,7 @@ export default function MapView(props: Props) {
     [stations, hiddenFromAfar, hubs]);
   const tracks = useMemo(() => {
     const links = knownLinks(hubLinks, stationsById);
-    return { links, curves: trackCurves(links, stationsById) };
+    return { petLinks: biggestNetwork(links), curves: trackCurves(links, stationsById) };
   }, [hubLinks, stationsById]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
@@ -772,7 +773,7 @@ export default function MapView(props: Props) {
   const petAt = useRef<{ id: string; cameFrom: string | null } | null>(null);
 
   function nextPetRide(m: maplibregl.Map) {
-    const { stationsById, tracks: { links, curves } } = view.current;
+    const { stationsById, tracks: { petLinks: links, curves } } = view.current;
     if (links.length === 0) return null;
     const bounds = m.getBounds();
     const inView = (id: string) => bounds.contains(stationsById.get(id)!);
@@ -811,8 +812,9 @@ export default function MapView(props: Props) {
       ? "drop-shadow(0 0 3px rgba(255,255,255,0.55))"
       : "drop-shadow(0 1px 2px rgba(0,0,0,0.4))";
     const inner = document.createElement("div");
-    const mascot = trip?.d.mode === "bus" ? busRiderSvg : riderSvg;
-    inner.innerHTML = mascot(tokens.riderStroke, tokens.riderHollow);
+    inner.innerHTML = trip?.d.mode === "bus"
+      ? busRiderSvg(tokens.riderStroke, tokens.riderHollow)
+      : riderSvg(tokens.riderStroke, tokens.riderHollow, trip ? undefined : PET_WIDTH_PX);
     el.appendChild(inner);
     const marker = new maplibregl.Marker({
       element: el, rotationAlignment: "map", pitchAlignment: "map",

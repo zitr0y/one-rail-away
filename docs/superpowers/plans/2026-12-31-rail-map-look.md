@@ -81,3 +81,4 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
 5. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
 6. **Bundle train lines when zoomed in** (Aaron, 2027-01-01): parallel lines on one corridor should run together. Tried
    once and it didn't work, so it needs its own full attempt with a design first, not a side task.
+   Design: `2027-01-01-line-bundling.md`.

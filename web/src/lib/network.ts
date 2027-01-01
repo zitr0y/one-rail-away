@@ -31,6 +31,25 @@ export function networkGeoJSON(curves: HopGeometryLookup): FeatureCollection<Lin
   };
 }
 
+/** The tracks of the biggest connected network: on a separate small one, like
+ *  Portugal's, the pet train would be trapped. */
+export function biggestNetwork(links: HubLink[]): HubLink[] {
+  let biggest: HubLink[] = [];
+  let rest = links;
+  while (rest.length > biggest.length) {
+    const reached = new Set(rest[0]);
+    let before = 0;
+    while (reached.size > before) {
+      before = reached.size;
+      for (const link of rest) if (link.some((id) => reached.has(id))) link.forEach((id) => reached.add(id));
+    }
+    const network = rest.filter(([id]) => reached.has(id));
+    if (network.length > biggest.length) biggest = network;
+    rest = rest.filter(([id]) => !reached.has(id));
+  }
+  return biggest;
+}
+
 /** The hub the pet train visits next: a random neighbour, if possible one in
  *  view and not the one it just left. */
 export function nextHub(

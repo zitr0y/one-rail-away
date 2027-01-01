@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { knownLinks, networkGeoJSON, nextHub, trackCurves } from "./network";
+import { biggestNetwork, knownLinks, networkGeoJSON, nextHub, trackCurves } from "./network";
 import type { HubLink, Station } from "./types";
 
 it("draws a line between known stations and skips unknown ones", () => {
@@ -17,4 +17,10 @@ it("sends the pet train onward, and back at a dead end or the edge of the view",
   expect(nextHub(links, "C", "B", all)).toBe("B");
   expect(nextHub(links, "B", "A", (id) => id !== "C")).toBe("A");
   expect(nextHub(links, "B", "A", () => false)).toBe("C");
+});
+
+it("keeps the pet train off small separate networks", () => {
+  const links: HubLink[] = [["Porto", "Lisboa"], ["C", "D"], ["A", "B"], ["B", "C"]];
+  expect(biggestNetwork(links)).toEqual(links.slice(1));
+  expect(biggestNetwork([])).toEqual([]);
 });

@@ -6,8 +6,8 @@ import busRider from "../assets/bus-rider.svg?raw";
 // viewBox is vertically symmetric about the rail (y=80): with the Marker's
 // default center anchor, the wheels sit ON the polyline and rotation pivots
 // on the rail point. Spec: 2026-07-12-branding-phase2-design.md §Sprite.
-export function riderSvg(stroke: string, hollow: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 28 132 104" width="46">
+export function riderSvg(stroke: string, hollow: string, width = 46): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 28 132 104" width="${width}">
   <path d="M38 80 V46 Q38 36 48 36 H118 Q136 36 146 50 L156 68 Q160 76 152 80 Z"
         stroke="${stroke}" stroke-width="4" fill="${hollow}" stroke-linejoin="round"/>
   <circle cx="65.36" cy="80" r="4" stroke="${stroke}" stroke-width="3" fill="${hollow}"/>
