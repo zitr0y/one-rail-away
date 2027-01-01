@@ -110,10 +110,16 @@ export function segmentKey(a: string, b: string): string {
 /** Both traversal orientations of one physical hop's geometry: `fwd` runs
  *  idA→idB (idA < idB), `rev` is the same points reversed. Precomputed once
  *  (backlog AU) so per-hop lookups never allocate a `.reverse()` copy. */
-export interface HopGeometry { fwd: [number, number][]; rev: [number, number][] }
+export interface HopGeometry {
+  fwd: [number, number][];
+  rev: [number, number][];
+  /** The line cut where others join or leave it; a shared piece has one id. */
+  pieces?: LinePiece[];
+}
+export interface LinePiece { id: string; coords: [number, number][] }
 
 /** Precomputed smoothed geometry per physical hop, keyed by segmentKey.
- *  Built client-side by smoothPaths.ts (backlog I). */
+ *  Built by bundle.ts for journeys, by smoothPaths.ts for the start map's tracks. */
 export type HopGeometryLookup = Map<string, HopGeometry>;
 
 function hopCoords(
@@ -174,10 +180,12 @@ export function segmentsGeoJSON(
   for (const { d, j } of shownList) {
     for (const leg of j.legs) {
       if (!isTrainLeg(leg)) continue;
-      for (const segment of legSegments(leg, stationsById, hopGeometry)) {
-        const prev = best.get(segment.key);
+      const drawn = legSegments(leg, stationsById, hopGeometry).flatMap((segment) =>
+        hopGeometry?.get(segment.key)?.pieces ?? [{ id: segment.key, coords: segment.coords }]);
+      for (const segment of drawn) {
+        const prev = best.get(segment.id);
         if (!prev) {
-          best.set(segment.key, {
+          best.set(segment.id, {
             coords: segment.coords, duration_min: j.duration_min, weight: 1,
             frequency_class: frequencyClass(d),
           });

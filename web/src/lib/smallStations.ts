@@ -1,8 +1,7 @@
 // Which stations the map leaves out until it is zoomed in, and how journeys are
 // drawn without them (backlog AI). Pure functions plus the remembered setting.
 import { useCallback, useState } from "react";
-import { segmentKey } from "./geojson";
-import { distanceKm, expandHops } from "./smoothPaths";
+import { distanceKm } from "./smoothPaths";
 import type { Journey, Leg, ReachFile, Station } from "./types";
 
 /** TUNING POINTS. A station with hardly any routes needs MAX_SPACING_KM to the
@@ -106,54 +105,9 @@ export function hiddenStations(stations: Station[]): HiddenStations {
   return hidden;
 }
 
-/** How much longer than the direct line a corridor may be (TUNING POINT). */
-const MAX_DETOUR = 1.05;
-
-/** Fast trains skip stations that slower ones serve, which draws a second line
- *  right beside the first. For every such hop: the stations of the slower
- *  route between its ends, if that route is hardly longer. Keyed by
- *  segmentKey(a, b), listed from a to b (a < b). */
-export function corridors(
-  reach: ReachFile, stationsById: Map<string, Station>,
-): Map<string, string[]> {
-  const hops = [...expandHops(reach).values()]
-    .flatMap(({ a, b }) => {
-      const from = stationsById.get(a);
-      const to = stationsById.get(b);
-      return from && to ? [{ a, b, to, km: distanceKm(from, to) }] : [];
-    })
-    .sort((x, y) => x.km - y.km);
-  const result = new Map<string, string[]>();
-  // Shortest first: `links` only ever holds shorter hops, already settled.
-  const links = new Map<string, { id: string; km: number }[]>();
-  for (const { a, b, to, km } of hops) {
-    // Cheapest-first search from a to b, dropping every too long detour.
-    const open = new Map([[a, { km: 0, path: [a] }]]);
-    const done = new Set<string>();
-    while (open.size > 0 && !done.has(b)) {
-      const [id, best] = [...open].reduce((x, y) => (y[1].km < x[1].km ? y : x));
-      open.delete(id);
-      done.add(id);
-      if (id === b) result.set(segmentKey(a, b), best.path);
-      for (const next of links.get(id) ?? []) {
-        const total = best.km + next.km;
-        if (done.has(next.id) || total >= (open.get(next.id)?.km ?? Infinity)
-          || total + distanceKm(stationsById.get(next.id)!, to) > km * MAX_DETOUR) continue;
-        const known = result.get(segmentKey(id, next.id)) ?? [id, next.id];
-        const stretch = known[0] === id ? known : [...known].reverse();
-        open.set(next.id, { km: total, path: [...best.path, ...stretch.slice(1)] });
-      }
-    }
-    links.set(a, [...(links.get(a) ?? []), { id: b, km }]);
-    links.set(b, [...(links.get(b) ?? []), { id: a, km }]);
-  }
-  return result;
-}
-
 /** The reach as the overview draws it: only shown destinations, every journey
- *  as one run through the shown stations along the shared corridors. A change
- *  at a hidden station leaves no gap. Trip details, search and the selected
- *  line keep the real legs. */
+ *  as one run through the shown stations. A change at a hidden station leaves no
+ *  gap. Trip details, search and the selected line keep the real legs. */
 export function overviewReach(
   reach: ReachFile, hidden: HiddenStations, stationsById: Map<string, Station>,
 ): ReachFile {
@@ -166,12 +120,12 @@ export function overviewReach(
     .map(standIn)
     .filter((id): id is string => id !== null && stationsById.has(id))
     .filter((id, i, stops) => id !== stops[i - 1]);
-  const withRoutes = (route: (stops: string[]) => string[]): ReachFile => ({
+  return {
     ...reach,
     destinations: reach.destinations.filter((d) => !hidden.has(d.id)).map((d) => ({
       ...d,
       journeys: d.journeys.map((j) => {
-        const stops = route(shownStops(j));
+        const stops = shownStops(j);
         const run: Leg = {
           train: "", dep: "", arr: "",
           from: stops[0], via: stops.slice(1, -1), to: stops[stops.length - 1],
@@ -179,15 +133,7 @@ export function overviewReach(
         return { ...j, legs: stops.length < 2 ? [] : [run] };
       }),
     })),
-  });
-  const direct = withRoutes((stops) => stops);
-  const routes = corridors(direct, stationsById);
-  return withRoutes((stops) => stops.flatMap((id, i) => {
-    if (i === 0) return [id];
-    const route = routes.get(segmentKey(stops[i - 1], id));
-    if (!route) return [id];
-    return (route[0] === stops[i - 1] ? route : [...route].reverse()).slice(1);
-  }));
+  };
 }
 
 /** A switch that is on by default and remembered. Storage can be blocked or

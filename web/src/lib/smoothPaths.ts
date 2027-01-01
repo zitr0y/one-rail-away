@@ -131,7 +131,7 @@ const MAX_CONTROL_FRACTION = 0.4;
  *  overshoot into neighbouring stations. */
 const MAX_CONTROL_KM = 30;
 
-const KM_PER_DEG = 111.32; // per degree of latitude; lon scaled by cos(lat)
+export const KM_PER_DEG = 111.32; // per degree of latitude; lon scaled by cos(lat)
 
 // Sampling: points per curve scale with hop length between these bounds.
 const MIN_POINTS = 8;
@@ -178,6 +178,16 @@ function dedupeConsecutive(coords: [number, number][]): [number, number][] {
     out.push(c);
   }
   return out;
+}
+
+/** A curve between two points in km, leaving along `start` and arriving along `end`. */
+export function bezier(p0: Vec, start: Vec, p3: Vec, end: Vec): Vec[] {
+  const lengthKm = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
+  const d = CURVINESS * lengthKm;
+  const points = Math.min(MAX_POINTS, Math.max(MIN_POINTS, Math.round(lengthKm / KM_PER_POINT)));
+  return Array.from({ length: points }, (_, i) => cubic(
+    p0, [p0[0] + start[0] * d, p0[1] + start[1] * d],
+    [p3[0] - end[0] * d, p3[1] - end[1] * d], p3, i / (points - 1)));
 }
 
 /** One hop's cubic Bézier, oriented a→b, sampled to a polyline. First/last

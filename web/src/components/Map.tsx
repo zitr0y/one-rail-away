@@ -31,8 +31,9 @@ import {
   drawChangeIcon,
 } from "../lib/dots";
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
-import { distanceKm, smoothedLookupFor } from "../lib/smoothPaths";
+import { distanceKm } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
+import { bundledLookupFor } from "../lib/bundle";
 import { biggestNetwork, knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, HubLink, ReachFile, Station } from "../lib/types";
@@ -158,7 +159,7 @@ export default function MapView(props: Props) {
     () => mainReach && overviewReach(mainReach, hidden, stationsById),
     [mainReach, hidden, stationsById]);
   const overviewGeometry = useMemo(
-    () => overview && smoothedLookupFor(overview, stationsById), [overview, stationsById]);
+    () => overview && bundledLookupFor(overview, stationsById), [overview, stationsById]);
   // The bus network is drawn the same way, from its own reach. Zoomed in it gets
   // all its stops, but the lines stay bundled: they would bury the trains.
   const busReach = useMemo(() => reach?.bus ? {
@@ -173,7 +174,7 @@ export default function MapView(props: Props) {
     () => busReach && overviewReach(busReach, busHiddenFromAfar, stationsById),
     [busReach, busHiddenFromAfar, stationsById]);
   const busOverviewGeometry = useMemo(
-    () => busOverview && smoothedLookupFor(busOverview, stationsById), [busOverview, stationsById]);
+    () => busOverview && bundledLookupFor(busOverview, stationsById), [busOverview, stationsById]);
   // Places the overview shows as reached by bus: not those in a city where a
   // train already arrives (its station is what hides the bus stop).
   const busPlaces = useMemo(() => {
@@ -193,7 +194,7 @@ export default function MapView(props: Props) {
   // Curves always come from the full reach file: the filters hide lines but
   // never reshape them. The real stops are only needed once a line is selected.
   const journeyGeometry = useMemo(
-    () => tripReach && selectedDest ? smoothedLookupFor(tripReach, stationsById) : null,
+    () => tripReach && selectedDest ? bundledLookupFor(tripReach, stationsById) : null,
     [tripReach, selectedDest, stationsById]);
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const latest = {

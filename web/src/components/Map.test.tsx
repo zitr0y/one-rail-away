@@ -165,7 +165,7 @@ describe("MapView station sources", () => {
       <MapView {...baseProps} stations={line} reach={reach} {...props} />));
     expect(ids("all-stations")).toEqual(["hub", "far"]);
     expect(ids("reach-dots")).toEqual(["far"]);
-    expect(ids("reach-segments")).toEqual(["far|hub"]);
+    expect(ids("reach-segments")).toEqual(["hub>0"]);
     for (const props of [{ selectedDest: "small" }, { selectedDest: "far" }]) {
       show(props);
       expect(ids("all-stations")).toContain("small");

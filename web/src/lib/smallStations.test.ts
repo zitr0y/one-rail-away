@@ -44,19 +44,6 @@ describe("overviewReach", () => {
     const full = reach([leg("A", "s")], [leg("A", "s"), leg("s", "B")]);
     expect(stopsOf(overviewReach(full, new Map([["s", null]]), byId))).toEqual([["A", "B"]]);
   });
-
-  it("draws a fast train along the stations slower trains serve", () => {
-    const full = reach([leg("A", "B", "C", "D")], [leg("A", "D"), leg("D", "B")]);
-    expect(stopsOf(overviewReach(full, new Map([["s", null]]), byId)))
-      .toEqual([["A", "B", "C", "D"], ["A", "B", "C", "D", "C", "B"]]);
-  });
-
-  it("keeps the direct line when the slower route is a real detour", () => {
-    const off = { ...station("B", 9, 1), lat: 51 };
-    const full = reach([leg("A", "B", "C")], [leg("A", "C")]);
-    expect(stopsOf(overviewReach(full, new Map([["s", null]]), new Map([...byId, ["B", off]]))))
-      .toEqual([["A", "B", "C"], ["A", "C"]]);
-  });
 });
 
 describe("useRememberedSwitch", () => {

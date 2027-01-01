@@ -1,7 +1,16 @@
 # Bundling train lines
 
-Status: prototype pictures made 2027-01-01 (branch `line-bundling`, `?bundle=15`), waiting for Aaron's choice.
-Strength 15 (largest bend in degrees) looks best; 25 and 35 pull lines too far off their direction.
+Status: **built and live 2027-01-01**, strength 15 (Aaron chose it from pictures).
+
+## Result
+
+- `web/src/lib/bundle.ts` makes every line shape: trains, buses, the chosen trip and its mascot.
+- It is built from the full reach file, so the filters never change a shape.
+- Changed against the design: a line does run through stations it skips where another train on the same line stops
+  there. Running beside them gave thin double lines. A route along other stations may be 12% longer (was 5%).
+- Trips that start at another station of the same city are drawn from the picked one.
+- Time for the six big stations measured: 6-13 ms zoomed out, 37-75 ms close; with the browser slowed down 4 times
+  32-76 ms and 139-323 ms, once per start station. Not measured on a real phone.
 
 ## Design
 
