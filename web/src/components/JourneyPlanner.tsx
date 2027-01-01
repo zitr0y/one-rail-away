@@ -114,7 +114,7 @@ export default function JourneyPlanner(props: Props) {
         <p className="hint">{props.bus ? "Only buses are shown." : "Nothing to show: switch on at least one."}</p>
       )}
       {!origin && (
-        <p className="hint">Tracks join the big cities. Zoom in for all other stations.</p>
+        <p className="hint">Tracks join the big cities, zoom in for all stations. Stars are capitals, squares main stations.</p>
       )}
       {props.bus && (
         <p className="hint">

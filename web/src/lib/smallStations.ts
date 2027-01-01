@@ -100,10 +100,28 @@ export function withOverviewZoom(
     const zoom = nearest ? Math.min(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm), LAST_ZOOM) : 0;
     if (nearest) zooms.set(s.id, hidden.has(s.id) ? Math.max(zoom, CLOSE_ZOOM) : zoom);
   }
+  const main = mainStations(stations);
   return stations.map((s) => {
-    if (hubs.has(s.id)) return { ...s, hub: true };
-    return zooms.has(s.id) ? { ...s, min_zoom: zooms.get(s.id) } : s;
+    if (hubs.has(s.id)) return { ...s, hub: true, main: main.has(s.id) };
+    return zooms.has(s.id) ? { ...s, min_zoom: zooms.get(s.id), main: main.has(s.id) } : s;
   });
+}
+
+const MAIN_STATION_ROUTES = 12;
+const SAME_CITY_KM = 10;
+
+/** The main stations: many routes, and only the biggest one of a city. Capitals have a
+ *  star already, which also counts for the other stations around them. */
+export function mainStations(stations: Station[]): Set<string> {
+  const placed: Station[] = [];
+  const main = new Set<string>();
+  for (const s of byImportance(stations.filter((x) =>
+    x.is_capital || (!x.only_bus && routes(x) >= MAIN_STATION_ROUTES)))) {
+    if (nearestWithin(SAME_CITY_KM, s, placed).nearest) continue;
+    placed.push(s);
+    if (!s.is_capital) main.add(s.id);
+  }
+  return main;
 }
 
 export function hiddenStations(stations: Station[]): HiddenStations {

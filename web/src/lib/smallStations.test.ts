@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hiddenStations, overviewReach, useRememberedSwitch, withMinZoom, withOverviewZoom } from "./smallStations";
+import { hiddenStations, mainStations, overviewReach, useRememberedSwitch, withMinZoom, withOverviewZoom } from "./smallStations";
 import type { ReachFile, Station } from "./types";
 
 /** Stations on one parallel; 0.1 degrees of longitude is about 7 km. */
@@ -88,4 +88,10 @@ it("shows hubs and lone stations from afar, others once there is room", () => {
   const [near] = withOverviewZoom(stations, new Map(), new Set(["near"]));
   expect(near).toMatchObject({ hub: true });
   expect(near.min_zoom).toBeUndefined();
+});
+
+it("has one main station per city, and none beside a capital's star", () => {
+  const stations = [station("hbf", 8, 50), station("sued", 8.05, 30), station("next", 8.4, 20), station("village", 9, 2),
+    station("capital", 12, 5, true), station("capital ost", 12.05, 60)];
+  expect([...mainStations(stations)]).toEqual(["hbf", "next"]);
 });

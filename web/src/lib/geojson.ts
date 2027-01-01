@@ -88,7 +88,7 @@ export function destinationsGeoJSON(
         id: d.id, name: s.name, duration_min: j.duration_min, trains: j.trains,
         bucket: timeBucket(j.duration_min), direct_per_day: d.direct_per_day,
         frequency_class: frequencyClass(d),
-        n_routes: s.n_routes ?? 0,
+        n_routes: s.n_routes ?? 0, main: s.main ?? false,
         min_zoom: pinned.includes(d.id) ? 0 : s.min_zoom ?? 0,
       },
     });

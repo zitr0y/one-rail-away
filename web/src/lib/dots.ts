@@ -12,17 +12,20 @@ const HUB = ["min", 1, ["sqrt", ["/", ["get", "n_routes"], 74]]];
 /** Circle radius growing with zoom; each stop is [zoom, px at an ordinary
  *  stop, px at the biggest hub]. MapLibre only accepts `zoom` as the input of
  *  the outermost interpolate, so the hub scale is nested per zoom stop. */
-function radiusByZoom(stops: [number, number, number][]): ExpressionSpecification {
+function radiusByZoom(stops: [number, number, number][], scale = 1): ExpressionSpecification {
   return [
     "interpolate", ["linear"], ["zoom"],
     ...stops.flatMap(([zoom, small, hub]) =>
-      [zoom, ["interpolate", ["linear"], HUB, 0, small, 1, hub]]),
+      [zoom, ["interpolate", ["linear"], HUB, 0, small * scale, 1, hub * scale]]),
   ] as unknown as ExpressionSpecification;
 }
 
+const PLAIN_RADII: [number, number, number][] = [[2.5, 0.4, 1.8], [4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]];
+const REACH_RADII: [number, number, number][] = [[2.5, 0.7, 2.6], [4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]];
+
 /** Plain station dots: quiet specks from afar, clear targets close up. */
 export function dotRadiusExpression(): ExpressionSpecification {
-  return radiusByZoom([[2.5, 0.4, 1.8], [4, 0.8, 3.8], [6, 1.8, 6.5], [9, 4.5, 11]]);
+  return radiusByZoom(PLAIN_RADII);
 }
 
 /** Hubs are white dots with an outline; closer in, other important stations
@@ -43,7 +46,7 @@ export function hubStrokeWidthExpression(): ExpressionSpecification {
 
 /** Reachable stations sit above the plain dots, so they are slightly larger. */
 export function reachDotRadiusExpression(): ExpressionSpecification {
-  return radiusByZoom([[2.5, 0.7, 2.6], [4, 1.5, 6], [6, 2.6, 8], [9, 5.5, 12]]);
+  return radiusByZoom(REACH_RADII);
 }
 
 /** The ring that separates touching dots: a hairline from afar. Places reached
@@ -185,4 +188,30 @@ export function drawChangeIcon(size: number): { width: number; height: number; d
       ? [255, 255, 255]
       : [0, 51, 153],
   );
+}
+
+/** The square of a main station, as big as the dot it stands for. */
+export const plainSquareSize = () => radiusByZoom(PLAIN_RADII, SQUARE_PER_RADIUS);
+export const reachSquareSize = () => radiusByZoom(REACH_RADII, SQUARE_PER_RADIUS);
+
+const SQUARE_IMAGE = 64;
+const SQUARE_SIDE = 36;
+/** At size 1 the image shows at half its pixels; a side is 1.75 times the dot's radius. */
+const SQUARE_PER_RADIUS = 1.75 / (SQUARE_SIDE / 2);
+
+/** A square with slightly round corners, as a distance field: the map colours it. */
+export function drawSquare(): { width: number; height: number; data: Uint8ClampedArray } {
+  const data = new Uint8ClampedArray(SQUARE_IMAGE * SQUARE_IMAGE * 4).fill(255);
+  const corner = 5;
+  const flat = SQUARE_SIDE / 2 - corner;
+  for (let y = 0; y < SQUARE_IMAGE; y++) {
+    for (let x = 0; x < SQUARE_IMAGE; x++) {
+      const dx = Math.abs(x + 0.5 - SQUARE_IMAGE / 2) - flat;
+      const dy = Math.abs(y + 0.5 - SQUARE_IMAGE / 2) - flat;
+      const outside = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - corner;
+      // MapLibre's format: the edge at 3/4, 8 px for the full range.
+      data[(y * SQUARE_IMAGE + x) * 4 + 3] = Math.round(255 * (0.75 - outside / 8));
+    }
+  }
+  return { width: SQUARE_IMAGE, height: SQUARE_IMAGE, data };
 }

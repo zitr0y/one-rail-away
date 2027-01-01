@@ -30,6 +30,11 @@ export function stationDotColors(theme: "light" | "dark") {
   return { "circle-color": forHubs("#fff", color), "circle-stroke-color": color };
 }
 
+/** The same colours for the squares of the main stations. */
+export function asSquare(colors: Record<string, unknown>) {
+  return { "icon-color": colors["circle-color"], "icon-halo-color": colors["circle-stroke-color"] };
+}
+
 /** Station names, readable on top of lines and dots. */
 export function stationNameColors(theme: "light" | "dark") {
   return theme === "dark"

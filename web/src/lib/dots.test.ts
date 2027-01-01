@@ -40,6 +40,7 @@ import {
   lineWidthExpression,
   drawStarIcon,
   drawChangeIcon,
+  drawSquare,
 } from "./dots";
 
 /** Pixel size of a zoom-interpolated expression at each zoom stop. */
@@ -109,4 +110,12 @@ describe("drawChangeIcon", () => {
     expect(at(50, 50)).toEqual([255, 255, 255, 255]);
     expect(at(0, 0)[3]).toBe(0);
   });
+});
+
+it("draws the square as a distance field: full inside, 3/4 at the edge, nothing far out", () => {
+  const { width, data } = drawSquare();
+  const alpha = (x: number, y: number) => data[(y * width + x) * 4 + 3];
+  expect(alpha(32, 32)).toBe(255);
+  expect(Math.abs(alpha(13, 32) - 191)).toBeLessThan(25); // the left edge lies between two pixels
+  expect(alpha(1, 1)).toBe(0);
 });

@@ -7,6 +7,7 @@ export interface Station {
   bookable?: boolean; // the ticket site knows it
   min_zoom?: number; // the map shows it from this zoom level on
   only_bus?: boolean; // buses but no trains start here
+  main?: boolean; // the main station of its city: a square on the map
   hub?: boolean; // one of the big cities joined by tracks on the start map
 }
 /** /api/bus/stations. shared_ids are train stations with a bus stop of their own;

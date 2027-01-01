@@ -7,7 +7,7 @@ import {
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, TRAVERSE_MS, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, tripEdgeColor } from "../lib/colors";
+import { asSquare, lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, tripEdgeColor } from "../lib/colors";
 import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { buildCityLookup, cityForStation } from "../lib/cities";
@@ -30,6 +30,9 @@ import {
   starSizeExpression,
   drawStarIcon,
   drawChangeIcon,
+  drawSquare,
+  plainSquareSize,
+  reachSquareSize,
   MAIN_STATION_ROUTES,
 } from "../lib/dots";
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
@@ -102,7 +105,7 @@ function stationPoints(stations: Station[], pinned = new Set<string | null | und
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
       properties: {
         id: s.id, name: s.name, n_routes: s.n_routes ?? 0, only_bus: s.only_bus ?? false,
-        hub: s.hub ?? false,
+        hub: s.hub ?? false, main: s.main ?? false,
         min_zoom: pinned.has(s.id) || s.hub ? 0 : Math.max(s.min_zoom ?? 0, OTHERS_FROM_ZOOM),
       },
     })),
@@ -352,6 +355,18 @@ export default function MapView(props: Props) {
           ...stationDotColors(propsRef.current.theme) as object,
         },
       });
+      // Main stations are squares, drawn over their dot. The dot stays, invisible, for clicks:
+      // asking a symbol layer for what was hit fails while its data is being replaced.
+      m.addImage("square", drawSquare(), { pixelRatio: 2, sdf: true });
+      const squares = {
+        "icon-image": "square", "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "symbol-sort-key": ["get", "n_routes"] as never,
+      };
+      m.addLayer({
+        id: "main-all-stations", type: "symbol", source: "all-stations",
+        filter: ["all", ZOOM_FILTER, ["get", "main"]] as never, layout: { ...squares, "icon-size": plainSquareSize() },
+        paint: { "icon-halo-width": hubStrokeWidthExpression(), ...asSquare(stationDotColors(propsRef.current.theme)) as object },
+      });
       m.addLayer({
         id: "reach-dots", type: "circle", source: "reach-dots", filter: ZOOM_FILTER,
         layout: { "circle-sort-key": ["get", "n_routes"] }, // hubs on top
@@ -360,6 +375,11 @@ export default function MapView(props: Props) {
           "circle-stroke-width": dotStrokeWidthExpression(),
           ...reachDotColors(propsRef.current.theme) as object,
         },
+      });
+      m.addLayer({
+        id: "main-reach-dots", type: "symbol", source: "reach-dots",
+        filter: ["all", ZOOM_FILTER, ["get", "main"]] as never, layout: { ...squares, "icon-size": reachSquareSize() },
+        paint: { "icon-halo-width": dotStrokeWidthExpression(), ...asSquare(reachDotColors(propsRef.current.theme)) as object },
       });
       m.addLayer({
         id: "origin-dot", type: "circle", source: "all-stations",
@@ -373,6 +393,7 @@ export default function MapView(props: Props) {
       m.on("styleimagemissing", (e) => {
         if (e.id === "star-icon") m.addImage(e.id, drawStarIcon(44), { pixelRatio: 2 });
         if (e.id === "change-icon") m.addImage(e.id, drawChangeIcon(44), { pixelRatio: 2 });
+        if (e.id === "square") m.addImage(e.id, drawSquare(), { pixelRatio: 2, sdf: true });
       });
       m.addImage("star-icon", drawStarIcon(44), { pixelRatio: 2 });
       m.addLayer({
@@ -864,11 +885,14 @@ export default function MapView(props: Props) {
     // colored reach-dots already mark everything reachable (user calibration
     // 2026-07-11 round 2). Journey selection then dims via the match expression.
     const normalOpacity = selectedStationIds || !reach ? 1 : 0.2;
-    for (const property of ["circle-opacity", "circle-stroke-opacity"]) {
-      m.setPaintProperty("all-stations", property,
-        stationOpacityExpression(selectedStationIds, normalOpacity) as never);
-      m.setPaintProperty(
-        "reach-dots", property, stationOpacityExpression(selectedStationIds, 1.0) as never);
+    for (const [layer, opacity] of [
+      ["all-stations", stationOpacityExpression(selectedStationIds, normalOpacity)],
+      ["reach-dots", stationOpacityExpression(selectedStationIds, 1.0)],
+    ] as const) {
+      for (const property of ["circle-opacity", "circle-stroke-opacity"]) {
+        m.setPaintProperty(layer, property, ["case", ["get", "main"], 0, opacity] as never);
+      }
+      m.setPaintProperty(`main-${layer}`, "icon-opacity", opacity as never);
     }
     // capital-stars is the topmost layer, but a 0.4-faded star still loses
     // visually to the full-opacity reach-dot beneath it — so during reach view
