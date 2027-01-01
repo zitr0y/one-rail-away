@@ -1,6 +1,7 @@
 # Bundling train lines
 
-Status: design, waiting for Aaron's OK.
+Status: prototype pictures made 2027-01-01 (branch `line-bundling`, `?bundle=15`), waiting for Aaron's choice.
+Strength 15 (largest bend in degrees) looks best; 25 and 35 pull lines too far off their direction.
 
 ## Design
 
