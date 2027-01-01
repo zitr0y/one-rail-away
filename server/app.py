@@ -5,6 +5,7 @@ import unicodedata
 from datetime import datetime
 from email.utils import parsedate
 from pathlib import Path
+from threading import Thread
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -473,6 +474,8 @@ def create_app(data_dir: Path, prepared_starts: int = 0) -> FastAPI:
         i for i, s in sorted(enumerate(_cached_stations(data_dir)),
                              key=lambda item: -item[1].get("n_routes", 0))[:prepared_starts]
     ])
+    if prepared_starts:
+        Thread(target=router.timetable, daemon=True).start()  # don't wait for the first visitor
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"])
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
     app.add_middleware(_NormalizeAcceptEncoding)  # added last, so it runs first
