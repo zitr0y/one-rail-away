@@ -1,6 +1,22 @@
 # All small stations: compute a start when it is picked
 
-Status: tested on the PC 2027-01-01, **works**. Design below waits for Aaron's OK.
+Status: **steps 1-3 live since 2027-01-01** (today's stations, computed when picked). Next: step 4, German local trains.
+
+## Result of steps 1-3
+
+- `timetable.bin` (7 MB, all Europe, one week) replaces 4.6 GB of reach files. Writing it takes seconds instead of an hour.
+- On the server the slowest start takes about 0.07 s of computing, 0.35 s with the internet connection. 40 different big
+  stations asked at the same moment: all answered within 1.8 s. The last 200 starts are remembered.
+- Same results as before: 500 starts compared (1.16 million values, 4% faster trips, none slower or missing, same
+  frequencies), 360 random timetables against a search that tries everything, six pages word for word.
+- Format of the answer: comment at the top of `web/src/lib/journeys.ts`. "How often it runs" comes from
+  `/api/journeys/{from}/{to}` when a journey is opened.
+- FlixBus still uses the old Python calculation (`raptor.py`, `compute.py`).
+- Going back: images `:before-on-demand`, Dockerfiles `*.before-on-demand` on the server. They need a data set with reach files.
+
+**Before step 4** (measured on the server with all German local trains, 10,164 stations): Berlin takes 0.6 s, a typical
+start 0.09 s. Most of the typical 0.09 s is setting aside and packing the hourly counts; do that only for stations reached.
+Remembered answers use Python lists per station; make them compact first.
 
 ## What the test showed
 
