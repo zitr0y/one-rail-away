@@ -10,9 +10,8 @@ Everything this project ingests, and everything we wanted but could not get.
 
 ## In use — timetable feeds
 
-Eleven feeds covering **ten countries**. Long-distance rail only: each feed's
-`route_allow` / `trip_allow` selects intercity products and excludes commuter,
-metro, tram, bus and ferry.
+Fourteen files covering **thirteen countries**. This table is the main network: `route_allow` / `trip_allow` select
+long-distance and important regional trains. Local trains are described below it. Metro, tram and ferry stay out.
 
 | Feed | Country | Products kept | Licence |
 |---|---|---|---|
@@ -32,13 +31,12 @@ metro, tram, bus and ferry.
 | `zsr` | SK | EC, RJ, IC, SC, Ex, LE, R, EN; whole routes to Budapest, Praha, Wien, Berlin | CC BY 1.0 (data.slovensko.sk) — *attribution: Železnice Slovenskej republiky* |
 
 **Local trains** come from the same files (`[local.*]` in `feeds.toml`, `pipeline/local_trains.py`): TER, S-Bahn, regional
-trains, S-tog, Sprinter and so on, about 18,000 more stations. Germany has a file of its own, `db_regional` (GTFS.DE
-regional rail, CC BY 4.0). Missing: Trenitalia's regional trains (NeTEx, not read yet), Spanish Cercanías, and the Paris
-RER and Transilien, which are in no file we load.
+trains, S-tog, Sprinter and so on, 17,813 more stations. Germany has a file of its own, `db_regional` (GTFS.DE
+regional rail, CC BY 4.0). Missing: Trenitalia's regional trains (NeTEx, not read yet), Spanish Cercanías, and probably
+the Paris RER and Transilien (not seen in the SNCF file, no other source looked for yet).
 
 The same `flix` zip also carries **FlixBus** (coaches, all of Europe, ODbL 1.0). `pipeline/flixbus.py`
-turns it into a separate, optional layer (`bus_stations.json`, `bus_reach_*.json`) behind the FlixBus
-switch; buses are never mixed with trains in one journey.
+turns it into a separate, optional layer (`bus_stations.json`, `bus_reach_*.json`), on by default with a switch; buses are never mixed with trains in one journey.
 
 `trenitalia` is NeTEx L1 (gzipped XML); every other feed is a GTFS zip.
 
@@ -54,23 +52,21 @@ switch; buses are never mixed with trains in one journey.
 | **Trainline EU stations** (`github.com/trainline-eu/stations`, `stations.csv`) | Mapping our stations to Trainline ids for the Book button (`trainline_ids.json`) | ODbL 1.0 — attribution in the map credits |
 
 Everything in `data/out/` (`stations.json`, `timetable.bin`, `cities.json`,
-`coverage.json`) is **derived by our own pipeline**, not ingested.
+`coverage.json` and so on) is **derived by our own pipeline**, not ingested.
 
 ## Wanted — not obtained
 
 ### Countries on the map with no feed of their own
 
-These have stations only because a neighbour's feed carries international trains
-through them ("leaks"). They are greyed by the coverage veil: you can travel *to*
-them, but we cannot compute journeys *from* them.
+These have stations only because a neighbour's file carries trains into them. They are under the grey veil. You can start
+there, but only the trains in our files are found, so results are incomplete. Stations on 2027-01-01, main / small:
 
-| | | | |
-|---|---|---|---|
-| HU 20 stations | SI 12 | UA 12 | LU 12 |
-| LT 8 | SK 7 | HR 3 | **GB 1** |
+| HU | LU | SI | UA | LT | HR | GB | SE | LI | NO |
+|---|---|---|---|---|---|---|---|---|---|
+| 26 / 6 | 14 / 22 | 12 / 2 | 12 / 32 | 8 / 0 | 3 / 0 | 1 / 0 | 0 / 41 | 0 / 4 | 0 / 4 |
 
-**Great Britain is the biggest hole**: the only GB station on the map is London
-St Pancras, leaked via Eurostar. No British national rail feed is integrated.
+**Great Britain is the biggest hole**: only London St Pancras, through Eurostar. Access to the official schedule was
+requested on 2027-01-01, see the backlog. Hungary's main line to Budapest comes with the Slovak file.
 
 ### Operators missing inside countries we *do* cover
 
@@ -83,8 +79,8 @@ Verified single-operator sources (checked in the live feeds' `agency.txt` / NeTE
 
 | Country | We have | Missing | Status |
 |---|---|---|---|
-| IT | Trenitalia | **Italo (NTV)** — the main high-speed competitor | not researched |
-| ES | Renfe | Ouigo España | GTFS exists on the Spanish NAP; not integrated |
+| IT | Trenitalia | **Italo (NTV)** — the main high-speed competitor | NeTEx on the Italian access point, dataset 1813935; not integrated |
+| ES | Renfe | Ouigo España | on the Spanish access point, download needs a login |
 | ES | Renfe | iryo | no public GTFS (checked 2026-07-10) |
 | AT | ÖBB | WESTbahn (Vienna–Salzburg) | not researched |
 | FR | SNCF | Trenitalia France (Frecciarossa Paris–Lyon–Milan) | not researched |
@@ -105,7 +101,7 @@ Full verdicts in the table at the end of `docs/superpowers/new-feed-recipe.md`.
   can filter on, so shipping it would draw bus diversions as train corridors.
   Revisit if Entur exposes a rail-only feed or a usable trip-level marker.
 - **Hungary** — researched 2026-07-14 and rejected; see the recipe's verdict table.
-- **Ouigo España** — GTFS exists on the Spanish NAP; not yet integrated.
+- **Ouigo España** — the download needs a login, so it can't be refreshed automatically.
 - **iryo** (ES) — publishes no public GTFS. No scraping or proprietary APIs attempted.
 
 ### Data we want but have no source for

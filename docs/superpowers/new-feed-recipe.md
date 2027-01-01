@@ -34,6 +34,7 @@ review before continuing.
 
 ## Step 2: fetch + build (iterative)
 
+- [ ] If the address changes with every version, add a lookup in `pipeline/fetch.py` (see ŽSR).
 - [ ] Download ONLY the new feed's zip to `data/raw/<feedname>.zip` (targeted
       curl). Never `uv run ose fetch` mid-feature — it re-downloads ALL feeds
       and silently moves the baseline data under you.
@@ -61,19 +62,22 @@ review before continuing.
 - [ ] Document any duplicate full-length trains found in both feeds (deferred issue,
       not this cycle's to fix).
 
-## Step 5: acceptance checks
+## Step 5: local trains
 
-- [ ] Key stations exist with reach files.
-- [ ] Search returns expected results.
-- [ ] Direct connections present with plausible frequency.
-- [ ] Station/trip/join counts before/after diffed and explained.
-- [ ] Full pytest + web tests + ruff green.
+- [ ] Add a `[local.<name>]` entry with `feed = "<feed>"` and the products the main entry leaves out (no tram, metro, bus).
+      Take the product names from the file itself, not from memory.
+- [ ] Local trains are read by `ose compute`, not by `ose build`. Look for small stations that are the same place as a main
+      one, and for doubles at the border (a station goes to the country most of its double listings name).
 
-## Step 6: compute + sample refresh
+## Step 6: compute + acceptance checks
 
-- [ ] `uv run ose compute` — parallel, background.
-- [ ] Stale reach files pruned (automatic).
-- [ ] Verify reach files for key stations.
+- [ ] `uv run ose compute` (seconds for the main trains, minutes with all local trains and FlixBus).
+- [ ] **Compare with the live data set:** stations per country before and after; no station lost without a reason;
+      for a few hundred starts no journey slower than before. Rare trains outside the sample week explain some.
+- [ ] Check direct trains on well-known routes against the operator's site, in both directions.
+- [ ] Trains that cross the border must be one train, not a change at the border, and not listed twice.
+- [ ] Time and memory: the refresh must stay under 2.5 GB on the server (`docs/operations.md`).
+- [ ] Full pytest, web tests and ruff green. Update `docs/data-sources.md`, the README and the credits in the About window.
 
 ## Step 7: EXONYMS + search (if needed)
 

@@ -3,10 +3,9 @@
 The MapLibre client for [onestopeurope](https://onestopeurope.eu): pick a station, see
 how far you can get by train — nonstopeurope with onestopeurope.
 
-It renders every reachable long-distance station as a colored dot on the map (colored
-by trains-per-day / journey time), draws the connecting routes, and shows a booking
-link for the selected journey. Reachability data is served by the FastAPI backend in
-`../server` (precomputed by the `../pipeline`).
+It shows every reachable station as a dot coloured by travel time, draws the lines, plans trips with several stops and
+links to the ticket seller. Journeys come from the API in `../server`. How the map works:
+[`../docs/architecture.md`](../docs/architecture.md).
 
 ## Dev commands
 

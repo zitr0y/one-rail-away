@@ -1,34 +1,43 @@
 ---
 name: verify
-description: Build/launch/drive recipe for verifying web map changes end-to-end (headless, no screenshots)
+description: Build/launch/drive recipe for verifying onestopeurope web and server changes in real browsers
 ---
 
-# Verifying onestopeurope web changes
+# Verifying onestopeurope changes
 
-## Launch (committed sample artifacts in data/out are enough)
+## Launch
 
-```bash
-uv run uvicorn server.app:app --port 8000 &   # API; must be 8000 (vite proxy is hardcoded)
-cd web && npm ci && npx vite --port 5199 &    # dev server; DEV builds expose window.__map
-```
+A fresh clone has no data. Two ways:
 
-Smoke: `curl -s http://localhost:5199/api/stations | head -c 100` (vite proxies /api → 8000).
+- **Web change only:** dev server against the live API. Save as `vite.live.mjs` outside the repo, then `npx vite --config <path>` in `web/`:
 
-## Drive (Python playwright, sync API — installed user-wide)
+  ```js
+  import react from "<repo>/web/node_modules/@vitejs/plugin-react/dist/index.js";
+  export default { root: "<repo>/web", plugins: [react()], server: { port: 5199,
+    proxy: { "/api": { target: "https://onestopeurope.eu", changeOrigin: true } } } };
+  ```
 
-- Wait for `window.__map`, then `window.__map.loaded()`, then ~1s settle.
-- Inspect layers via `__map.queryRenderedFeatures({layers: ['all-stations']}).length`
-  (GeoJSONSource private `_data` is NOT readable in maplibre 5 — always assert on
-  rendered features, not source internals).
-- Sample data expectations at the default viewport (center 8,50 zoom 4.5):
-  4 `all-stations` dots, 15 `capital-stars` rendered (18 capitals total, 3 off-view).
-- To force "stations before map load" ordering, `page.route()` a 2.5s delay onto
-  `**/mapstyle-light*.json`; delay `**/api/stations` for the opposite ordering.
+- **Server change:** fill `data/out` (`just pipeline`, or copy a data set), then `just dev` (API 8000, web 5173).
+
+## Drive (Python Playwright)
+
+- Chrome: `uv run --no-project --with playwright python script.py`, launched with the installed Chrome as `executable_path`.
+- Firefox and WebKit (Safari's engine): container `mcr.microsoft.com/playwright/python:v1.66.0-noble`,
+  `pip install playwright==1.66.0`, run with `xvfb-run`. Headless Firefox on the PC has no WebGL.
+- Check phone size (390 x 760, touch) and PC size, light and dark, zoomed out and close.
+- `window.__map` exists only in dev builds. Ask it with `queryRenderedFeatures`, not through source internals.
+- `evaluate()` must not return the map object: end with `; null`, otherwise it hangs while copying it.
+- Collect `pageerror` and console errors. Don't wait for network idle, the pet train never stops moving.
+
+Journey to walk: From "vienna", To "Salzburg", Book link, "Plan a trip with several stops", another stop, theme switch.
+
+## Look at it
+
+Pictures are fine and were needed: white strips and crowded lines only showed there. For a change in look, send Aaron
+before and after pictures of the same place. For logic, state queries and API answers are enough.
 
 ## Gotchas
 
-- `pkill -f "uvicorn server.app"` inside a compound command kills the shell itself
-  (the pattern matches the shell's own cmdline). Bracket-escape: `uvicorn serv[e]r.app`,
-  and never launch the server in the same Bash call as the pkill.
-- No screenshots/visual eval — the user eyeballs UI themselves; verify via
-  `window.__map` state queries and API responses only.
+- Kill the server by process number. `pkill -f "uvicorn server.app"` also matches the shell it runs in.
+- Measure search speed on the server, not on the PC.
+- Load tests against the live site: short, and never while a refresh runs.

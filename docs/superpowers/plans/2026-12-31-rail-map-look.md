@@ -65,26 +65,8 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
   The "Small stations" switch is gone: from zoom 7 (`CLOSE_ZOOM`) the map shows every station and train line.
   Bus lines stay bundled there, they buried the trains. FlixBus is on by default.
 
-## Next, in this order
+## Open
 
-1. (done) Belgium and Czechia.
-2. **Great Britain.** Two sources, checked 2026-12-31:
-   - Preferred: Network Rail's own schedule feed (CIF/JSON). Its licence page points to the Open Government Licence.
-     publicdatafeeds.networkrail.co.uk takes no new users (31 Dec 2026); the Rail Data Marketplace
-     (raildata.org.uk) lists the same "NWR Schedule" feed. Needs a free account (Aaron), a small converter, and station coordinates from the open NaPTAN list. Not tried yet.
-     Aaron requested access on 2027-01-01, expects a couple of days.
-   - Ready-made GTFS, 26 MB, nightly: planarnetwork/gb-transit `gtfs-national-rail-only.zip`. Derived from Rail Delivery
-     Group data under the "RSP Data Licence", a signed contract limited to an agreed "Permitted Use". Not without asking.
-   - Either way only long-distance operators, the full network is probably too much for the server (not measured).
-3. **Station pages** (task 3), with a short design first.
-4. **Known gaps per country** (task 5).
-5. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
-6. (done 2027-01-01) Bundle train lines: `2027-01-01-line-bundling.md`.
-7. **All small stations, all countries:** test done 2027-01-01, it works: `2027-01-01-all-small-stations.md`.
-8. (done 2027-01-01) **Slovakia:** 93 new stations (87 Slovak, 6 Hungarian). Direct trains on 6 Jan 2027: Praha-Budapest 0 → 5,
-   Berlin-Budapest 0 → 1, Praha-Košice 0 → 5, Bratislava-Košice 2 → 16. Four trains a day (RJX 160/167, EC 45/47) are listed
-   twice, by oebb and zsr with slightly different times.
-9. **AI agents can use the site** (Aaron, 2027-01-01): an MCP server and/or a skill over the journey search ("where can I
-   get from X", "plan this trip"), answering with our booking links, so commission counts. Plus being findable for agents:
-   `llms.txt`, a plain API description, readable station pages (fits point 3). Before building: check the partner programme
-   allows links given out by agents, and that the links must be marked as affiliate links there too.
+Moved to [`../feedback-backlog.md`](../feedback-backlog.md). Done since: Belgium, Czechia, Slovakia, bundled lines, all small
+stations. Slovakia brought 93 stations; direct trains on 6 Jan 2027: Praha-Budapest 0 → 5, Berlin-Budapest 0 → 1,
+Praha-Košice 0 → 5, Bratislava-Košice 2 → 16. Dropped: line thickness by trains per day.

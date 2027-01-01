@@ -14,31 +14,30 @@ or three trains — colored by travel time — and click through to book.
 
     just pipeline     # fetch -> build graph -> write the data set the server searches
 
-Runs weekly via cron on the production host. Feeds are declared in `feeds.toml`; station-merge
-overrides live in `station_aliases.toml`. Everything lands in `data/out/`, which is
-gitignored: **a fresh clone has no data**, so run this pipeline first (or copy a populated `data/out/`).
-Build and compute fit in 2.5 GB of RAM with 2 workers.
+Runs weekly on the server. Timetable files are declared in `feeds.toml`, station merges in `station_aliases.toml`.
+Everything lands in `data/out/`, which is gitignored: **a fresh clone has no data**, so run this first.
+Needs about 2 GB of memory and a C compiler (`cc`) for the search.
 
-Current coverage (2026-12 run): DE (gtfs.de long-distance + FlixTrain), FR (SNCF),
-AT (ÖBB), CH (SBB), NL (NS/ovapi), DK (Rejseplanen), PT (CP), IT (Trenitalia),
-ES (Renfe), PL (PKP). Local trains of all these countries except Italy. Optional layer:
-FlixBus. Neighbouring countries appear only where an international
-train reaches them. Full inventory and known gaps: [`docs/data-sources.md`](docs/data-sources.md).
+**Coverage:** 13 countries with long-distance and local trains (Austria, Belgium, Czechia, Denmark, France, Germany,
+Italy, Netherlands, Poland, Portugal, Slovakia, Spain, Switzerland), about 21,000 stations, plus FlixBus. Italy has
+long-distance trains only. Great Britain is next.
 
 ## How it works
 
-- `pipeline/` downloads national long-distance GTFS feeds, merges stations
-  across feeds (UIC codes, proximity + normalized names, aliases), and runs a
-  RAPTOR search (max 3 trains, 10-min minimum transfer) independently for each
-  day of one deterministic consecutive service week per feed, chosen inside that
-  feed's published calendar horizon. The best sampled route is retained and reach
-  JSON reports cautious availability evidence only for days covered by every GTFS
-  feed used by that route; "per week" is a rounded direct-service sample
-  estimate, not a timetable promise. Services absent from the selected week are
-  still retained so destinations only they serve stay on the map, without
-  counting toward sampled-week frequency.
-- `server/` is a thin FastAPI that serves the precomputed JSON in `data/out/`.
-- `web/` is Vite + React + MapLibre GL (OpenFreeMap tiles).
+- `pipeline/` downloads the national timetables, merges stations across countries and writes one file with a sample week.
+- `server/` is a small FastAPI with a C program that searches that week when somebody picks a station.
+- `web/` is Vite, React and MapLibre GL (OpenFreeMap tiles).
+
+## Docs
+
+| Question | Read |
+|---|---|
+| How do the parts work, what was tried and rejected? | [`docs/architecture.md`](docs/architecture.md) |
+| Deploy, refresh, roll back | [`docs/operations.md`](docs/operations.md) |
+| Which data, which licence, what is missing? | [`docs/data-sources.md`](docs/data-sources.md) |
+| Add a country | [`docs/superpowers/new-feed-recipe.md`](docs/superpowers/new-feed-recipe.md) |
+| What is open, known flaws, feedback | [`docs/superpowers/feedback-backlog.md`](docs/superpowers/feedback-backlog.md) |
+| Why was it built this way? | `docs/superpowers/plans/`, older ones in `specs/` (history, may be outdated) |
 
 ## Development
 
@@ -47,7 +46,3 @@ train reaches them. Full inventory and known gaps: [`docs/data-sources.md`](docs
     just lint
 
 VS Code: "Full stack" launch config debugs API + browser together.
-
-**What data we use — and what we still want:** [`docs/data-sources.md`](docs/data-sources.md).
-
-Design docs: `docs/superpowers/specs/`, plans: `docs/superpowers/plans/`.

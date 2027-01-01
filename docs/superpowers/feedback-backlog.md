@@ -1,3 +1,70 @@
+# Backlog: open items only
+
+The one list of what is open. Shipped or rejected items are **deleted** (git keeps them). Letters are stable ids, the
+highest used so far is BP. What was tried and rejected: [`../architecture.md`](../architecture.md). Data gaps and source
+verdicts: [`../data-sources.md`](../data-sources.md), [`new-feed-recipe.md`](new-feed-recipe.md).
+
+# Feedback from testers
+
+Aaron forwards it, newest first: date, who or what device, what they said, what we do about it (fix / later / no, and why).
+
+| Date | From | Feedback | Decision |
+|---|---|---|---|
+| | | nothing yet | |
+
+# Next, in this order
+
+1. **Great Britain** (BJ): waits for access, requested by Aaron on 2027-01-01.
+2. **Station pages, robots.txt, sitemap, link preview picture** (BK): short design first.
+3. **Known gaps per country in the About window** (BL).
+4. **AI agents can use the site** (BM): check partner terms first.
+5. **Omio partner link** (BD): Aaron signs up.
+
+## BJ. Great Britain
+
+- Preferred: Network Rail's own schedule (CIF/JSON, licence page points to the Open Government Licence), through the Rail
+  Data Marketplace (raildata.org.uk, "NWR Schedule"). Needs a small converter and station coordinates from the open NaPTAN list.
+- The ready-made GTFS (planarnetwork/gb-transit) comes from Rail Delivery Group data under a signed contract with an
+  agreed use. Not without asking.
+- Size not measured. All local trains of 13 countries fit, so the full network may fit too.
+
+## BK. Station pages and being found
+
+One light page per station ("Direct trains from Berlin Hbf") with a link to the map, renewed with the weekly data. Addresses
+must survive refreshes, station ids don't (AM). `robots.txt` and `sitemap.xml` return the homepage today. The link
+preview is only the small icon; offered to Aaron, not answered yet.
+
+## BL. Known gaps in the About window
+
+Italy's regional trains (NeTEx, not read yet), Spanish Cercanías, probably Paris RER and Transilien, Great Britain, and
+the operators missing in covered countries. Also worth closing: Italo publishes NeTEx, see BC.
+
+## BM. AI agents
+
+Aaron, 2027-01-01: an MCP server and/or skill over the journey search, answering with our booking links, plus `llms.txt`
+and a plain API description. First check that the partner programme allows links given out by agents and how they must be marked.
+
+## BN. Known flaws, trains
+
+- Times come from one sample week, not from the chosen date.
+- A local train cut at a border by two countries' files shows as a change.
+- Four trains a day are listed twice with slightly different times (RJX 160/167, EC 45/47, from oebb and zsr).
+- Night trains whose halves lie on different days are not joined (EC 459 Basel-Praha).
+- Two halts at Marchegg lost their connections to Switzerland when Slovakia came in.
+
+## BO. Known flaws, stations and page
+
+- 13 small station names exist twice. Some names are abbreviated ("Hallstatt Bahnhst").
+- "Close trip" has no question and no undo.
+- Never tried on a real iPhone.
+
+## BP. FlixBus on the new search
+
+Buses still use the old Python calculation and hundreds of files. Moving them to `router.c` would remove `raptor.py` and
+most of `compute.py`.
+
+# Older items
+
 # Feedback backlog — OPEN items only
 
 Living backlog of user-testing feedback and deferred work. Convention: shipped or
@@ -8,33 +75,14 @@ the verdict table of [`new-feed-recipe.md`](new-feed-recipe.md).
 
 Letters are stable ids; the highest used so far is BI.
 
-## A. Add more national feeds — ongoing
+## D. Branding: small tuning
 
-Shipped so far: DB long-distance, SNCF, ÖBB, SBB, NS, Rejseplanen (DK), FlixTrain,
-CP (PT), Trenitalia (IT), Renfe (ES), PKP (PL). Current inventory and gaps:
-`docs/data-sources.md`. Next candidates and researched verdicts:
-[`new-feed-recipe.md`](new-feed-recipe.md) (Norway/Czechia/Hungary/Belgium/Ouigo
-España all verified UNFIT 2026-07-14 with revisit conditions). Each new feed
-un-greys a country (two-tier veil). Competitor note: iryo publishes no GTFS.
-
-## D. Branding — open tuning + Phase 3
-
-Phases 1+2 (light identity, dark mode, mascot rider, road de-emphasis) are shipped.
-Still open:
-
-- **User-judged tuning, awaiting visual calibration pass** (all easy to nudge):
-  dark-theme hexes (`themeTokens("dark")` in `web/src/lib/colors.ts` +
-  `[data-theme="dark"]` CSS block), mascot traverse speed (`TRAVERSE_MS = 7000` in
-  `web/src/lib/ride.ts`; fallback ~5–10 s length-scaled), mascot rotation sign
-  (`riderTransform`), Phase-1 bucket-0 yellow on cream.
-- **Phase 3:** mascot bends along the actual route geometry / logo draw-itself
-  animation. Shares ground with item W.
-- Road labels/shields (z12+) were not faded in the road de-emphasis — revisit if
-  they shout at street zoom.
+Not judged by Aaron yet: dark-theme colours (`themeTokens("dark")` in `web/src/lib/colors.ts`), speed of the train on a
+chosen trip (`TRAVERSE_MS` in `web/src/lib/ride.ts`). Road names from zoom 12 are not faded.
 
 ## K. Alternative / supplementary data sources
 
-FlixTrain is shipped (see A). Remaining candidates:
+Candidates:
 - **Direkt Bahn Guru** (direct-connection dataset derived from DB) — cross-check /
   gap-filler for direct connections.
 - **Back On Track** night-train data — tag/add night trains.
@@ -51,7 +99,7 @@ plugs in via `TRAINLINE_LINK_PREFIX` once Partnerize approves (checklist in
 Live: 2114/2626 stations matched (unmatched: mostly small PL/CZ stops → homepage).
 Verified on 8 app routes (Berlin–Wien, München–Zürich, Paris–Milano, Amsterdam–Köln,
 Kraków–Praha, København–Hamburg, Wien–Budapest, Bad Gastein–Salzburg). Clicks:
-`docker logs aaron-trains-api | grep -c BOOK`. Next seller: Rail Europe (item S).
+`docker logs aaron-trains-api | grep -c BOOK`. Next seller: see BD.
 
 ## O. Reachability previews on hover
 
@@ -60,15 +108,10 @@ summary before committing it as origin, so exploratory use feels faster. Must st
 visually quiet next to selected journeys and the planner. Constraint from P: no
 expensive per-pointer computation.
 
-## P. Performance optimisation pass
+## P. Speed
 
-The 2026-07-15 static audit items (AT–AX) are shipped. If the
-post-AT build is still slow, the next lever is polars `scan_csv` + semi-join on
-active trip ids for the stop_times parse (trap: polars doesn't `.strip()` cell
-whitespace — replicate strip semantics or output identity breaks).
-P stays open for the *measured* follow-up as map and coverage grow: profile
-initial load, map layers, hover/select updates, search, reach-file fetching,
-route rendering; prioritise measured bottlenecks. Needed regardless of O.
+Measured and improved on 2027-01-01 (first view, search, memory: [`../architecture.md`](../architecture.md)). Not measured
+on a real phone.
 
 ## Q. Log unfit / dropped data during build (observability)
 
@@ -94,9 +137,7 @@ S). Relates K, Q.
 - **Rail Europe** — evaluate as booking handoff / ticket seller (alternative or
   complement to Trainline, item N) and as a data API (coverage, fares,
   connections). Research partner/affiliate + API terms.
-- **Flix as ticket seller** — if FlixBus ships (K), its tickets likely need Flix's
-  own handoff (Trainline/Rail Europe may not resell FlixBus); verify whether
-  FlixTrain is resold elsewhere.
+- **Flix as ticket seller**: bus links open only the FlixBus homepage today, without place or date.
 - **OpenRailwayMap / OSM rail** — still useful to fill MISSING station locations / cross-check coordinates (relates AP).
 
 ## U. City-union follow-ups
@@ -106,8 +147,6 @@ spec `specs/2026-07-16-intra-city-transfers-design.md`). **Confirmed working
 mid-journey in user testing 2026-07-16** (Agen → Dunkerque correctly shows
 "~55 min metro to Paris Gare du Nord" between the two TGVs). Remaining:
 
-- Milano/Lisboa/Porto entries stay dormant until Trenitalia/CP are in a build
-  (they warn-and-skip today).
 - Same-city origin→destination queries are absurd — split out as AY.
 - Nit: a city-union origin pins only ONE member dot visible at low zoom, so sibling
   termini can fade — thread member ids into the map's always-visible set.
@@ -146,10 +185,8 @@ Seven items; the path-routing one shipped as smoothed line trees 2026-07-17.
 ## AQ. Departure-time filter
 
 A scale/slider to restrict shown connections to certain starting times (e.g. only
-morning departures). Groundwork shipped with AO (2026-07-16): reach files now
-carry day×hour departure histograms, enough for an hour-granular COUNT filter.
-A filter that recomputes the *best journey* per time window would need the full
-departure list instead (+77% reach-file size, see AO spec decision 1). UI: fits
+morning departures). Since journeys are computed when a start is picked, this can be
+a real search with a time window in `router.c`, no extra files. UI: fits
 the planner panel; consider interaction with the 1/2/3-trains selector and V
 (URL params).
 
@@ -170,8 +207,6 @@ edge as the journey, or treat same-union queries as degenerate (message instead
 of route). Relates U, AS (dominance policy — a 4 h train loop is dominated by a
 55 min metro).
 
-# Phone-testing feedback round (aaron, 2026-07-18)
-
 # Smaller deferred notes
 
 - **Medina del Campo AV coordinates wrong:** placed 21 m from the classic
@@ -179,20 +214,8 @@ of route). Relates U, AS (dominance policy — a 4 h train loop is dominated by 
   Fix source coords / merge logic; also a platform-duplicate lookalike for AP.
 - **meta.json under-reports feeds:** targeted-curl'd feeds never enter
   `fetch_meta.json`, which compute copies. Fix when meta drives any UI.
-- Search only finds stations with reach files (`has_reach` gate in
-  `server/app.py::search`) — revisit when coverage grows.
 - **Cross-feed duplicate trains** (ICE 82 Paris–Frankfurt in both SNCF and DB
   feeds) may double-count `direct_per_day` — check when touching compute.
-- **Rider animation micro-waste** (2026-07-15 audit; low at current data scale):
-  `ride.ts:70-74` `segmentIndexAt` linear-walks `cumKm` from index 1, called 3×
-  per frame via `positionAtKm` (`ride.ts:164,171-172`) plus `phases.find`
-  (`:156-157`), 60 fps for as long as a destination stays selected — binary
-  search or cache the last index (positions are monotonic within a loop). Grows
-  with denser OSM geometry (item I may change this code anyway). Also
-  `syncRider` (`Map.tsx:558-561`) tears down and rebuilds marker + timeline on 7
-  deps even when the resolved journey is unchanged — caveat: dedupe-by-identity
-  also stops the (likely unintended) visible animation restart on filter ticks,
-  technically a visible change.
 
 ## BB. Use Trainline's open stations dataset more widely
 
@@ -227,10 +250,6 @@ The switch is built. Steps: [`research/2026-12-31-booking-partners.md`](research
 Omio opens its start page, while Trainline opens the searched trip. A prefilled Omio search needs an address format,
 which the partner account may document.
 
-## BE. Small German stations: gaps
-
-S-Bahn-only places (about 1,350), lines under 4 trains per weekday, and small-to-small trips are missing. Only DE has this layer.
-
 ## BF. FlixBus: rough edges
 
 Bus stops have English names only ("Praha" doesn't find "Prague"). The bus to a city's main station is preferred over a
@@ -238,8 +257,8 @@ faster one to its bus terminal. After choosing a bus to another stop in the city
 
 ## BG. Map details
 
-A nonstop line can pass through stations where that train doesn't stop. With small stations on, the map is still dense
-in PL, PT and DK. A city origin keeps using the city's first station on Swap. Heat-strip numbers show on hover only.
+A nonstop line can pass through stations where that train doesn't stop (on purpose: lines beside them looked double). A
+city origin keeps using the city's first station on Swap. Heat-strip numbers show on hover only.
 
 ## BH. Remaining station twins
 
