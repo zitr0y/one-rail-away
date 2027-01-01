@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Passwordless bidirectional SSH between laptop (`aaron-yoga-linux`) and desktop (`linux.local` / 192.168.1.45, user `aaron`), plus an `on-desktop` helper that runs commands in the desktop's repo clone.
+**Goal:** Passwordless bidirectional SSH between laptop (`<laptop>`) and desktop (`<desktop>.local` / <desktop-ip>, user `<user>`), plus an `on-desktop` helper that runs commands in the desktop's repo clone.
 
-**Architecture:** Plain OpenSSH with ed25519 key auth. mDNS hostnames (`linux.local`, `aaron-yoga-linux.local`) instead of IPs so DHCP changes don't break anything. SSH config aliases `desktop` (on laptop) and `laptop` (on desktop). No shared filesystem — the desktop has its own repo clone; offload = `git pull` + build there.
+**Architecture:** Plain OpenSSH with ed25519 key auth. mDNS hostnames (`<desktop>.local`, `<laptop>.local`) instead of IPs so DHCP changes don't break anything. SSH config aliases `desktop` (on laptop) and `laptop` (on desktop). No shared filesystem — the desktop has its own repo clone; offload = `git pull` + build there.
 
 **Tech Stack:** OpenSSH, firewalld/ufw, avahi (already working), bash.
 
@@ -23,7 +23,7 @@
 **Files:** none in this repo (desktop system config).
 
 **Interfaces:**
-- Produces: TCP port 22 open on `linux.local`, sshd enabled at boot.
+- Produces: TCP port 22 open on `<desktop>.local`, sshd enabled at boot.
 
 - [x] **Step 1: User runs on the desktop** (ask the user to run this at the desktop, or paste it to them; distro unknown, so both variants):
 
@@ -41,7 +41,7 @@ sudo ufw allow ssh                                                              
 
 - [x] **Step 2: Verify from the laptop**
 
-Run: `nc -zv -w 3 linux.local 22`
+Run: `nc -zv -w 3 <desktop>.local 22`
 Expected: `Connected to ... :22` (previously this timed out).
 If it still times out, the desktop firewall is still blocking — re-check Step 1 firewall lines.
 
@@ -51,14 +51,14 @@ If it still times out, the desktop firewall is still blocking — re-check Step 
 - Modify: `~/.ssh/config` (laptop) — append a `Host desktop` block.
 
 **Interfaces:**
-- Consumes: open port 22 on `linux.local` (Task 1).
+- Consumes: open port 22 on `<desktop>.local` (Task 1).
 - Produces: `ssh desktop <cmd>` works without password; later tasks use exactly the alias name `desktop`.
 
 - [x] **Step 1: Append the alias to laptop `~/.ssh/config`**
 
 ```
 Host desktop
-    HostName linux.local
+    HostName <desktop>.local
     User aaron
     IdentityFile ~/.ssh/id_ed25519
 ```
@@ -71,7 +71,7 @@ The user runs in the Claude Code prompt (the `!` prefix runs it interactively in
 ! ssh-copy-id -o StrictHostKeyChecking=accept-new desktop
 ```
 
-Expected: prompts for `aaron@linux.local`'s password once, then `Number of key(s) added: 1`.
+Expected: prompts for `<user>@<desktop>.local`'s password once, then `Number of key(s) added: 1`.
 
 - [x] **Step 3: Verify passwordless**
 
@@ -88,7 +88,7 @@ Expected: `enabled`. If `disabled`, run `ssh -t desktop 'sudo systemctl enable s
 **Files:** none in this repo (laptop system config).
 
 **Interfaces:**
-- Produces: TCP port 22 open on `aaron-yoga-linux.local`, sshd enabled at boot.
+- Produces: TCP port 22 open on `<laptop>.local`, sshd enabled at boot.
 
 - [x] **Step 1: Enable and open firewall (Fedora: firewalld; needs sudo — run interactively via `!` if sudo prompts)**
 
@@ -105,8 +105,8 @@ Expected: `enabled`, `active`, `Connected`.
 
 - [x] **Step 3: Verify reachable from the LAN side (from the desktop, over the Task-2 link)**
 
-Run: `ssh desktop 'nc -zv -w 3 aaron-yoga-linux.local 22 2>&1 || true'`
-Expected: output contains `Connected`. (If `nc` is missing on the desktop, use `ssh desktop 'timeout 3 bash -c "</dev/tcp/aaron-yoga-linux.local/22" && echo Connected'`.)
+Run: `ssh desktop 'nc -zv -w 3 <laptop>.local 22 2>&1 || true'`
+Expected: output contains `Connected`. (If `nc` is missing on the desktop, use `ssh desktop 'timeout 3 bash -c "</dev/tcp/<laptop>.local/22" && echo Connected'`.)
 
 ### Task 4: Desktop → laptop key auth + `laptop` alias
 
@@ -140,7 +140,7 @@ ssh desktop 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/config && chmod
 grep -q "^Host laptop$" ~/.ssh/config || cat >> ~/.ssh/config <<EOF
 
 Host laptop
-    HostName aaron-yoga-linux.local
+    HostName <laptop>.local
     User aaron
     IdentityFile ~/.ssh/id_ed25519
 EOF'

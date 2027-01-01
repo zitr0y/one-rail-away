@@ -133,7 +133,7 @@ to deter naive scrapers while staying a normal clickable `mailto:` for people.
 ## Operator to-do (not code)
 
 - Create the `contact@onestopeurope.eu` forward in Namecheap (target:
-  aaronbussche@gmail.com). Deploy only after it exists.
+  the private mailbox). Deploy only after it exists.
 - Once registered with the KvK / for VAT: add the numbers to `legal.html`.
 
 ## Out of scope

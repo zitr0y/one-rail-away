@@ -15,7 +15,7 @@
 - `deploy.sh` is interactive-only (no flags, no non-interactive mode — YAGNI per spec).
 - Change detection only picks prompt defaults; every prompt must be overridable.
 - A failed pipeline run must not abort `deploy.sh` before its summary, and must leave the previous data slot live (guaranteed by the slot-flip design).
-- Server host: `aaron@aaronbussche.eu`. Compose dir: `/home/aaron/docker`. Data dir: `/home/aaron/docker/trains-data`.
+- Server host: `vps`. Compose dir: `/home/aaron/docker`. Data dir: `/home/aaron/docker/trains-data`.
 
 ---
 
@@ -256,7 +256,7 @@ git commit -m "feat(ops): interactive all-in-one server deploy script"
 This task runs against the live server. It changes cron and deletes the old script copy only after the repo copy is verified present and executable.
 
 **Files:**
-- Modify (server): crontab for user `aaron`
+- Modify (server): crontab for user `<user>`
 - Delete (server): `/home/aaron/run-trains-pipeline.sh` (after cron repoint)
 
 **Interfaces:**
@@ -267,14 +267,14 @@ This task runs against the live server. It changes cron and deletes the old scri
 
 ```bash
 git push
-ssh aaron@aaronbussche.eu 'cd ~/docker/one-rail-away && git pull --ff-only && ls -la scripts/'
+ssh vps 'cd ~/docker/one-rail-away && git pull --ff-only && ls -la scripts/'
 ```
 Expected: both scripts listed with `-rwxr-xr-x` (git preserves the exec bit).
 
 - [ ] **Step 2: Repoint cron, then delete the old copy**
 
 ```bash
-ssh aaron@aaronbussche.eu 'crontab -l | sed "s|/home/aaron/run-trains-pipeline.sh|/home/aaron/docker/one-rail-away/scripts/run-trains-pipeline.sh|" | crontab - && crontab -l | grep trains && rm /home/aaron/run-trains-pipeline.sh'
+ssh vps 'crontab -l | sed "s|/home/aaron/run-trains-pipeline.sh|/home/aaron/docker/one-rail-away/scripts/run-trains-pipeline.sh|" | crontab - && crontab -l | grep trains && rm /home/aaron/run-trains-pipeline.sh'
 ```
 Expected output: `30 4 * * 1 /home/aaron/docker/one-rail-away/scripts/run-trains-pipeline.sh`
 
@@ -282,7 +282,7 @@ Expected output: `30 4 * * 1 /home/aaron/docker/one-rail-away/scripts/run-trains
 
 The user runs this interactively (it needs a tty):
 ```bash
-ssh -t aaron@aaronbussche.eu '~/docker/one-rail-away/scripts/deploy.sh'
+ssh -t vps '~/docker/one-rail-away/scripts/deploy.sh'
 ```
 Answer `n` / `n` / `4`. Expected: "already up to date", both rebuild prompts default to No, pipeline skipped, summary shows the current `index-*.js` bundle hash.
 
