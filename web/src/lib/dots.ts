@@ -186,36 +186,3 @@ export function drawChangeIcon(size: number): { width: number; height: number; d
       : [0, 51, 153],
   );
 }
-
-/** Fits into the dot of a main station, see reachDotRadiusExpression. */
-export function stationIconSizeExpression(): ExpressionSpecification {
-  const size = (small: number, hub: number) => ["interpolate", ["linear"], HUB, 0, small, 1, hub];
-  return [
-    "interpolate", ["linear"], ["zoom"], 7, size(0.2, 0.55), 9, size(0.35, 0.85),
-  ] as unknown as ExpressionSpecification;
-}
-
-/** A station hall with its big arched window, blue on a white disc: a main station. */
-export function drawStationIcon(size: number): { width: number; height: number; data: Uint8ClampedArray } {
-  const c = size / 2;
-  const disc = Array.from({ length: 48 }, (_, i): [number, number] =>
-    [c + (c - 0.5) * Math.cos((Math.PI * i) / 24), c + (c - 0.5) * Math.sin((Math.PI * i) / 24)]);
-  // In units of the icon size from the centre: an arch of this radius standing on y = base.
-  const base = 0.24;
-  const arch = (radius: number, foot = base): [number, number][] => [
-    [c + radius * size, c + foot * size], [c - radius * size, c + foot * size],
-    ...Array.from({ length: 17 }, (_, i): [number, number] => {
-      const angle = Math.PI + (Math.PI * i) / 16;
-      return [c + radius * size * Math.cos(angle), c + (radius * Math.sin(angle) + 0.05) * size];
-    }),
-  ];
-  const hall = arch(0.33);
-  const window = arch(0.2);
-  const bars = [-0.085, 0.085].map((x): [number, number][] => [
-    [c + (x - 0.025) * size, c - 0.3 * size], [c + (x + 0.025) * size, c - 0.3 * size],
-    [c + (x + 0.025) * size, c + base * size], [c + (x - 0.025) * size, c + base * size]]);
-  return rasterizeIcon(size, disc, (px, py) => {
-    const glass = insidePolygon(px, py, window) && !bars.some((bar) => insidePolygon(px, py, bar));
-    return insidePolygon(px, py, hall) && !glass ? [0, 51, 153] : [255, 255, 255];
-  });
-}

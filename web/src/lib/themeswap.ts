@@ -10,8 +10,7 @@ const CUSTOM_SOURCE_IDS =
 
 const CUSTOM_LAYER_IDS = new Set([
   "hub-sleepers", "hub-rails", "coverage-veil", "reach-lines", "reach-lines-selected",
-  "all-stations", "reach-dots", "origin-dot", "main-all-stations", "main-reach-dots",
-  "capital-stars", "transfer-points", "station-names",
+  "all-stations", "reach-dots", "origin-dot", "capital-stars", "transfer-points", "station-names",
   "trip-edge", "trip-lines", "trip-stops", "trip-numbers",
 ]);
 

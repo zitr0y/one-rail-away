@@ -40,7 +40,6 @@ import {
   lineWidthExpression,
   drawStarIcon,
   drawChangeIcon,
-  drawStationIcon,
 } from "./dots";
 
 /** Pixel size of a zoom-interpolated expression at each zoom stop. */
@@ -110,12 +109,4 @@ describe("drawChangeIcon", () => {
     expect(at(50, 50)).toEqual([255, 255, 255, 255]);
     expect(at(0, 0)[3]).toBe(0);
   });
-});
-
-it("draws a blue hall with a white window for main stations", () => {
-  const img = drawStationIcon(100);
-  const at = (x: number, y: number) => [...img.data.slice((y * 100 + x) * 4, (y * 100 + x) * 4 + 4)];
-  expect(at(50, 28)).toEqual([0, 51, 153, 255]); // the roof
-  expect(at(50, 60)).toEqual([255, 255, 255, 255]); // the window
-  expect(at(2, 2)[3]).toBe(0);
 });

@@ -30,8 +30,6 @@ import {
   starSizeExpression,
   drawStarIcon,
   drawChangeIcon,
-  drawStationIcon,
-  stationIconSizeExpression,
   MAIN_STATION_ROUTES,
 } from "../lib/dots";
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
@@ -375,21 +373,7 @@ export default function MapView(props: Props) {
       m.on("styleimagemissing", (e) => {
         if (e.id === "star-icon") m.addImage(e.id, drawStarIcon(44), { pixelRatio: 2 });
         if (e.id === "change-icon") m.addImage(e.id, drawChangeIcon(44), { pixelRatio: 2 });
-        if (e.id === "station-icon") m.addImage(e.id, drawStationIcon(44), { pixelRatio: 2 });
       });
-      // Close up, a train sits in the dots of the main stations; the dot's colour stays
-      // visible around it.
-      m.addImage("station-icon", drawStationIcon(44), { pixelRatio: 2 });
-      for (const source of ["all-stations", "reach-dots"]) {
-        m.addLayer({
-          id: `main-${source}`, type: "symbol", source, minzoom: CLOSE_ZOOM,
-          filter: [">=", ["get", "n_routes"], MAIN_STATION_ROUTES],
-          layout: {
-            "icon-image": "station-icon", "icon-size": stationIconSizeExpression(),
-            "icon-allow-overlap": true, "icon-ignore-placement": true,
-          },
-        });
-      }
       m.addImage("star-icon", drawStarIcon(44), { pixelRatio: 2 });
       m.addLayer({
         id: "capital-stars", type: "symbol", source: "capitals",
@@ -886,10 +870,6 @@ export default function MapView(props: Props) {
       m.setPaintProperty(
         "reach-dots", property, stationOpacityExpression(selectedStationIds, 1.0) as never);
     }
-    m.setPaintProperty("main-all-stations", "icon-opacity", stationOpacityExpression(
-      selectedStationIds ?? (reach && [reach.origin]), reach ? 1 : normalOpacity, normalOpacity) as never);
-    m.setPaintProperty("main-reach-dots", "icon-opacity",
-      stationOpacityExpression(selectedStationIds, 1.0) as never);
     // capital-stars is the topmost layer, but a 0.4-faded star still loses
     // visually to the full-opacity reach-dot beneath it — so during reach view
     // only UNREACHABLE capitals fade; reachable ones stay lit and cover their dot.
