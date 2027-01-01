@@ -28,6 +28,21 @@ def timetable_year(day: date) -> int:
     return day.year + (day > second_saturday)
 
 
+SLOVAK_DATASET = "https://data.slovensko.sk/datasety/"
+
+
+def _newest_file(client: httpx.Client, url: str) -> str:
+    """The address of a data set's file. The Slovak portal gives each version a new one."""
+    if not url.startswith(SLOVAK_DATASET):
+        return url
+    resp = client.post("https://data.slovensko.sk/datasets/search", json={
+        "language": "sk", "page": 1, "pageSize": 1, "requiredFacets": [],
+        "filters": {"id": [url.removeprefix(SLOVAK_DATASET)]},
+    })
+    resp.raise_for_status()
+    return resp.json()["items"][0]["distributions"][0]["downloadUrl"]
+
+
 def _check_archive(path: Path, fmt: str) -> None:
     """Raise when a download is not a complete archive (error page, truncation)."""
     if fmt == "netex":
@@ -62,7 +77,8 @@ def fetch_all(
             stamp = datetime.now(UTC).isoformat()
             try:
                 year = timetable_year(next_tuesday(date.today()))  # the day `ose build` samples
-                resp = client.get(cfg.url.replace("{timetable_year}", str(year)))
+                url = _newest_file(client, cfg.url.replace("{timetable_year}", str(year)))
+                resp = client.get(url)
                 resp.raise_for_status()
                 tmp.write_bytes(resp.content)
                 _check_archive(tmp, cfg.format)

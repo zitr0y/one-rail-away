@@ -81,3 +81,9 @@
 "8831310" = "Tongeren"
 "8811189" = "Vilvoorde"
 "8896503" = "Ieper"
+# Slovak stations first registered by db_fern, without their accents (spelling from zsr, 2027-01-01).
+"db_fern@Kuty" = "Kúty"
+"db_fern@Nove Zamky" = "Nové Zámky"
+"db_fern@Sturovo" = "Štúrovo"
+# Kiel: db_fern's export of 2026-12-31 calls it "Hauptbahnhof A1".
+"db_fern@Hauptbahnhof A1" = "Kiel Hbf"

@@ -29,6 +29,7 @@ metro, tram, bus and ferry.
 | `pkp` | PL | EIP, EIC, IC, TLK, LEO, RJ, EC, EN | CC BY 4.0 / PKP PLK (mkuran.pl) |
 | `sncb` | BE | IC | CC BY 4.0 (Belgian Mobility portal) — *attribution: SNCB/NMBS* |
 | `czptt` | CZ | Ex, EC, RJ, LE, IC, R, night trains, all operators | CC0 (Oběhy project, listed so by Transitous) |
+| `zsr` | SK | EC, RJ, IC, SC, Ex, LE, R, EN; whole routes to Budapest, Praha, Wien, Berlin | CC BY 1.0 (data.slovensko.sk) — *attribution: Železnice Slovenskej republiky* |
 
 One more feed never enters the main graph: `db_regional` (GTFS.DE regional rail without
 S-Bahn, CC BY 4.0, `[feeder_feeds]` in `feeds.toml`). `pipeline/feeders.py` reduces it to

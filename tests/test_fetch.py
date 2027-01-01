@@ -39,6 +39,20 @@ def test_fetch_isolates_failures(tmp_path):
     assert meta["good"]["ok"] and not meta["bad"]["ok"]
 
 
+def test_fetch_looks_up_the_newest_slovak_file(tmp_path):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            assert json.loads(request.content)["filters"] == {"id": ["abc"]}
+            return httpx.Response(200, json={
+                "items": [{"distributions": [{"downloadUrl": "https://x/v7.zip"}]}]})
+        assert str(request.url) == "https://x/v7.zip"
+        return httpx.Response(200, content=_zip(LANDIA))
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    feed = _cfg("https://data.slovensko.sk/datasety/abc")
+    assert fetch_all({"zsr": feed}, tmp_path, client) == {"zsr": True}
+
+
 def test_fetch_trainline_stations_writes_file(tmp_path):
     def handler(request: httpx.Request) -> httpx.Response:
         assert str(request.url) == TRAINLINE_STATIONS_URL

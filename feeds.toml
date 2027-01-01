@@ -247,6 +247,19 @@ route_types = ["100", "101", "102", "103", "105"]
 route_allow = ["."]
 trip_allow = ["."]
 
+[feeds.zsr]
+# Official Slovak rail timetable (GVD) from the national open data portal, inspected
+# 2027-01-01: 0.3 MB, valid 2026-12-13..2027-12-11, all 907 stops with coordinates and UIC
+# ids. International trains come with their whole route ("rj 174" Budapest-Kiel), so Budapest
+# is covered too. Trips by name: 1,867 Os, 186 REX, 62 RRR (local, stay out), 144 R, 64 EC,
+# 59 rj/RJ/rjx, 38 Ex, 15 Zr, 11 IC, 6 EN, 5 LE, 2 SC. The portal gives every version a new
+# address; pipeline/fetch.py looks up the newest one of this data set.
+url = "https://data.slovensko.sk/datasety/ebeeedf1-aca2-451a-bdc0-35d536714888"
+country = "SK"
+license = "CC BY 1.0 (attribution: Železnice Slovenskej republiky)"
+route_allow = ["^(EC|IC|EN|SC|Ex|LE|RJX?|rjx?|R)\\s?\\d"]
+uic_regex = "(\\d{7})"
+
 # Never enters the main graph (43,000 trains a weekday would not fit the server):
 # pipeline/feeders.py only takes the ride times between small German stations and
 # the main network from it. S-Bahn, U-Bahn and the Chemnitz tram-trains (C) stay out:

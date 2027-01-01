@@ -163,6 +163,19 @@ def test_remap_never_mutates_input_trips():
     assert first[0].stops is not trip.stops
 
 
+def test_remap_drops_a_trip_with_impossible_times(caplog):
+    def trip(trip_id, arrival):
+        return Trip(trip_id=trip_id, train="R 963", stops=[
+            StopTime(station="a1", arr=100, dep=130),
+            StopTime(station="a2", arr=arrival, dep=arrival),
+        ])
+    mapping = {("sk", "a1"): "111", ("sk", "a2"): "222"}
+    with caplog.at_level(logging.WARNING, logger="pipeline.build"):
+        kept = remap_trips({"sk": [trip("bad", 120), trip("good", 160)]}, mapping)
+    assert [t.trip_id for t in kept] == ["good"]
+    assert any("impossible times" in r.message for r in caplog.records)
+
+
 def test_remap_drops_trip_left_with_fewer_than_two_stops(caplog):
     trip = Trip(
         trip_id="T",

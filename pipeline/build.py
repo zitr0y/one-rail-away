@@ -99,6 +99,12 @@ def remap_trips(
                     )
                     continue
                 remapped.append(StopTime(station=canonical, arr=s.arr, dep=s.dep))
+            if any(b.arr < a.dep for a, b in itertools.pairwise(remapped)):
+                # zsr writes trains from Ukraine in two time zones. One such train
+                # must not stop the whole weekly refresh.
+                logger.warning("dropping trip %s (%s) in %s: impossible times",
+                               t.trip_id, t.train, feed)
+                continue
             if len(remapped) >= 2:
                 kept.append(
                     Trip(trip_id=t.trip_id, train=t.train, stops=remapped, feeds=list(t.feeds))

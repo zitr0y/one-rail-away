@@ -20,6 +20,7 @@ export const IN_USE: { operator: string; country: string }[] = [
   { operator: "Renfe", country: "Spain" },
   { operator: "PKP", country: "Poland" },
   { operator: "SNCB/NMBS", country: "Belgium" },
+  { operator: "Železnice Slovenskej republiky", country: "Slovakia" },
   { operator: "ČD, RegioJet, Leo Express and others", country: "Czechia" },
 ];
 
