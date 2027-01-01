@@ -15,7 +15,6 @@
       "attribution": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors"
     }
   },
-  "sprite": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
   "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   "layers": [
     {
@@ -306,16 +305,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -1035,84 +1026,6 @@
       }
     },
     {
-      "id": "road_oneway",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation",
-      "minzoom": 15,
-      "filter": [
-        "==",
-        [
-          "get",
-          "oneway"
-        ],
-        1
-      ],
-      "layout": {
-        "icon-image": "oneway",
-        "icon-padding": 2,
-        "icon-rotate": 0,
-        "icon-rotation-alignment": "map",
-        "icon-size": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          15,
-          0.5,
-          19,
-          1
-        ],
-        "symbol-placement": "line",
-        "symbol-spacing": 200
-      },
-      "paint": {
-        "icon-opacity": 0.5
-      }
-    },
-    {
-      "id": "road_oneway_opposite",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation",
-      "minzoom": 15,
-      "filter": [
-        "==",
-        [
-          "get",
-          "oneway"
-        ],
-        -1
-      ],
-      "layout": {
-        "icon-image": "oneway",
-        "icon-padding": 2,
-        "icon-rotate": 180,
-        "icon-rotation-alignment": "map",
-        "icon-size": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          15,
-          0.5,
-          19,
-          1
-        ],
-        "symbol-placement": "line",
-        "symbol-spacing": 200
-      },
-      "paint": {
-        "icon-opacity": 0.5
-      }
-    },
-    {
       "id": "highway_motorway_subtle",
       "type": "line",
       "source": "openmaptiles",
@@ -1525,16 +1438,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -1818,16 +1723,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -1897,16 +1794,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -1968,7 +1857,6 @@
         ]
       ],
       "layout": {
-        "icon-size": 0.4,
         "text-anchor": "left",
         "text-field": [
           "case",
@@ -1977,16 +1865,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2012,7 +1892,6 @@
         "text-transform": "uppercase"
       },
       "paint": {
-        "icon-opacity": 0.7,
         "text-color": "#B9C3DE",
         "text-halo-blur": 1,
         "text-halo-color": "#101C36",
@@ -2050,16 +1929,6 @@
         ]
       ],
       "layout": {
-        "icon-image": [
-          "step",
-          [
-            "zoom"
-          ],
-          "circle-11",
-          9,
-          ""
-        ],
-        "icon-size": 0.4,
         "text-anchor": [
           "step",
           [
@@ -2076,16 +1945,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2111,7 +1972,6 @@
         "text-transform": "uppercase"
       },
       "paint": {
-        "icon-opacity": 0.7,
         "text-color": "#B9C3DE",
         "text-halo-blur": 1,
         "text-halo-color": "#101C36",
@@ -2156,16 +2016,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2237,16 +2089,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2335,16 +2179,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2434,16 +2270,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2530,16 +2358,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2633,16 +2453,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",

@@ -6,19 +6,25 @@ more "day" with the rare direct trains of other dates (build._rare_direct_trips)
 """
 
 import json
+import re
 import struct
 from array import array
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from pipeline.cities import ResolvedTransfer
+from pipeline.local_trains import LocalTrains, Train
 
-MAGIC = b"OSETT001"
+MAGIC = b"OSETT002"
 # Times outside the search's two days can't be boarded; they must still fit 16 bits.
 MAX_MINUTE = 31_000
 
-Calls = list[tuple[int, int, int]]  # station number, arrival, departure
+# Regional trains among the main timetables, by name.
+REGIONAL = re.compile(r"^(R|RE|IR)\s?\d*$")
+
+# name number, feed bits, kind (bit number, see server/router.py), station numbers, times
+Packed = tuple[int, int, int, tuple[int, ...], tuple[int, ...]]
 
 
 class _Names:
@@ -38,14 +44,13 @@ class _Names:
         return at, b"".join(texts)
 
 
-def _patterns(trips: list[tuple[int, int, Calls]]) -> list[tuple[tuple[int, ...], list]]:
+def _patterns(trips: Iterable[Packed]) -> list[tuple[tuple[int, ...], int, list]]:
     """Trains with the same stops, split so that no train overtakes another one."""
-    same_stops: dict[tuple[int, ...], list] = defaultdict(list)
-    for name, feeds, calls in trips:
-        times = [t for _, arr, dep in calls for t in (arr, dep)]
-        same_stops[tuple(s for s, _, _ in calls)].append((times, name, feeds))
+    same_stops: dict[tuple[tuple[int, ...], int], list] = defaultdict(list)
+    for name, feeds, kind, stops, times in trips:
+        same_stops[stops, kind].append((times, name, feeds))
     patterns = []
-    for stops, group in same_stops.items():
+    for (stops, kind), group in same_stops.items():
         layers: list[list] = []
         for trip in sorted(group):
             for layer in layers:
@@ -54,21 +59,22 @@ def _patterns(trips: list[tuple[int, int, Calls]]) -> list[tuple[tuple[int, ...]
                     break
             else:
                 layers.append([trip])
-        patterns += [(stops, layer) for layer in layers]
+        patterns += [(stops, kind, layer) for layer in layers]
     return patterns
 
 
-def _pack_day(trips: list[tuple[int, int, Calls]], n_stations: int) -> dict[str, array]:
+def _pack_day(trips: Iterable[Packed], n_stations: int) -> dict[str, array]:
     day = {
         "pattern_stop": array("i", [0]), "stops": array("i"),
         "pattern_trip": array("i", [0]), "trip_name": array("i"),
-        "pattern_time": array("i"), "times": array("h"),
+        "pattern_time": array("i"), "pattern_kind": array("i"), "times": array("h"),
         "station_call": array("i", [0]), "call_pattern": array("i"), "call_pos": array("i"),
         "trip_feeds": array("I"),
     }
     calls_at: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for number, (stops, layer) in enumerate(_patterns(trips)):
+    for number, (stops, kind, layer) in enumerate(_patterns(trips)):
         day["pattern_time"].append(len(day["times"]))
+        day["pattern_kind"].append(kind)
         day["stops"].extend(stops)
         for pos, station in enumerate(stops):
             calls_at[station].append((number, pos))
@@ -95,25 +101,33 @@ def write_timetable(
     utc_offsets: dict[str, int],
     feed_validity_by_date: dict[str, dict[str, dict]],
     version: str,
+    local: LocalTrains | None = None,
 ) -> None:
-    """`trips` as in trips.json; `walks` go both ways and last whole minutes."""
+    """`trips` as in trips.json; `walks` go both ways and last whole minutes. The stations of
+    `local` are numbered in `station_ids` already."""
     number = {station: i for i, station in enumerate(station_ids)}
     names, feed_bits = _Names(), {}
 
-    def trip(raw: dict) -> tuple[int, int, Calls]:
-        feeds = 0
-        for feed in raw.get("feeds", []):
-            feeds |= 1 << feed_bits.setdefault(feed, len(feed_bits))
-        calls = [(number[s["station"]], s["arr"], s["dep"]) for s in raw["stops"]]
-        return names.number(raw["train"]), feeds, calls
+    def feed_bit(feed: str) -> int:
+        return 1 << feed_bits.setdefault(feed, len(feed_bits))
 
-    def usable(raw: dict) -> bool:
-        return all(-MAX_MINUTE < s[t] < MAX_MINUTE for s in raw["stops"] for t in ("arr", "dep"))
+    def packed(trips: Iterable[dict], others: Iterable[Train]) -> Iterator[Packed]:
+        for raw in trips:
+            times = tuple(s[t] for s in raw["stops"] for t in ("arr", "dep"))
+            if -MAX_MINUTE < min(times) and max(times) < MAX_MINUTE:
+                yield (
+                    names.number(raw["train"]), sum({feed_bit(f) for f in raw.get("feeds", [])}),
+                    int(bool(REGIONAL.match(raw["train"]))),
+                    tuple(number[s["station"]] for s in raw["stops"]), times,
+                )
+        for train in others:
+            yield names.number(train.name), feed_bit(train.feed), 2, train.stops, train.times
 
     dates = list(trips_by_date)
+    others = local.by_date if local else {}
     days = [
-        _pack_day([trip(t) for t in trips if usable(t)], len(station_ids))
-        for trips in [*trips_by_date.values(), extra_trips]
+        _pack_day(packed(trips, others.get(date, ())), len(station_ids))
+        for date, trips in [*trips_by_date.items(), (None, extra_trips)]
     ]
     if len(feed_bits) > 32:
         raise ValueError("more than 32 feeds: trip_feeds needs 64 bits")
@@ -121,7 +135,8 @@ def write_timetable(
     for date in [*dates, None]:
         bits = 0
         for feed, bit in feed_bits.items():
-            validity = feed_validity_by_date.get(date, {}).get(feed, {})
+            validity = feed_validity_by_date.get(date, {}).get(feed) or (
+                local.validity.get(date, {}).get(feed) if local else None) or {}
             if validity.get("covered", True) and validity.get("sampled", True):
                 bits |= 1 << bit
         covered.append(bits)

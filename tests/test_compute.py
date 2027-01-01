@@ -495,14 +495,14 @@ def test_compute_all_writes_gzip_siblings(tmp_path):
     out = tmp_path / "out"
     compute_all(tmp_path / "graph", out, feeds_path=feeds_toml)
 
-    for name in ("meta.json", "cities.json", "coverage.json"):
+    for name in (
+        "stations.json", "small_stations.json", "meta.json", "cities.json", "coverage.json",
+    ):
         plain = out / name
         gz = out / f"{name}.gz"
         assert gz.exists(), f"missing {gz}"
         assert gzip.decompress(gz.read_bytes()) == plain.read_bytes()
         assert gz.stat().st_mtime >= plain.stat().st_mtime
-
-    assert not (out / "stations.json.gz").exists()
 
 
 def test_compute_all_writes_n_dest(tmp_path):
@@ -772,7 +772,7 @@ def test_route_counts_deduplicates_the_same_endpoint_pair_across_sample_dates(tm
             }
         )
     )
-    assert route_counts(trips) == {"A": 1, "B": 1}
+    assert route_counts(json.loads(trips.read_text())) == {"A": 1, "B": 1}
 
 
 def test_service_week_is_deterministic_and_respects_feed_coverage():

@@ -21,15 +21,31 @@ keeps using it.
 import json
 from pathlib import Path
 
-from shapely import unary_union
-from shapely.geometry import box, shape
+from shapely import set_precision, unary_union
+from shapely.geometry import MultiPolygon, box, mapping, shape
 
 from pipeline.config import load_feeds
 
 # Bounding box for Europe: includes Canaries and Iceland, excludes all overseas territories
 EUROPE_BBOX = box(-25, 27, 45, 72)
 
+# Every visitor loads the veil, so it is drawn no finer than it shows: about 1 km around
+# Europe, 30 km elsewhere. Small islands go.
+NEAR, FAR = 0.015, 0.3
+SMALLEST = 0.002  # square degrees
+
 WORLD_ASSET = Path(__file__).parent / "assets" / "countries_world_10m.geojson"
+
+
+def _drawn(geom):
+    """`geom` with no more points than the map needs."""
+    near = geom.intersection(EUROPE_BBOX).simplify(NEAR)
+    far = geom.difference(EUROPE_BBOX).simplify(FAR)
+    parts = [
+        part for side in (near, far) for part in getattr(side, "geoms", [side])
+        if part.geom_type == "Polygon" and part.area > SMALLEST
+    ]
+    return set_precision(MultiPolygon(parts), 0.001, mode="pointwise")
 
 
 def build_coverage(covered: set[str], reachable: set[str], asset_path: Path = WORLD_ASSET) -> dict:
@@ -67,7 +83,7 @@ def build_coverage(covered: set[str], reachable: set[str], asset_path: Path = WO
         features.append(
             {
                 "type": "Feature",
-                "geometry": json.loads(json.dumps(light_geom.__geo_interface__)),
+                "geometry": mapping(_drawn(light_geom)),
                 "properties": {"tier": "light"},
             }
         )
@@ -75,7 +91,7 @@ def build_coverage(covered: set[str], reachable: set[str], asset_path: Path = WO
         features.append(
             {
                 "type": "Feature",
-                "geometry": json.loads(json.dumps(dark_geom.__geo_interface__)),
+                "geometry": mapping(_drawn(dark_geom)),
                 "properties": {"tier": "dark"},
             }
         )

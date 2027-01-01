@@ -34,6 +34,7 @@ vi.mock("maplibre-gl", () => {
       else if (typeof b === "function") handlers[`${event}:${a as string}`] = b as () => void;
       return this;
     }
+    once(event: string, a: () => void) { handlers[event] = a; return this; }
     addSource(id: string) { sources.set(id, { setData: vi.fn() }); }
     addLayer() {}
     getStyle() { return { layers: [] }; }
@@ -95,7 +96,7 @@ const stations: Station[] = [
 const baseProps: ComponentProps<typeof MapView> = {
   stations, reach: null, maxTrains: 1, maxMinutes: Infinity, selectedDest: null, theme: "light",
   cityGroups: {}, armed: "from", legs: [], byBus: false, onStationClick: () => {},
-  onSelectCityOrigin: () => {}, onEmptyClick: () => {},
+  onSelectCityOrigin: () => {}, onEmptyClick: () => {}, onDrawn: () => {},
   mobile: false, sheetState: "collapsed", sheetHasContext: false,
 };
 
@@ -123,7 +124,7 @@ describe("MapView station sources", () => {
 
   it("hides the tracks while a station is picked", () => {
     const root = renderMap({ reach: { origin: "A", destinations: [] } });
-    act(() => handlers.load());
+    act(() => handlers["style.load"]());
     expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("hub-rails", "visibility", "none");
     act(() => root.render(<MapView {...baseProps} reach={null} />));
     expect(mockSetLayoutProperty).toHaveBeenLastCalledWith("hub-rails", "visibility", "visible");
@@ -134,7 +135,7 @@ describe("MapView station sources", () => {
     const root = renderMap();
     // Stations were already in props when the map finished loading — the
     // per-prop effects all no-oped on a null map ref, so `load` must sync.
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
 
     const dotCalls = sources.get("all-stations")!.setData.mock.calls;
     const starCalls = sources.get("capitals")!.setData.mock.calls;
@@ -160,7 +161,7 @@ describe("MapView station sources", () => {
     const ids = (source: string) => (sources.get(source)!.setData.mock.calls.at(-1)![0] as
       { features: { properties: { id: string } }[] }).features.map((f) => f.properties.id);
     const root = renderMap({ stations: line, reach });
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     const show = (props: Partial<ComponentProps<typeof MapView>>) => act(() => root.render(
       <MapView {...baseProps} stations={line} reach={reach} {...props} />));
     expect(ids("all-stations")).toEqual(["hub", "far"]);
@@ -186,7 +187,7 @@ describe("MapView station sources", () => {
     const root = renderMap();
     act(() => root.render(<MapView {...baseProps} theme="dark" />));
     expect(mockSetStyle).not.toHaveBeenCalled();
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     expect(mockSetStyle).toHaveBeenCalledWith(expect.stringContaining("mapstyle-dark"));
     act(() => root.unmount());
   });
@@ -200,7 +201,7 @@ describe("MapView station sources", () => {
     const lastPaint = (layer: string) =>
       mockSetPaintProperty.mock.calls.filter((call) => call[0] === layer).at(-1)![2];
     const root = renderMap({ reach, selectedDest: "B" });
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     expect(lastPaint("reach-lines")).toBe(0.05);
 
     act(() => root.render(
@@ -228,11 +229,11 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={null} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     expect(mockEaseTo).not.toHaveBeenCalled();
 
     // 2. Select origin A
@@ -242,7 +243,7 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={reachA} maxTrains={1} maxMinutes={Infinity}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
@@ -256,7 +257,7 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
@@ -268,7 +269,7 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={null} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
@@ -281,7 +282,7 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={reachA} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
@@ -296,7 +297,7 @@ describe("MapView station sources", () => {
         <MapView stations={stations} reach={reachB} maxTrains={2} maxMinutes={120}
                  selectedDest={null} theme="light" cityGroups={{}} armed="from"
                  byBus={false} legs={[]} onStationClick={onStationClick}
-                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick}
+                 onSelectCityOrigin={onSelectCityOrigin} onEmptyClick={onEmptyClick} onDrawn={() => {}}
                  mobile={false} sheetState="collapsed" sheetHasContext={false} />,
       );
     });
@@ -309,7 +310,7 @@ describe("MapView station sources", () => {
   it("applies_collapsed_padding_and_no_navigation_control_in_mobile_layout", () => {
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
     const root = renderMap({ mobile: true, sheetState: "collapsed", sheetHasContext: false });
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
 
     expect(mockNavigationControl).not.toHaveBeenCalled();
     // The always-collapsed compact attribution is the ONLY control on mobile.
@@ -322,7 +323,7 @@ describe("MapView station sources", () => {
     act(() => root.unmount());
 
     const desktopRoot = renderMap();
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     expect(mockSetPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, bottom: 0, left: 0 });
     act(() => desktopRoot.unmount());
   });
@@ -335,13 +336,13 @@ describe("MapView station sources", () => {
     const commonProps = {
       stations, reach: null, maxTrains: 1 as const, maxMinutes: Infinity,
       selectedDest: null, theme: "light" as const, cityGroups: {}, armed: "from" as const,
-      legs: [], byBus: false, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {},
+      legs: [], byBus: false, onStationClick: () => {}, onSelectCityOrigin: () => {}, onEmptyClick: () => {}, onDrawn: () => {},
     };
 
     act(() => {
       root.render(<MapView {...commonProps} mobile sheetState="collapsed" sheetHasContext />);
     });
-    act(() => handlers["load"]());
+    act(() => handlers["style.load"]());
     expect(mockSetPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, bottom: 120, left: 0 });
 
     act(() => {

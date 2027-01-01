@@ -9,15 +9,25 @@ import struct
 import subprocess
 import tempfile
 import zlib
-from collections import OrderedDict
+from collections import Counter, OrderedDict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread, get_native_id
 
-MAGIC = b"OSETT001"
+MAGIC = b"OSETT002"
 TIERS = 3
 CHANGE_MIN = 10
+# Bits of the kinds of trains in the timetable: long-distance, the regional ones among the
+# main timetables (feeds.toml [feeds]), and the local ones ([local]).
+LONG_DISTANCE, MAIN_REGIONAL, LOCAL = 1, 2, 4
+MAIN_NETWORK = LONG_DISTANCE | MAIN_REGIONAL
+REGIONAL = MAIN_REGIONAL | LOCAL
+ALL_KINDS = MAIN_NETWORK | LOCAL
+# A whole city asks for all its stations at once (Paris: 6).
+MAX_SEARCHES_PER_VISITOR = 8
+MAX_SEARCHES = 24
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 _INT32, _INT16, _UINT32 = (c.POINTER(t) for t in (c.c_int32, c.c_int16, c.c_uint32))
@@ -27,7 +37,7 @@ class _Net(c.Structure):
     _fields_ = [
         ("stations", c.c_int32), ("patterns", c.c_int32),
         *((name, _INT32) for name in (
-            "pattern_stop", "stops", "pattern_trip", "trip_name", "pattern_time")),
+            "pattern_stop", "stops", "pattern_trip", "trip_name", "pattern_time", "pattern_kind")),
         ("times", _INT16),
         *((name, _INT32) for name in ("station_call", "call_pattern", "call_pos")),
         ("trip_feeds", _UINT32), ("covered", c.c_uint32),
@@ -62,11 +72,12 @@ def _library() -> c.CDLL:
             built.replace(library)
     lib = c.CDLL(str(library))
     lib.search_day.argtypes = [
-        c.POINTER(_Net), c.POINTER(_Places), c.c_int, c.c_int, c.c_int, c.c_void_p, c.c_void_p]
+        c.POINTER(_Net), c.POINTER(_Places), c.c_int, c.c_int, c.c_int, c.c_int,
+        c.c_void_p, c.c_void_p]
     lib.count_reached.argtypes = [c.POINTER(c.c_void_p), c.c_int, c.c_int]
     lib.write_answer.argtypes = [
         c.POINTER(_Net), c.c_int, c.POINTER(_Places), c.POINTER(c.c_void_p), _INT32, c.c_char_p,
-        c.c_void_p, c.c_void_p, c.c_long]
+        c.c_void_p, c.c_void_p, c.c_void_p, c.c_long]
     lib.write_answer.restype = c.c_long
     return lib
 
@@ -115,7 +126,7 @@ class Timetable:
         for name, at in arrays.items():
             setattr(struct_, name, self._pointer(kinds[name], at))
 
-    def _search(self, origin: int, run=map):
+    def _search(self, origin: int, run=map, kinds: int = ALL_KINDS):
         lib, n = _library(), self.stations
         found = [(_Found * n)() for _ in self._nets]
         hours = [(c.c_uint8 * (n * TIERS * 24))() for _ in self._nets]
@@ -123,28 +134,30 @@ class Timetable:
         def one(day: int) -> int:
             trains = TIERS if day < len(self.dates) else 1  # rare trains run on different dates
             return lib.search_day(
-                self._nets[day], self._places, origin, CHANGE_MIN, trains, found[day], hours[day])
+                self._nets[day], self._places, origin, CHANGE_MIN, trains, kinds,
+                found[day], hours[day])
 
         if any(run(one, range(len(self._nets)))):
             raise MemoryError("journey search")
         return found, hours
 
-    def count_reached(self, origin: int) -> int:
+    def count_reached(self, origin: int, kinds: int = ALL_KINDS) -> int:
         """The number of stations with a journey from `origin`."""
-        found, _ = self._search(origin)
+        found, _ = self._search(origin, kinds=kinds)
         return _library().count_reached(_pointers(found), len(found), self.stations)
 
-    def answer(self, origin: int, run=map) -> "Answer":
+    def answer(self, origin: int, run=map, kinds: int = ALL_KINDS) -> "Answer":
         """`run` is a map() that may search the days at the same time."""
-        found, hours = self._search(origin, run)
+        found, hours = self._search(origin, run, kinds)
         covered = (c.c_uint32 * self.stations)()
+        direct = (c.c_int16 * (self.stations * len(self.dates)))()
         size = 1 << 20
         while True:
             out = c.create_string_buffer(size)
             written = _library().write_answer(
                 self._nets, len(self.dates), self._places, _pointers(found),
                 self._name_at, self._names,
-                covered, out, size)
+                covered, direct, out, size)
             if written != -2 or size > 1 << 27:
                 break
             size *= 2
@@ -153,33 +166,40 @@ class Timetable:
         head = json.dumps({"version": self.version, "origin": origin, "walks": self.walks})
         body = head[:-1].encode() + b',"to":' + out.raw[:written] + b"}"
         return Answer(
-            zlib.compress(body, 5, wbits=31),
-            zlib.compress(b"".join(bytes(h) for h in hours[:len(self.dates)]), 1),
-            [[f.direct for f in day] for day in found[:len(self.dates)]],
-            list(covered),
-            self,
+            zlib.compress(body, 4, wbits=31),
+            b"".join([*hours[:len(self.dates)], direct]), bytes(covered), self,
         )
 
 
 class Answer:
     """One start's journeys as the website gets them, and what `details` needs."""
 
-    def __init__(
-        self, body: bytes, hours: bytes, direct: list, covered: list, timetable: Timetable,
-    ) -> None:
+    def __init__(self, body: bytes, counts: bytes, covered: bytes, timetable: Timetable) -> None:
         self.gzipped = body
         self.timetable = timetable
-        self._hours, self._direct, self._covered = hours, direct, covered
+        self._counts, self._covered = counts, covered
+        self._packed = False
+
+    def pack(self) -> None:
+        """Make the counts small for keeping. Takes longer than the answer may wait."""
+        if not self._packed:
+            self._counts, self._packed = zlib.compress(self._counts, 1), True
+
+    def size(self) -> int:
+        return len(self.gzipped) + len(self._counts) + len(self._covered)
 
     def details(self, station: int) -> dict:
         """How often it runs: the website asks for it when a journey is opened.
 
         Counted over the days that the timetables behind the journey include."""
         t = self.timetable
-        days = [d for d in range(len(t.dates)) if self._covered[station] >> d & 1]
-        hours = zlib.decompress(self._hours)
+        (covered,) = struct.unpack_from("<I", self._covered, station * 4)
+        days = [d for d in range(len(t.dates)) if covered >> d & 1]
+        counts, packed = self._counts, self._packed
+        counts = zlib.decompress(counts) if packed else counts
         row = TIERS * 24
-        by_day = {d: hours[(d * t.stations + station) * row:][:row] for d in days}
+        by_day = {d: counts[(d * t.stations + station) * row:][:row] for d in days}
+        direct_at = len(t.dates) * t.stations * row
         histograms: dict[str, dict[str, list[int]]] = {}
         below = None
         for tier in range(1, TIERS + 1):
@@ -192,7 +212,9 @@ class Answer:
                 histograms[str(tier)] = rows
                 below = rows
         active = [t.dates[d] for d, h in by_day.items() if any(h)]
-        direct = [self._direct[d][station] for d in days]
+        direct = [
+            struct.unpack_from("<h", counts, direct_at + 2 * (d * t.stations + station))[0]
+            for d in days]
         direct_days, total = sum(n > 0 for n in direct), sum(direct)
         per_active_day = round(total / direct_days, 1) if direct_days else None
         return {
@@ -210,16 +232,28 @@ class Answer:
         }
 
 
+class Busy(Exception):
+    """Too many searches at once. Better a quick no than a server that hangs for everyone."""
+
+
 class Router:
     """The journeys of a data directory. Follows the weekly switch to a new data set."""
 
-    def __init__(self, data_dir: Path, remembered: int = 200) -> None:
+    def __init__(
+        self, data_dir: Path, remembered_bytes: int = 200_000_000,
+        on_new_timetable: Callable[[], list[int]] = list,
+    ) -> None:
+        """`on_new_timetable` names the starts to work out before anybody asks."""
+        self._starts_to_prepare = on_new_timetable
         self._path = data_dir / "timetable.bin"
-        self._remembered = remembered
+        self._remembered_bytes = remembered_bytes
         self._pool = ThreadPoolExecutor(os.process_cpu_count() or 1, "search")
+        self._packer = ThreadPoolExecutor(1, "pack")
         self._lock = Lock()
         self._loaded: tuple[tuple, Timetable] | None = None
-        self._answers: OrderedDict[int, Answer] = OrderedDict()
+        self._answers: OrderedDict[tuple[int, int], Answer] = OrderedDict()
+        self._size = 0
+        self._searching: Counter[str] = Counter()  # visitor -> searches right now
 
     def timetable(self) -> Timetable | None:
         try:
@@ -229,20 +263,55 @@ class Router:
         key = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
         with self._lock:
             if self._loaded is None or self._loaded[0] != key:
-                self._loaded = (key, Timetable(self._path))
+                timetable = Timetable(self._path)
+                self._loaded = (key, timetable)
                 self._answers.clear()
+                self._size = 0
+                Thread(target=self._prepare, args=(timetable,), daemon=True).start()
             return self._loaded[1]
 
-    def answer(self, timetable: Timetable, origin: int) -> Answer:
+    def answer(
+        self, timetable: Timetable, origin: int, kinds: int = ALL_KINDS, visitor: str = "",
+    ) -> Answer:
+        """Raises Busy when this visitor, or everyone together, asks for too much at once."""
+        key = (origin, kinds)
         with self._lock:
-            known = self._answers.get(origin)
+            known = self._answers.get(key)
             if known and known.timetable is timetable:
-                self._answers.move_to_end(origin)
+                self._answers.move_to_end(key)
                 return known
-        answer = timetable.answer(origin, self._pool.map)
-        with self._lock:
-            if self._loaded and self._loaded[1] is timetable:
-                self._answers[origin] = answer
-                while len(self._answers) > self._remembered:
-                    self._answers.popitem(last=False)
+            if (self._searching.total() >= MAX_SEARCHES
+                    or self._searching[visitor] >= MAX_SEARCHES_PER_VISITOR):
+                raise Busy
+            self._searching[visitor] += 1
+        try:
+            answer = timetable.answer(origin, self._pool.map, kinds)
+        finally:
+            with self._lock:
+                self._searching[visitor] -= 1
+                if not self._searching[visitor]:
+                    del self._searching[visitor]
+        self._packer.submit(self._keep, key, answer)
         return answer
+
+    def _keep(self, key: tuple[int, int], answer: Answer) -> None:
+        answer.pack()
+        with self._lock:
+            if self._loaded is None or self._loaded[1] is not answer.timetable:
+                return
+            old = self._answers.pop(key, None)
+            self._answers[key] = answer
+            self._size += answer.size() - (old.size() if old else 0)
+            while self._size > self._remembered_bytes:
+                _, dropped = self._answers.popitem(last=False)
+                self._size -= dropped.size()
+
+    def _prepare(self, timetable: Timetable) -> None:
+        os.setpriority(os.PRIO_PROCESS, get_native_id(), 19)  # only this thread, on Linux
+        for origin in self._starts_to_prepare():
+            with self._lock:
+                if self._loaded is None or self._loaded[1] is not timetable:
+                    return  # a newer timetable went live
+                if (origin, ALL_KINDS) in self._answers:
+                    continue
+            self._keep((origin, ALL_KINDS), timetable.answer(origin))

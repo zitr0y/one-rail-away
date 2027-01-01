@@ -16,11 +16,10 @@ export function norm(s: string): string {
 }
 
 export type DestGroup =
-  | "local transit" | "Nonstop" | "One stop (1 change)" | "Two stops (2 changes)" | "Not reachable"
-  | "Between small stations: not covered";
+  | "local transit" | "Nonstop" | "One stop (1 change)" | "Two stops (2 changes)" | "Not reachable";
 const GROUP_BY_TRAINS: DestGroup[] = ["Nonstop", "One stop (1 change)", "Two stops (2 changes)"];
 const GROUP_ORDER: DestGroup[] = [
-  "local transit", ...GROUP_BY_TRAINS, "Not reachable", "Between small stations: not covered",
+  "local transit", ...GROUP_BY_TRAINS, "Not reachable",
 ];
 
 export interface StationFieldOption {
@@ -111,7 +110,6 @@ export function destOptions(
   if (q.length < 2) return [];
 
   const destById = new Map(reach.destinations.map((d) => [d.id, d]));
-  const fromSmall = stationsById.get(reach.origin)?.small !== undefined;
   const out: StationFieldOption[] = [];
 
   for (const s of stationsById.values()) {
@@ -124,10 +122,7 @@ export function destOptions(
     let byBus = false;
     if (!d) {
       const originCity = cities?.cityForStation(reach.origin);
-      if (fromSmall && s.small) {
-        group = "Between small stations: not covered";
-        disabled = true;
-      } else if (originCity && originCity === cities?.cityForStation(s.id)) {
+      if (originCity && originCity === cities?.cityForStation(s.id)) {
         group = "local transit"; // same city: no train journey to show
         disabled = true;
       } else {
@@ -152,7 +147,7 @@ export function destOptions(
   // Small stations and bus stops only take the places the others leave free;
   // a bus stop within reach still goes before a train station out of reach.
   const rank = (o: StationFieldOption) => {
-    if (o.station.small || (o.station.only_bus && o.disabled)) return 3;
+    if (o.station.local || (o.station.only_bus && o.disabled)) return 3;
     if (o.group === "Not reachable") return 2;
     return o.station.only_bus ? 1 : 0;
   };

@@ -35,20 +35,34 @@ function nearestWithin(limitKm: number, s: Station, others: Station[]) {
 /** TUNING POINT: from here on the map leaves nothing out and draws every line. */
 export const CLOSE_ZOOM = 7;
 
-/** TUNING POINTS for the regional stations: they appear once the map is zoomed
+/** TUNING POINTS for the small stations: they appear once the map is zoomed
  *  in to at least CLOSE_ZOOM and shows about 25 px to the next bigger station
  *  (1250 km fill that gap at zoom 0, halving with every level). */
 const LAST_ZOOM = 11;
 const GAP_KM_AT_ZOOM_0 = 1250;
 
-/** The regional stations with the zoom level each one appears at, the ones with
- *  the most trains first. */
+/** The small stations with the zoom level each one appears at, the ones with the
+ *  most trains first. */
 export function withMinZoom(small: Station[], main: Station[]): Station[] {
-  const trains = (s: Station) => (s.small?.out ?? []).reduce((sum, ride) => sum + ride.perDay, 0);
-  const placed = [...main];
-  return [...small].sort((a, b) => trains(b) - trains(a) || a.id.localeCompare(b.id)).map((s) => {
-    const { nearestKm } = nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** CLOSE_ZOOM, s, placed);
-    placed.push(s);
+  const reach = GAP_KM_AT_ZOOM_0 / 2 ** CLOSE_ZOOM;
+  // Thousands of stations: only compare with the ones in the neighbouring cells.
+  const cells = new Map<string, Station[]>();
+  const cellKm = reach / KM_PER_DEG;
+  const row = (s: Station) => Math.floor(s.lat / cellKm);
+  const column = (s: Station) => Math.floor(s.lon / (2 * cellKm)); // degrees shrink towards the north
+  const place = (s: Station) => {
+    const key = `${row(s)},${column(s)}`;
+    const cell = cells.get(key);
+    if (cell) cell.push(s);
+    else cells.set(key, [s]);
+  };
+  const around = (s: Station) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].flatMap((dx) =>
+    cells.get(`${row(s) + dy},${column(s) + dx}`) ?? []));
+  main.forEach(place);
+  return [...small].sort((a, b) =>
+    (b.n_trains ?? 0) - (a.n_trains ?? 0) || (a.id < b.id ? -1 : 1)).map((s) => {
+    const { nearestKm } = nearestWithin(reach, s, around(s));
+    place(s);
     const zoom = Math.ceil(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm));
     return { ...s, min_zoom: Math.min(zoom, LAST_ZOOM) };
   });
@@ -77,7 +91,7 @@ export function withOverviewZoom(
 ): Station[] {
   const zooms = new Map<string, number>();
   const placed = stations.filter((s) => hubs.has(s.id));
-  const others = byImportance(stations.filter((s) => !s.small && !hubs.has(s.id)));
+  const others = byImportance(stations.filter((s) => !s.local && !hubs.has(s.id)));
   // Hidden ones last, so they never push back a station that shows before them.
   for (const s of [...others.filter((x) => !hidden.has(x.id)), ...others.filter((x) => hidden.has(x.id))]) {
     const { nearest, nearestKm } =
@@ -95,7 +109,7 @@ export function withOverviewZoom(
 export function hiddenStations(stations: Station[]): HiddenStations {
   const kept: Station[] = [];
   const hidden: HiddenStations = new Map();
-  for (const s of byImportance(stations.filter((x) => !x.small))) {
+  for (const s of byImportance(stations.filter((x) => !x.local))) {
     const spacing = Math.max(
       MIN_SPACING_KM, MAX_SPACING_KM * (1 - Math.sqrt(routes(s) / HUB_ROUTES)));
     const { nearest, nearestKm } = nearestWithin(spacing, s, kept);

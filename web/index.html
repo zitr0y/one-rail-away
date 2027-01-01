@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- asked for before the script has arrived -->
+    <link rel="preload" href="/api/stations" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/api/network" as="fetch" crossorigin="anonymous" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <title>onestopeurope: where trains take you in Europe</title>
     <meta name="description" content="Pick a station and see on a map how far you can get by train in Europe: nonstop, or with one or two changes." />
     <meta name="theme-color" content="#003399" />

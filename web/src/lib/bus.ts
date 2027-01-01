@@ -1,10 +1,23 @@
 // FlixBus: a second network beside the trains, never mixed with them in one
 // journey. A place served by both keeps its train journeys; the bus trip hangs
 // on the same destination as `bus`.
-import { bestWays, type Way } from "./feeders";
 import { bestTrip, type MaxTrains, type ShownEntry } from "./geojson";
 import { distanceKm } from "./smoothPaths";
-import type { BusFile, Destination, ReachFile, Station, TransferLeg } from "./types";
+import type { BusFile, Destination, Journey, ReachFile, Station, TransferLeg } from "./types";
+
+/** A journey, and the bus destination it comes from. */
+interface Way { journey: Journey; via: Destination }
+
+/** The ways worth showing: one with more changes only counts if it is faster. */
+function bestWays(ways: Way[]): Way[] {
+  const kept: Way[] = [];
+  for (const way of [...ways].sort((a, b) =>
+    a.journey.trains - b.journey.trains || a.journey.duration_min - b.journey.duration_min)) {
+    const fastest = kept.length ? kept[kept.length - 1].journey.duration_min : Infinity;
+    if (way.journey.duration_min < fastest) kept.push(way);
+  }
+  return kept;
+}
 
 export const FLIXBUS_URL = "https://www.flixbus.com/";
 
@@ -68,7 +81,7 @@ export function withBus(
   for (const [id, all] of ways) {
     const best = bestWays(all);
     const busTrip: Destination = {
-      ...best[best.length - 1].via!, id, mode: "bus", journeys: best.map((w) => w.journey),
+      ...best[best.length - 1].via, id, mode: "bus", journeys: best.map((w) => w.journey),
     };
     byId.set(id, { ...(byId.get(id) ?? { id, direct_per_day: 0, journeys: [] }), bus: busTrip });
   }

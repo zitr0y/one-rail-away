@@ -47,7 +47,26 @@ class FeedConfig(BaseModel):
         return self
 
 
-def load_feeds(path: Path, table: str = "feeds") -> dict[str, FeedConfig]:
-    """The main feeds, or with table="feeder_feeds" the ones only pipeline/feeders.py reads."""
+class LocalConfig(FeedConfig):
+    """The local trains of a country (pipeline/local_trains.py)."""
+
+    url: str = ""  # empty: they are in the zip of `feed`
+    license: str = ""
+    feed: str = ""
+    label: str = ""  # goes before the train's name: "TER " for "K16"
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "LocalConfig":
+        if bool(self.url) == bool(self.feed):
+            raise ValueError("set url or feed, not both")
+        return self
+
+
+def load_feeds(path: Path) -> dict[str, FeedConfig]:
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    return {name: FeedConfig(**cfg) for name, cfg in raw.get(table, {}).items()}
+    return {name: FeedConfig(**cfg) for name, cfg in raw.get("feeds", {}).items()}
+
+
+def load_local(path: Path) -> dict[str, LocalConfig]:
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    return {name: LocalConfig(**cfg) for name, cfg in raw.get("local", {}).items()}

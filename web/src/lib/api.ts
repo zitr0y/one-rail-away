@@ -1,6 +1,6 @@
 import { unpackReach, type CompactReach } from "./journeys";
 import type {
-  HubLink, BusFile, CityGroups, CoverageCollection, FeederFile, JourneyDetails, ReachFile, Station,
+  HubLink, BusFile, CityGroups, CoverageCollection, JourneyDetails, ReachFile, Station, TrainKinds,
 } from "./types";
 
 async function get<T>(path: string): Promise<T> {
@@ -18,6 +18,7 @@ const reachCache = new Map<string, Promise<ReachFile>>();
 
 interface StationList { version: string; stations: Station[] }
 let stationList: Promise<StationList> | null = null;
+let smallList: Promise<StationList | null> | null = null;
 
 function getStations(): Promise<StationList> {
   stationList = get<StationList>("/api/stations");
@@ -25,12 +26,24 @@ function getStations(): Promise<StationList> {
   return stationList;
 }
 
+/** The stations with only local trains. Null when the server has none. */
+function getSmallStations(): Promise<StationList | null> {
+  smallList ??= fetch("/api/stations/small").then((res) => {
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`/api/stations/small: ${res.status}`);
+    return res.json() as Promise<StationList>;
+  });
+  smallList.catch(() => { smallList = null; });
+  return smallList;
+}
+
 const RELOADED_FOR = "ose-reloaded-for";
 
-async function getTrains(id: string): Promise<ReachFile> {
-  const [answer, list] = await Promise.all([
-    get<CompactReach>(`/api/journeys/${encodeURIComponent(id)}`), stationList ?? getStations()]);
-  if (answer.version !== list.version) {
+async function getTrains(id: string, kinds: TrainKinds): Promise<ReachFile> {
+  const [answer, list, small] = await Promise.all([
+    get<CompactReach>(`/api/journeys/${encodeURIComponent(id)}?kinds=${kinds}`),
+    stationList ?? getStations(), getSmallStations()]);
+  if (answer.version !== list.version || (small && small.version !== list.version)) {
     // A new timetable went live while this page was open: its stations are numbered anew.
     if (sessionStorage.getItem(RELOADED_FOR) !== answer.version) {
       sessionStorage.setItem(RELOADED_FOR, answer.version);
@@ -38,14 +51,13 @@ async function getTrains(id: string): Promise<ReachFile> {
     }
     throw new Error("the timetable was just updated");
   }
-  return unpackReach(answer, list.stations.map((s) => s.id));
+  return unpackReach(answer, [...list.stations, ...(small?.stations ?? [])].map((s) => s.id));
 }
 
-function getReachCached(id: string, load: (id: string) => Promise<ReachFile>, kind: string): Promise<ReachFile> {
-  const path = `${kind}/${id}`;
+function getReachCached(path: string, load: () => Promise<ReachFile>): Promise<ReachFile> {
   const cached = reachCache.get(path);
   if (cached) return cached;
-  const promise = load(id);
+  const promise = load();
   promise.catch(() => reachCache.delete(path));
   reachCache.set(path, promise);
   return promise;
@@ -62,7 +74,7 @@ async function getBusStations(): Promise<BusFile | null> {
 /** Test-only escape hatch — the cache has no public clear otherwise. */
 export function __clearReachCacheForTests(): void {
   reachCache.clear();
-  stationList = null;
+  stationList = smallList = null;
 }
 
 export interface SiteConfig { affiliate_links: boolean; booking_partner?: string }
@@ -82,18 +94,19 @@ export function __clearConfigCacheForTests(): void {
 
 export const api = {
   getStations,
-  getReach: (id: string) => getReachCached(id, getTrains, "trains"),
-  getDetails: (from: string, to: string) => get<JourneyDetails>(
-    `/api/journeys/${encodeURIComponent(from)}/${encodeURIComponent(to)}`),
+  getSmallStations,
+  getReach: (id: string, kinds: TrainKinds) =>
+    getReachCached(`trains/${kinds}/${id}`, () => getTrains(id, kinds)),
+  getDetails: (from: string, to: string, kinds: TrainKinds) => get<JourneyDetails>(
+    `/api/journeys/${encodeURIComponent(from)}/${encodeURIComponent(to)}?kinds=${kinds}`),
   getBusStations,
   getBusReach: (id: string) => getReachCached(
-    id, () => get<ReachFile>(`/api/bus/reach/${encodeURIComponent(id)}`), "bus"),
+    `bus/${id}`, () => get<ReachFile>(`/api/bus/reach/${encodeURIComponent(id)}`)),
   searchStations: (q: string) =>
     get<{ stations: Station[] }>(`/api/stations/search?q=${encodeURIComponent(q)}`),
   getCoverage: () => get<CoverageCollection>("/api/coverage"),
   getCities: () => get<CityGroups>("/api/cities"),
   getNetwork: () => get<{ links: HubLink[] }>("/api/network"),
-  getFeeders: () => get<FeederFile>("/api/feeders"),
   getMeta: () => get<{ computed_at: string }>("/api/meta"),
   getConfig: getConfigCached,
 };

@@ -41,7 +41,7 @@ export function bookingEnds(
 ) {
   const trains = journey.legs.filter(isTrainLeg);
   const hub = (id: string, end: Station) =>
-    trains.length > 1 && end.small && !end.small.bookable ? stationsById.get(id) ?? end : end;
+    trains.length > 1 && end.local && !end.bookable ? stationsById.get(id) ?? end : end;
   return {
     bookFrom: hub(trains[0]?.to, start),
     bookTo: hub(trains[trains.length - 1]?.from, destination),

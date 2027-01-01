@@ -21,7 +21,7 @@ Build and compute fit in 2.5 GB of RAM with 2 workers.
 
 Current coverage (2026-12 run): DE (gtfs.de long-distance + FlixTrain), FR (SNCF),
 AT (ÖBB), CH (SBB), NL (NS/ovapi), DK (Rejseplanen), PT (CP), IT (Trenitalia),
-ES (Renfe), PL (PKP). Optional layers: small German stations (one regional train, estimated times)
+ES (Renfe), PL (PKP). Local trains of all these countries except Italy. Optional layer:
 and FlixBus. Neighbouring countries appear only where an international
 train reaches them. Full inventory and known gaps: [`docs/data-sources.md`](docs/data-sources.md).
 

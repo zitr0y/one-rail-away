@@ -11,9 +11,9 @@ import type { Destination, TransferMode } from "../lib/types";
 import { api, __clearConfigCacheForTests } from "../lib/api";
 
 /** With the travel date the app keeps for it. */
-function TripDetails(props: Omit<ComponentProps<typeof TripDetailsView>, "date" | "onDate">) {
+function TripDetails(props: Omit<ComponentProps<typeof TripDetailsView>, "kinds" | "date" | "onDate">) {
   const [date, setDate] = useState(() => localDate(1));
-  return <TripDetailsView {...props} date={date} onDate={setDate} />;
+  return <TripDetailsView {...props} kinds="all" date={date} onDate={setDate} />;
 }
 
 const origin = { id: "A", name: "Amsterdam Centraal", lat: 52.4, lon: 4.9, country: "NL", has_reach: true };

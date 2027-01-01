@@ -100,7 +100,7 @@ const SAME_CITY_KM = 10;
 export function nextStart(destination: Station, stations: Station[]): Station | null {
   if (destination.has_reach && !destination.only_bus) return destination;
   const near = stations
-    .filter((s) => s.has_reach && !s.only_bus && !s.small)
+    .filter((s) => s.has_reach && !s.only_bus && !s.local)
     .map((s) => ({ s, km: distanceKm(s, destination) }))
     .filter(({ km }) => km <= SAME_CITY_KM)
     .sort((a, b) => a.km - b.km);

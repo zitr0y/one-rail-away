@@ -503,6 +503,10 @@ def build(
             ensure_ascii=False,
         )
     )
+    known_stops: dict[str, dict[str, str]] = {}
+    for (feed, stop_id), station in mapping.items():
+        known_stops.setdefault(feed, {})[stop_id] = station
+    (graph_dir / "stops.json").write_text(json.dumps(known_stops))
     (graph_dir / "trips.json").write_text(
         json.dumps(
             {

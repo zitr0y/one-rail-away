@@ -5,6 +5,7 @@ import unicodedata
 from datetime import datetime
 from email.utils import parsedate
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -14,7 +15,12 @@ from starlette.datastructures import Headers
 from starlette.responses import FileResponse, RedirectResponse, Response
 
 from server.booking import booking_config, booking_partner, booking_prefix, booking_target
-from server.router import Router, Timetable
+from server.router import ALL_KINDS, LONG_DISTANCE, REGIONAL, Answer, Busy, Router, Timetable
+
+Kinds = Literal["all", "long", "regional"]
+KINDS = {"all": ALL_KINDS, "long": LONG_DISTANCE, "regional": REGIONAL}
+# The busiest starts are worked out before anybody asks.
+PREPARED_STARTS = 150
 
 # Browsers ask every time and get a 304 while the ETag matches: station ids change with
 # each weekly refresh, so an old file next to a new one would point at missing stations.
@@ -128,15 +134,19 @@ def _cached_trainline_ids(data_dir: Path) -> dict[str, str]:
     return _trainline_ids_cache[path][1]
 
 
-_positions_cache: dict[Path, tuple[list[dict], dict[str, int]]] = {}
+_positions_cache: dict[Path, tuple[float, dict[str, int]]] = {}
 
 
 def _station_positions(data_dir: Path) -> dict[str, int]:
-    """Station id -> its position in stations.json, which is its number in the timetable."""
+    """Station id -> its number in the timetable: main stations first, then the small ones."""
     stations = _cached_stations(data_dir)
+    mtime = _stations_cache[data_dir / "stations.json"][0]
     cached = _positions_cache.get(data_dir)
-    if cached is None or cached[0] is not stations:
-        _positions_cache[data_dir] = (stations, {s["id"]: i for i, s in enumerate(stations)})
+    if cached is None or cached[0] != mtime:
+        small = data_dir / "small_stations.json"
+        if small.exists():
+            stations = [*stations, *json.loads(small.read_text(encoding="utf-8"))["stations"]]
+        _positions_cache[data_dir] = (mtime, {s["id"]: i for i, s in enumerate(stations)})
     return _positions_cache[data_dir][1]
 
 
@@ -457,18 +467,28 @@ class _NormalizeAcceptEncoding:
         await self.app(scope, receive, send)
 
 
-def create_app(data_dir: Path) -> FastAPI:
+def create_app(data_dir: Path, prepared_starts: int = 0) -> FastAPI:
     app = FastAPI(title="onestopeurope")
-    router = Router(data_dir)
+    router = Router(data_dir, on_new_timetable=lambda: [
+        i for i, s in sorted(enumerate(_cached_stations(data_dir)),
+                             key=lambda item: -item[1].get("n_routes", 0))[:prepared_starts]
+    ])
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"])
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
     app.add_middleware(_NormalizeAcceptEncoding)  # added last, so it runs first
 
     @app.get("/api/stations")
-    def stations() -> dict:
-        timetable = router.timetable()
-        # Answers name stations by their position in this list, valid for this version.
-        return {"version": timetable and timetable.version, "stations": _cached_stations(data_dir)}
+    def stations(request: Request) -> Response:
+        return _artifact_response(
+            request, data_dir / "stations.json",
+            503, "Pipeline has never run - no data available",
+        )
+
+    @app.get("/api/stations/small")
+    def small_stations(request: Request) -> Response:
+        """The stations with only local trains, numbered on from the last one of /api/stations."""
+        return _artifact_response(
+            request, data_dir / "small_stations.json", 404, "No small stations")
 
     @app.get("/api/stations/search")
     def search(q: str = Query(max_length=128), limit: int = Query(10, ge=1, le=50)) -> dict:
@@ -505,8 +525,18 @@ def create_app(data_dir: Path) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"No data for station {station_id}")
         return timetable, position
 
+    def computed(request: Request, timetable: Timetable, origin: int, kinds: str) -> Answer:
+        # The web server in front puts the visitor's address first.
+        visitor = request.headers.get("x-forwarded-for", "").partition(",")[0].strip()
+        try:
+            return router.answer(timetable, origin, KINDS[kinds], visitor)
+        except Busy:
+            raise HTTPException(
+                status_code=503, detail="Too many searches at once", headers={"Retry-After": "5"},
+            ) from None
+
     @app.get("/api/journeys/{station_id}")
-    def journeys(request: Request, station_id: str) -> Response:
+    def journeys(request: Request, station_id: str, kinds: Kinds = "all") -> Response:
         """The best journeys to everywhere, in the compact form of web/src/lib/journeys.ts."""
         timetable, origin = find(station_id)
         headers = {
@@ -516,7 +546,7 @@ def create_app(data_dir: Path) -> FastAPI:
         unchanged = Response(status_code=304, headers=headers)
         if _is_not_modified(unchanged.headers, request.headers):
             return unchanged
-        body = router.answer(timetable, origin).gzipped
+        body = computed(request, timetable, origin, kinds).gzipped
         if "gzip" in request.headers.get("accept-encoding", ""):
             headers["Content-Encoding"] = "gzip"
         else:
@@ -524,11 +554,13 @@ def create_app(data_dir: Path) -> FastAPI:
         return Response(body, media_type="application/json", headers=headers)
 
     @app.get("/api/journeys/{station_id}/{destination_id}")
-    def journey_details(station_id: str, destination_id: str) -> dict:
+    def journey_details(
+        request: Request, station_id: str, destination_id: str, kinds: Kinds = "all",
+    ) -> dict:
         """How often the journeys to one destination run."""
         timetable, origin = find(station_id)
         _, destination = find(destination_id)
-        return router.answer(timetable, origin).details(destination)
+        return computed(request, timetable, origin, kinds).details(destination)
 
     @app.get("/api/meta")
     def meta(request: Request) -> Response:
@@ -548,10 +580,6 @@ def create_app(data_dir: Path) -> FastAPI:
     @app.get("/api/network")
     def network(request: Request) -> Response:
         return _artifact_response(request, data_dir / "network.json", 404, "No main lines")
-
-    @app.get("/api/feeders")
-    def feeders(request: Request) -> Response:
-        return _artifact_response(request, data_dir / "feeders.json", 404, "No small stations")
 
     @app.get("/api/bus/stations")
     def bus_stations(request: Request) -> Response:
@@ -594,4 +622,4 @@ def create_app(data_dir: Path) -> FastAPI:
     return app
 
 
-app = create_app(Path("data/out"))
+app = create_app(Path("data/out"), PREPARED_STARTS)

@@ -88,7 +88,7 @@ export default function JourneyPlanner(props: Props) {
     (q: string) => api.searchStations(q).then((r) => [
       ...cityOptions(cityGroups, q),
       ...toFieldOptions(r.stations),
-      ...smallOptions([...stationsById.values()].filter((s) => s.small), q),
+      ...smallOptions([...stationsById.values()].filter((s) => s.local), q),
       ...smallOptions([...stationsById.values()].filter((s) => s.only_bus), q),
     ]),
     [cityGroups, stationsById],
@@ -110,12 +110,8 @@ export default function JourneyPlanner(props: Props) {
           <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
         )}
       </div>
-      {!props.longDistance && (
-        <p className="hint">
-          {props.regional
-            ? "Regional trains are incomplete: mostly direct ones between big and small stations in Germany."
-            : props.bus ? "Only buses are shown." : "Nothing to show: switch on at least one."}
-        </p>
+      {!props.longDistance && !props.regional && (
+        <p className="hint">{props.bus ? "Only buses are shown." : "Nothing to show: switch on at least one."}</p>
       )}
       {!origin && (
         <p className="hint">Tracks join the big cities. Zoom in for all other stations.</p>
@@ -272,7 +268,7 @@ export default function JourneyPlanner(props: Props) {
                        maxTrains={maxTrains} maxMinutes={filterMinutes}
                        stationsById={stationsById}
                        byBus={props.byBus} busTrip={props.busTrip} onByBus={props.onByBus}
-                       date={props.date} onDate={props.onDate} />
+                       kinds={reach?.kinds ?? "all"} date={props.date} onDate={props.onDate} />
           </>
         )}
       </div>

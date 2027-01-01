@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __clearReachCacheForTests, api, latestOnly } from "./api";
 
+const small = [{ id: "dorf" }]; // numbered on from the last main station
 const stations = ["berlin", "paris", "koeln"].map((id) => ({ id }));
 const answer = (origin: number, version = "v1") =>
   ({ version, origin, walks: [], legs: [["ICE 1", "07:05", "14:50", 0, 2, 1]], to: [[1, 1, 0, [465, 0]]] });
@@ -10,6 +11,7 @@ const answer = (origin: number, version = "v1") =>
 function mockServer(journeys: (path: string) => unknown) {
   const asked: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+    if (path === "/api/stations/small") return { ok: true, json: async () => ({ version: "v1", stations: small }) };
     if (path !== "/api/stations") asked.push(path);
     const data = path === "/api/stations" ? { version: "v1", stations } : journeys(path);
     return data === null
@@ -24,21 +26,28 @@ describe("api.getReach", () => {
 
   it("unpacks the answer and asks only once per start", async () => {
     const asked = mockServer(() => answer(0));
-    const first = api.getReach("berlin");
-    expect(api.getReach("berlin")).toBe(first);
+    const first = api.getReach("berlin", "all");
+    expect(api.getReach("berlin", "all")).toBe(first);
     expect((await first).destinations[0].journeys[0].legs).toEqual(
       [{ train: "ICE 1", dep: "07:05", arr: "14:50", from: "berlin", to: "paris", via: ["koeln"] }]);
-    await api.getReach("berlin");
-    await api.getReach("paris");
-    expect(asked).toEqual(["/api/journeys/berlin", "/api/journeys/paris"]);
+    await api.getReach("berlin", "all");
+    await api.getReach("paris", "all");
+    expect(asked).toEqual(["/api/journeys/berlin?kinds=all", "/api/journeys/paris?kinds=all"]);
+  });
+
+  it("knows the small stations, and searches once per choice of trains", async () => {
+    const asked = mockServer(() => ({ ...answer(0), to: [[3, 1, 0, [465, 0]]] }));
+    expect((await api.getReach("berlin", "regional")).destinations[0].id).toBe("dorf");
+    await api.getReach("berlin", "all");
+    expect(asked).toEqual(["/api/journeys/berlin?kinds=regional", "/api/journeys/berlin?kinds=all"]);
   });
 
   it("asks again after a failure", async () => {
     let broken = true;
     const asked = mockServer(() => (broken ? null : answer(0)));
-    await expect(api.getReach("berlin")).rejects.toThrow();
+    await expect(api.getReach("berlin", "all")).rejects.toThrow();
     broken = false;
-    expect((await api.getReach("berlin")).origin).toBe("berlin");
+    expect((await api.getReach("berlin", "all")).origin).toBe("berlin");
     expect(asked).toHaveLength(2);
   });
 
@@ -50,8 +59,8 @@ describe("api.getReach", () => {
       getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v),
     });
     mockServer(() => answer(0, "v2"));
-    await expect(api.getReach("berlin")).rejects.toThrow();
-    await expect(api.getReach("berlin")).rejects.toThrow();
+    await expect(api.getReach("berlin", "all")).rejects.toThrow();
+    await expect(api.getReach("berlin", "all")).rejects.toThrow();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });

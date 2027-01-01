@@ -53,11 +53,11 @@ def test_build_coverage_one_tier():
 
     dark_geom = shape(dark_feat["geometry"])
 
-    cayenne = Point(-52.3, 4.9)
+    guiana = Point(-53.0, 4.0)
     bonaire = Point(-68.26, 12.2)
     paris = Point(2.35, 48.85)
 
-    assert dark_geom.contains(cayenne)
+    assert dark_geom.contains(guiana)
     assert dark_geom.contains(bonaire)
     assert not dark_geom.contains(paris)
 

@@ -84,3 +84,7 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
 8. (done 2027-01-01) **Slovakia:** 93 new stations (87 Slovak, 6 Hungarian). Direct trains on 6 Jan 2027: Praha-Budapest 0 → 5,
    Berlin-Budapest 0 → 1, Praha-Košice 0 → 5, Bratislava-Košice 2 → 16. Four trains a day (RJX 160/167, EC 45/47) are listed
    twice, by oebb and zsr with slightly different times.
+9. **AI agents can use the site** (Aaron, 2027-01-01): an MCP server and/or a skill over the journey search ("where can I
+   get from X", "plan this trip"), answering with our booking links, so commission counts. Plus being findable for agents:
+   `llms.txt`, a plain API description, readable station pages (fits point 3). Before building: check the partner programme
+   allows links given out by agents, and that the links must be marked as affiliate links there too.

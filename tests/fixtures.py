@@ -111,8 +111,10 @@ def make_fixture_feeds(dir: Path) -> dict[str, FeedConfig]:
 
 def read_reach(out_dir, station_id) -> dict:
     """What the website knows about a start: the compact answer unpacked, with the details."""
-    stations = json.loads((out_dir / "stations.json").read_text())["stations"]
-    ids = [s["id"] for s in stations]
+    ids = [
+        s["id"] for name in ("stations.json", "small_stations.json") if (out_dir / name).exists()
+        for s in json.loads((out_dir / name).read_text())["stations"]
+    ]
     answer = Timetable(out_dir / "timetable.bin").answer(ids.index(station_id))
     packed = json.loads(gzip.decompress(answer.gzipped))
     legs = [

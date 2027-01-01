@@ -260,12 +260,93 @@ license = "CC BY 1.0 (attribution: Železnice Slovenskej republiky)"
 route_allow = ["^(EC|IC|EN|SC|Ex|LE|RJX?|rjx?|R)\\s?\\d"]
 uic_regex = "(\\d{7})"
 
-# Never enters the main graph (43,000 trains a weekday would not fit the server):
-# pipeline/feeders.py only takes the ride times between small German stations and
-# the main network from it. S-Bahn, U-Bahn and the Chemnitz tram-trains (C) stay out:
-# hundreds of city stops; the price is that places with only an S-Bahn are missing.
-[feeder_feeds.db_regional]
+# --- Local trains (pipeline/local_trains.py): the other trains in the files above, and one
+# file of their own for Germany. Product names read from the files on 2027-01-01. Tram, metro
+# and bus stay out. Trenitalia's regional trains are missing: NeTEx, not read yet.
+
+[local.db_regional]
+# S-Bahn and all regional trains, 43,000 a weekday. C: Chemnitz tram-trains.
 url = "https://download.gtfs.de/germany/rv_free/latest.zip"
 country = "DE"
 license = "CC BY 4.0"
-route_allow = ["^(?!S\\s?\\d|S$|U\\s?\\d|C\\s?\\d|AUTOZUG)"]
+route_allow = ["^(?!U\\s?\\d|C\\s?\\d|AUTOZUG)"]
+
+[local.ter]
+feed = "sncf"
+country = "FR"
+route_allow = ["."]
+stop_id_allow = ["^StopPoint:OCE(Train TER|TramTrain|Navette)-"]
+label = "TER "
+
+[local.oebb_local]
+feed = "oebb"
+country = "AT"
+route_allow = ["."]
+trip_allow = ["^(S|R|REX|CJX|IR|CAT|ATB)\\b"]
+uic_regex = "(\\d{7})"
+
+[local.sbb_local]
+# 106 regional trains, 107 mountain railways, 109 S-Bahn
+feed = "sbb"
+country = "CH"
+route_types = ["106", "107", "109"]
+route_allow = ["."]
+uic_regex = "(\\d{7})"
+
+[local.ns_local]
+# S Sprinter, RS and RE the regional companies, RB to Germany
+feed = "ns"
+country = "NL"
+route_types = ["2"]
+route_allow = ["^(S|RS|RE|RB)\\d", "^Sprinter$", "^Nachttrein$"]
+
+[local.dk_local]
+feed = "rejseplanen"
+country = "DK"
+route_types = ["2"]
+route_allow = ["^\\d+$", "^RX$"]
+label = "Re "
+
+[local.dk_stog]
+feed = "rejseplanen"
+country = "DK"
+route_types = ["109"]
+route_allow = ["."]
+label = "S-tog "
+
+[local.pkp_local]
+feed = "pkp"
+country = "PL"
+route_types = ["2"]
+route_allow = ["^(?!(EIP|EIC|IC|TLK|LEO|RJ|EC|EN|MP)$)"]
+
+[local.sncb_local]
+# S suburban, L local, P rush hour, T tourist, EXT extra trains
+feed = "sncb"
+country = "BE"
+route_allow = ["^S\\d", "^(L|P|T|EXT)$"]
+skip_closed_stops = true
+uic_regex = "(88\\d{5})"
+
+[local.cp_local]
+feed = "cp"
+country = "PT"
+route_allow = ["^U$"]
+
+[local.cz_local]
+feed = "czptt"
+country = "CZ"
+route_types = ["106"]
+route_allow = ["."]
+trip_allow = ["."]
+
+[local.sk_local]
+feed = "zsr"
+country = "SK"
+route_allow = ["^(Os|REX|RRR|Zr)\\b"]
+uic_regex = "(\\d{7})"
+
+[local.renfe_local]
+feed = "renfe"
+country = "ES"
+route_allow = ["^Regional$", "^AVANT"]

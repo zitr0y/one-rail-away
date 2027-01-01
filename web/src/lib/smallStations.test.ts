@@ -72,8 +72,9 @@ describe("useRememberedSwitch", () => {
 
 it("shows a regional station later the closer it is to a bigger one", () => {
   const small = [station("close", 8.03, 0), station("alone", 12, 0)]; // 2 km and 280 km away
-  const zooms = withMinZoom(small, [station("hub", 8, 50)]).map((s) => [s.id, s.min_zoom]);
-  expect(zooms).toEqual([["alone", 7], ["close", 10]]);
+  const busy = { ...station("busy", 12.01, 0), n_trains: 9 }; // goes before "alone"
+  const zooms = withMinZoom([...small, busy], [station("hub", 8, 50)]).map((s) => [s.id, s.min_zoom]);
+  expect(zooms).toEqual([["busy", 7], ["alone", 11], ["close", 10]]);
 });
 
 it("shows hubs and lone stations from afar, others once there is room", () => {

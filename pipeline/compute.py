@@ -7,14 +7,18 @@ in this file and raptor.py still makes the FlixBus files (flixbus.py).
 
 import json
 import os
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from pipeline.artifacts import write_json_with_gzip
 from pipeline.capitals import load_capitals
 from pipeline.cities import ResolvedTransfer, load_cities, load_transfers
+from pipeline.config import load_local
 from pipeline.coverage import build_coverage, covered_from_feeds
+from pipeline.local_trains import read_local_trains
 from pipeline.models import Destination, Frequency, Journey, Leg, Station, Trip
 from pipeline.raptor import (
     INF,
@@ -24,7 +28,7 @@ from pipeline.raptor import (
 )
 from pipeline.timetable import write_timetable
 from pipeline.trainline import load_candidates, match_stations
-from server.router import Timetable
+from server.router import MAIN_NETWORK, Timetable
 
 MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -41,12 +45,15 @@ STATION_UTC_OFFSET_FROM_REF_MIN = {
 }
 
 
-def station_display_offsets(stations: list[Station]) -> dict[str, int]:
+def station_display_offsets(
+    stations: list[Station], small: Iterable[dict] = (),
+) -> dict[str, int]:
     """Nonzero display offsets keyed by station id (compact: most stations are CET)."""
+    places = [(s.id, s.country) for s in stations] + [(s["id"], s["country"]) for s in small]
     return {
-        s.id: off
-        for s in stations
-        if (off := STATION_UTC_OFFSET_FROM_REF_MIN.get(s.country or "", 0))
+        station: off
+        for station, country in places
+        if (off := STATION_UTC_OFFSET_FROM_REF_MIN.get(country or "", 0))
     }
 
 
@@ -270,14 +277,13 @@ def _aggregate_reach(
     return destinations
 
 
-def route_counts(trips_path: Path) -> dict[str, int]:
+def route_counts(payload: dict) -> dict[str, int]:
     """Distinct train routes (unordered endpoint pair) calling at each station.
 
     Counts lines meeting at a station rather than stops made or stations
     reachable, so long stopping trains (PKP TLK) don't inflate hub size the way
-    n_dest does. Used for dot sizing on the map.
+    n_dest does. Used for dot sizing on the map. `payload`: the content of trips.json.
     """
-    payload = json.loads(trips_path.read_text())
     raw = [
         trip for trips in payload.get("trips_by_date", {}).values() for trip in trips
     ] or payload["trips"]
@@ -299,8 +305,11 @@ def compute_all(
     capitals_path: Path = Path("capitals.toml"),
     trainline_csv: Path = Path("data/raw/trainline_stations.csv"),
     flix_zip: Path | None = None,
+    local_raw: Path | None = None,
 ) -> None:
-    """Write the data set for `graph_dir` into `out_dir`. `workers`: default one per CPU."""
+    """Write the data set for `graph_dir` into `out_dir`. `workers`: default one per CPU.
+
+    `local_raw`: the folder with the downloaded timetables, to add the local trains."""
     graph = json.loads((graph_dir / "stations.json").read_text())
     sample_date = graph["sample_date"]
     stations = [Station(**s) for s in graph["stations"]]
@@ -313,41 +322,53 @@ def compute_all(
     workers = workers or os.process_cpu_count() or 1
 
     raw = json.loads((graph_dir / "trips.json").read_text())
+    n_routes = route_counts(raw)
+    for station in stations:
+        station.n_routes = n_routes.get(station.id, 0)
+    trips_by_date = raw.get("trips_by_date") or {sample_date: raw["trips"]}
+    local = None
+    if local_raw is not None:
+        stops_path = graph_dir / "stops.json"
+        local = read_local_trains(
+            local_raw, load_local(feeds_path), [s.model_dump() for s in stations],
+            json.loads(stops_path.read_text()) if stops_path.exists() else {}, list(trips_by_date),
+        )
+    small = local.stations if local else []
     timetable_path = out_dir / "timetable.bin"
     write_timetable(
-        timetable_path, [s.id for s in stations],
-        raw.get("trips_by_date") or {sample_date: raw["trips"]}, raw.get("extra_trips", []),
-        footpaths, station_display_offsets(stations), raw.get("feed_validity_by_date", {}), now,
+        timetable_path, [s["id"] for s in [*(s.model_dump() for s in stations), *small]],
+        trips_by_date, raw.get("extra_trips", []),
+        footpaths, station_display_offsets(stations, small), raw.get("feed_validity_by_date", {}),
+        now, local,
     )
-    del raw
+    del raw, trips_by_date
+    starts = local.starts if local else set()
+    del local
     # The search runs outside Python's lock, so threads are enough.
     timetable = Timetable(timetable_path)
     with ThreadPoolExecutor(workers) as pool:
-        reached = list(pool.map(timetable.count_reached, range(len(stations))))
+        # How many places the main network reaches: a measure of importance for the map.
+        count = partial(timetable.count_reached, kinds=MAIN_NETWORK)
+        reached = list(pool.map(count, range(len(stations))))
 
     capital_ids, cap_warnings = load_capitals(capitals_path, stations)
     for w in cap_warnings:
         print(w)
 
-    n_routes = route_counts(graph_dir / "trips.json")
-    for station, n in zip(stations, reached, strict=True):
+    for i, (station, n) in enumerate(zip(stations, reached, strict=True)):
         station.n_dest = n
-        station.n_routes = n_routes.get(station.id, 0)
-        station.has_reach = n > 0
+        station.has_reach = n > 0 or i in starts
         if station.id in capital_ids:
             station.is_capital = True
 
-    print(f"timetable: {sum(n > 0 for n in reached)} of {len(stations)} stations have journeys")
+    print(f"timetable: {sum(s.has_reach for s in stations)} of {len(stations)} stations have "
+          f"journeys, and {len(small)} small ones")
 
     # The build's recoverable problems ship with the data set they describe.
     issues_path = graph_dir / "build_issues.json"
     if issues_path.exists():
         (out_dir / "build_issues.json").write_text(issues_path.read_text())
 
-    # No .gz sibling: the server adds the timetable's version (server/app.py).
-    (out_dir / "stations.json").write_text(
-        json.dumps({"stations": [s.model_dump() for s in stations]}, ensure_ascii=False)
-    )
 
     # Booking handoff (backlog N): our ids -> Trainline location ids, per slot,
     # so it always agrees with this slot's station ids.
@@ -359,13 +380,24 @@ def compute_all(
         )
     tl_stats: dict[str, int] = {}
     trainline_ids = match_stations(
-        [(s.id, s.name, s.lat, s.lon) for s in stations], candidates, stats=tl_stats
+        [(s.id, s.name, s.lat, s.lon) for s in stations]
+        + [(s["id"], s["name"].partition(" (near ")[0], s["lat"], s["lon"]) for s in small],
+        candidates, stats=tl_stats,
     )
     print(
-        f"trainline: matched {len(trainline_ids)}/{len(stations)} stations "
+        f"trainline: matched {len(trainline_ids)}/{len(stations) + len(small)} stations "
         f"(name {tl_stats['name']}, coord {tl_stats['coord']}, border {tl_stats['border']})"
     )
     (out_dir / "trainline_ids.json").write_text(json.dumps(trainline_ids))
+
+    # The small stations follow in a list of their own, loaded after the map is there. In the
+    # timetable they are numbered on from the last main one.
+    for s in small:
+        s["bookable"] = s["id"] in trainline_ids
+    write_json_with_gzip(out_dir / "stations.json", json.dumps(
+        {"version": now, "stations": [s.model_dump() for s in stations]}, ensure_ascii=False))
+    write_json_with_gzip(out_dir / "small_stations.json", json.dumps(
+        {"version": now, "stations": small}, ensure_ascii=False, separators=(",", ":")))
 
     write_json_with_gzip(out_dir / "cities.json", json.dumps(city_groups, ensure_ascii=False))
 
@@ -389,7 +421,7 @@ def compute_all(
     reachable = {s.country for s in stations} - covered
     write_json_with_gzip(
         out_dir / "coverage.json",
-        json.dumps(build_coverage(covered, reachable), ensure_ascii=False),
+        json.dumps(build_coverage(covered, reachable), separators=(",", ":")),
     )
 
     # Optional FlixBus layer runs after all train files are written; a missing

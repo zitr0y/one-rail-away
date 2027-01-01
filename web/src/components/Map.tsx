@@ -121,6 +121,7 @@ interface Props {
   onStationClick: (pick: FeaturePick) => void;
   onSelectCityOrigin: (city: string, memberIds: string[]) => void;
   onEmptyClick: () => void;
+  onDrawn: () => void; // the first picture is complete: time for the data that can wait
   mobile: boolean;
   sheetState: SheetState;
   sheetHasContext: boolean;
@@ -149,6 +150,11 @@ export default function MapView(props: Props) {
     hubs.forEach((id) => result.delete(id));
     return result;
   }, [stations, hubs]);
+  // Lines never lead to the small stations: thousands of them would bury the map.
+  const local = useMemo<HiddenStations>(
+    () => new Map(stations.filter((s) => s.local).map((s) => [s.id, null])), [stations]);
+  const lineHidden = useMemo<HiddenStations>(
+    () => (close ? local : new Map([...hiddenFromAfar, ...local])), [close, hiddenFromAfar, local]);
   const hidden = close ? NONE_HIDDEN : hiddenFromAfar;
   const stationsById = useMemo(
     () => new Map(withOverviewZoom(stations, hiddenFromAfar, hubs).map((s) => [s.id, s])),
@@ -159,15 +165,14 @@ export default function MapView(props: Props) {
   }, [hubLinks, stationsById]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
-  // Regional trains to thousands of small stations get no base line either.
   const mainReach = useMemo(() => reach && {
     ...reach, destinations: reach.destinations
-      .filter((d) => d.journeys.length > 0 && !stationsById.get(d.id)?.small)
+      .filter((d) => d.journeys.length > 0)
       .map((d) => (d.bus ? { ...d, bus: undefined } : d)),
-  }, [reach, stationsById]);
+  }, [reach]);
   const overview = useMemo(
-    () => mainReach && overviewReach(mainReach, hidden, stationsById),
-    [mainReach, hidden, stationsById]);
+    () => mainReach && overviewReach(mainReach, lineHidden, stationsById),
+    [mainReach, lineHidden, stationsById]);
   const overviewGeometry = useMemo(
     () => overview && bundledLookupFor(overview, stationsById), [overview, stationsById]);
   // The bus network is drawn the same way, from its own reach. Zoomed in it gets
@@ -200,12 +205,12 @@ export default function MapView(props: Props) {
     return dest ? bestTrip(dest, maxTrains, maxMinutes, byBus) : null;
   }, [reach, selectedDest, byBus, maxTrains, maxMinutes]);
   const journey = trip?.j ?? null;
-  const tripReach = trip?.d.mode === "bus" ? busReach : mainReach;
-  // Curves always come from the full reach file: the filters hide lines but
-  // never reshape them. The real stops are only needed once a line is selected.
+  // The chosen journey with all its real stops, in the shapes of the lines on the map.
+  const lines = trip?.d.mode === "bus" ? busOverview : overview;
   const journeyGeometry = useMemo(
-    () => tripReach && selectedDest ? bundledLookupFor(tripReach, stationsById) : null,
-    [tripReach, selectedDest, stationsById]);
+    () => lines && trip && bundledLookupFor(
+      { ...lines, destinations: [...lines.destinations, trip.d] }, stationsById),
+    [lines, trip, stationsById]);
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const latest = {
     stationsById, hidden, overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
@@ -215,7 +220,6 @@ export default function MapView(props: Props) {
   view.current = latest;
 
   useEffect(() => {
-    const coveragePromise = api.getCoverage();
     const m = new maplibregl.Map({
       container: container.current!,
       style: styleUrl(props.theme),
@@ -232,7 +236,11 @@ export default function MapView(props: Props) {
       customAttribution: '<a href="/legal.html">Legal</a> · <a href="/privacy.html">Privacy</a>',
     }));
     m.on("zoom", () => setClose(m.getZoom() >= CLOSE_ZOOM));
-    m.on("load", () => {
+    // Not "load": that waits for every tile, and the tracks should show before.
+    let started = false; // a change of theme loads a style again
+    m.on("style.load", () => {
+      if (started) return;
+      started = true;
       const tokens = themeTokens(propsRef.current.theme);
       m.addSource("all-stations", { type: "geojson", data: EMPTY as never });
       m.addSource("reach-lines", { type: "geojson", data: EMPTY as never });
@@ -527,13 +535,15 @@ export default function MapView(props: Props) {
       syncMobileLayout();
       // DEV-only handle for headless diagnostics (never set in production builds).
       if (import.meta.env.DEV) (window as unknown as { __map?: maplibregl.Map }).__map = m;
-      coveragePromise
-        .then((fc) =>
-          (m.getSource("coverage") as maplibregl.GeoJSONSource).setData(fc as never),
-        )
-        .catch(() => {
+      // The rest of the data can wait until the map is drawn.
+      m.once("idle", () => {
+        propsRef.current.onDrawn();
+        api.getCoverage().then((fc) => {
+          (m.getSource("coverage") as maplibregl.GeoJSONSource).setData(fc as never);
+        }).catch(() => {
           // Veil is decorative; a missing coverage.json (404) just means no veil.
         });
+      });
       // Every sync* runs here: their effects no-op while map.current is null,
       // and props that already arrived (stations resolve before remote tiles
       // on a warm cache) never re-fire those effects after load.

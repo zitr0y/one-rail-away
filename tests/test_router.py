@@ -1,10 +1,25 @@
 """server/router.c against a search that simply tries everything."""
 
+import gzip
+import json
 import random
+import time
 from collections import defaultdict
 
+import pytest
+
 from pipeline.timetable import write_timetable
-from server.router import Timetable
+from server.router import (
+    ALL_KINDS,
+    LOCAL,
+    LONG_DISTANCE,
+    MAX_SEARCHES,
+    MAX_SEARCHES_PER_VISITOR,
+    REGIONAL,
+    Busy,
+    Router,
+    Timetable,
+)
 from tests.fixtures import read_reach
 
 NEVER = 10**9
@@ -130,3 +145,62 @@ def test_counts_stations_and_survives_an_empty_timetable(tmp_path):
     empty = Timetable(tmp_path / "timetable.bin")
     assert empty.count_reached(0) == 0
     assert read_reach(tmp_path, "s0")["destinations"] == []
+
+
+def _line(train, dep, arr, a="s0", b="s1"):
+    return {"trip_id": train, "train": train, "feeds": [], "stops": [
+        {"station": a, "arr": dep, "dep": dep}, {"station": b, "arr": arr, "dep": arr}]}
+
+
+def test_searches_only_with_the_kinds_of_trains_asked_for(tmp_path):
+    _write(tmp_path, {"2027-01-04": [_line("ICE 1", 600, 630), _line("RE 2", 600, 660)]})
+    t = Timetable(tmp_path / "timetable.bin")
+
+    def minutes(kinds):
+        to = json.loads(gzip.decompress(t.answer(0, kinds=kinds).gzipped))["to"]
+        return to[0][3][0] if to else None
+
+    assert [minutes(k) for k in (ALL_KINDS, LONG_DISTANCE, REGIONAL, LOCAL)] == [30, 30, 60, None]
+
+
+def test_refuses_too_many_searches_at_once_but_not_remembered_ones(tmp_path):
+    _write(tmp_path, {"2027-01-04": [
+        _line("ICE 1", 600, 630), _line("ICE 2", 700, 730, "s1", "s2")]})
+    router = Router(tmp_path)
+    timetable = router.timetable()
+    router.answer(timetable, 0, visitor="a")
+    router._packer.shutdown(wait=True)  # now it is remembered
+    router._searching["a"] = MAX_SEARCHES_PER_VISITOR
+    router.answer(timetable, 0, visitor="a")
+    with pytest.raises(Busy):
+        router.answer(timetable, 1, visitor="a")
+    router._searching["b"] = MAX_SEARCHES - MAX_SEARCHES_PER_VISITOR
+    with pytest.raises(Busy):
+        router.answer(timetable, 1, visitor="c")
+
+
+def test_works_out_busy_starts_ahead_and_keeps_within_its_memory(tmp_path):
+    _write(tmp_path, {"2027-01-04": [
+        _line("ICE 1", 600, 630), _line("ICE 2", 700, 730, "s1", "s2")]})
+    router = Router(tmp_path, on_new_timetable=lambda: [0, 1])
+    router.timetable()
+    for _ in range(200):
+        if len(router._answers) == 2:
+            break
+        time.sleep(0.02)
+    assert [origin for origin, _ in router._answers] == [0, 1]
+    one = next(iter(router._answers.values())).size()
+    small = Router(tmp_path, remembered_bytes=int(one * 1.5))
+    for origin in (0, 1):
+        small._keep((origin, ALL_KINDS), small.timetable().answer(origin))
+    assert [origin for origin, _ in small._answers] == [1]
+    assert small._size <= one * 1.5
+
+
+def test_details_are_the_same_before_and_after_packing(tmp_path):
+    _write(tmp_path, {"2027-01-04": [_line("ICE 1", 600, 630)], "2027-01-05": []})
+    answer = Timetable(tmp_path / "timetable.bin").answer(0)
+    before = answer.details(1)
+    answer.pack()
+    assert answer.details(1) == before
+    assert before["frequency"]["direct_trips"] == 1

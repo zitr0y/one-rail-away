@@ -11,6 +11,7 @@ from pipeline.artifacts import write_json_with_gzip
 from pipeline.build import build
 from pipeline.compute import compute_all
 from server.app import create_app
+from server.router import Busy, Router
 from tests.fixtures import make_fixture_feeds
 from tests.test_build import _write_feeds_toml, empty_overrides
 
@@ -63,6 +64,18 @@ def test_journey_details(client):
     assert details["frequency"]["direct_trips"] >= 2
     assert set(details["histogram_by_trains"]) >= {"1"}
     assert client.get("/api/journeys/1111111/9999999").status_code == 404
+
+
+def test_small_stations_and_a_busy_server(client, monkeypatch):
+    assert client.get("/api/stations/small").json()["stations"] == []
+    assert client.get("/api/journeys/1111111?kinds=buses").status_code == 422
+    assert client.get("/api/journeys/1111111?kinds=regional").json()["to"] == []
+
+    def busy(*args, **kwargs):
+        raise Busy
+    monkeypatch.setattr(Router, "answer", busy)
+    refused = client.get("/api/journeys/2222222")
+    assert (refused.status_code, refused.headers["retry-after"]) == (503, "5")
 
 
 def test_journeys_follow_the_switch_to_a_new_data_set(client, tmp_path):
@@ -198,7 +211,7 @@ def test_stale_gzip_sibling_is_a_loud_500(tmp_path):
 
 def test_stations_and_search_notice_a_new_station_list(tmp_path):
     def write(names, mtime):
-        (tmp_path / "stations.json").write_text(json.dumps({"stations": [
+        write_json_with_gzip(tmp_path / "stations.json", json.dumps({"stations": [
             {"id": n, "name": n, "lat": 0, "lon": 0, "country": "AA", "has_reach": n != "Beta"}
             for n in names]}))
         os.utime(tmp_path / "stations.json", (mtime, mtime))

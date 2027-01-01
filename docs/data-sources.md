@@ -31,9 +31,10 @@ metro, tram, bus and ferry.
 | `czptt` | CZ | Ex, EC, RJ, LE, IC, R, night trains, all operators | CC0 (Oběhy project, listed so by Transitous) |
 | `zsr` | SK | EC, RJ, IC, SC, Ex, LE, R, EN; whole routes to Budapest, Praha, Wien, Berlin | CC BY 1.0 (data.slovensko.sk) — *attribution: Železnice Slovenskej republiky* |
 
-One more feed never enters the main graph: `db_regional` (GTFS.DE regional rail without
-S-Bahn, CC BY 4.0, `[feeder_feeds]` in `feeds.toml`). `pipeline/feeders.py` reduces it to
-typical ride times between small German stations and the main network (`feeders.json`).
+**Local trains** come from the same files (`[local.*]` in `feeds.toml`, `pipeline/local_trains.py`): TER, S-Bahn, regional
+trains, S-tog, Sprinter and so on, about 18,000 more stations. Germany has a file of its own, `db_regional` (GTFS.DE
+regional rail, CC BY 4.0). Missing: Trenitalia's regional trains (NeTEx, not read yet), Spanish Cercanías, and the Paris
+RER and Transilien, which are in no file we load.
 
 The same `flix` zip also carries **FlixBus** (coaches, all of Europe, ODbL 1.0). `pipeline/flixbus.py`
 turns it into a separate, optional layer (`bus_stations.json`, `bus_reach_*.json`) behind the FlixBus

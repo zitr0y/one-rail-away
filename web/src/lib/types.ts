@@ -1,21 +1,13 @@
 export interface Station {
   id: string; name: string; lat: number; lon: number; country: string; has_reach: boolean;
   n_dest?: number; n_routes?: number; is_capital?: boolean;
-  small?: SmallStation; // only on stations from feeders.json
+  // Only on the small stations, which no long-distance train serves (/api/stations/small):
+  local?: boolean;
+  n_trains?: number; // on a weekday
+  bookable?: boolean; // the ticket site knows it
   min_zoom?: number; // the map shows it from this zoom level on
   only_bus?: boolean; // buses but no trains start here
   hub?: boolean; // one of the big cities joined by tracks on the start map
-}
-/** A regional line between a small station and a main one ("hub"). */
-export interface Ride { hub: string; minutes: number; perDay: number; line: string }
-export interface SmallStation { out: Ride[]; in: Ride[]; bookable: boolean }
-/** /api/feeders. A ride is [position in hubs, minutes, trains per weekday, position in lines]. */
-export interface FeederFile {
-  hubs: string[]; lines: string[];
-  stations: {
-    id: string; name: string; lat: number; lon: number; bookable: boolean;
-    out: number[][]; in: number[][];
-  }[];
 }
 /** /api/bus/stations. shared_ids are train stations with a bus stop of their own;
  *  walks link the other bus stops to the nearest train station. */
@@ -28,7 +20,6 @@ export type TransferMode =
 export interface Leg {
   type?: never;
   train: string; dep: string; arr: string; from: string; to: string; via?: string[] | null;
-  estimate?: { minutes: number; perDay: number }; // a regional train without exact times
   mode?: "bus"; // absent on trains
 }
 export interface TransferLeg {
@@ -56,8 +47,12 @@ export interface Destination {
   mode?: "bus"; // its journeys are bus trips
   bus?: Destination; // the same place by bus; journeys is empty when no train goes there
 }
+/** Which trains a search may use. */
+export type TrainKinds = "all" | "long" | "regional" | "none";
+
 export interface ReachFile {
   origin: string; destinations: Destination[];
+  kinds?: TrainKinds; // the trains it was searched with
   bus?: "loaded" | "failed"; // whether the bus trips were added (lib/bus.ts)
 }
 /** /api/journeys/{from}/{to}: how often the journeys run. */

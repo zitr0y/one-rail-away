@@ -34,11 +34,12 @@ def _add_workers_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def _run_fetch(args: argparse.Namespace) -> None:
-    from pipeline.config import load_feeds
+    from pipeline.config import load_feeds, load_local
     from pipeline.fetch import fetch_all, fetch_trainline_stations
 
     feeds = Path("feeds.toml")
-    fetch_all({**load_feeds(feeds), **load_feeds(feeds, "feeder_feeds")}, RAW)
+    local = {name: cfg for name, cfg in load_local(feeds).items() if cfg.url}
+    fetch_all({**load_feeds(feeds), **local}, RAW)
     fetch_trainline_stations(RAW)
 
 
@@ -79,13 +80,10 @@ def _run_build(args: argparse.Namespace) -> None:
 
 def _run_compute(args: argparse.Namespace) -> None:
     from pipeline.compute import compute_all
-    from pipeline.config import load_feeds
-    from pipeline.feeders import write_feeders
     from pipeline.network import write_network
 
-    compute_all(GRAPH, OUT, args.workers, flix_zip=RAW / "flix.zip")
+    compute_all(GRAPH, OUT, args.workers, flix_zip=RAW / "flix.zip", local_raw=RAW)
     write_network(GRAPH, OUT)
-    write_feeders(RAW, OUT, load_feeds(Path("feeds.toml"), "feeder_feeds"))
 
 
 _RUNNERS = {"fetch": _run_fetch, "build": _run_build, "compute": _run_compute}

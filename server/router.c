@@ -18,6 +18,7 @@ typedef struct {
   const int32_t *pattern_stop, *stops;       // pattern p: stops[pattern_stop[p] .. pattern_stop[p+1]]
   const int32_t *pattern_trip, *trip_name;   // its trips, and every trip's name
   const int32_t *pattern_time;               // where its times start
+  const int32_t *pattern_kind;               // bit number, see router.py
   const int16_t *times;                      // trip by trip: arrival, departure at each stop
   const int32_t *station_call, *call_pattern, *call_pos;  // station s: patterns calling there
   const uint32_t *trip_feeds;                // bit per timetable source
@@ -45,10 +46,11 @@ static int later_first(const void *a, const void *b) {
   return ((const Start *)b)->dep - ((const Start *)a)->dep;
 }
 
+// `kinds`: a bit per pattern_kind that may be used.
 // Fills found[station] and hours[station][trains-1][hour]: the useful departures, each
 // counted once, at the fewest trains. Returns 0, or -1 when out of memory.
 int search_day(const Net *n, const Places *pl, int origin, int change_min, int max_trains,
-               Found *found, uint8_t (*hours)[K][24]) {
+               int kinds, Found *found, uint8_t (*hours)[K][24]) {
   const int ns = n->stations, np = n->patterns;
   int n_starts = 0;
   for (int i = n->station_call[origin]; i < n->station_call[origin + 1]; i++) {
@@ -81,7 +83,7 @@ int search_day(const Net *n, const Places *pl, int origin, int change_min, int m
   n_starts = 0;
   for (int i = n->station_call[origin]; i < n->station_call[origin + 1]; i++) {
     int p = n->call_pattern[i], pos = n->call_pos[i], len = length(n, p);
-    if (pos == len - 1) continue;
+    if (pos == len - 1 || !(kinds >> n->pattern_kind[p] & 1)) continue;
     for (int t = n->pattern_trip[p]; t < n->pattern_trip[p + 1]; t++) {
       int dep = trip_times(n, p, t)[2 * pos + 1];
       if (dep >= 0 && dep < LAST) starts[n_starts++] = (Start){dep, p, pos, t};
@@ -116,6 +118,7 @@ int search_day(const Net *n, const Places *pl, int origin, int change_min, int m
       for (int m = 0; m < n_marked; m++) {
         for (int c = n->station_call[marked[m]]; c < n->station_call[marked[m] + 1]; c++) {
           int p = n->call_pattern[c], pos = n->call_pos[c];
+          if (!(kinds >> n->pattern_kind[p] & 1)) continue;
           if (first_pos[p] < 0) { first_pos[p] = pos; queue[n_queue++] = p; }
           else if (pos < first_pos[p]) first_pos[p] = pos;
         }
@@ -242,11 +245,11 @@ static int pattern_of(const Net *n, int trip) {
 // Writes [[station, trains per day, limited, [minutes, leg, leg..], ..], ..],"legs":[..]. A leg
 // number below 0 is a walk: -1 - its position in the walks. Days 0..days-1 are the
 // sampled week, `nets[days]` holds rare direct trains of other dates. `covered_days` gets
-// a bit for every day that the timetables behind the station's journeys include. Returns
-// the size, -1 when out of memory and -2 when `size` is too small.
+// a bit for every day that the timetables behind the station's journeys include, `direct`
+// the number of direct trains per day and station. Returns the size, -1 when out of memory and -2 when `size` is too small.
 long write_answer(const Net *nets, int days, const Places *pl, const Found *const *found,
                   const int32_t *name_at, const char *names, uint32_t *covered_days,
-                  char *out, long size) {
+                  int16_t *direct_trains, char *out, long size) {
   const int ns = nets[0].stations;
   Out o = {out, out + size};
   int n_legs = 0, cap = 1 << 12, table = 1 << 17;
@@ -266,6 +269,7 @@ long write_answer(const Net *nets, int days, const Places *pl, const Found *cons
       for (int k = 0; k < K; k++) reached |= f->minutes[k] < INF;
       active |= (uint32_t)reached << d;
       direct += f->direct;
+      direct_trains[(size_t)d * ns + s] = f->direct;
       direct_days += f->direct > 0;
     }
     for (int k = 0; k < K; k++) {

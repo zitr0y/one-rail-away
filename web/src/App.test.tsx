@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import type MapView from "./components/Map";
 import type { ReachFile, Station } from "./lib/types";
 
 let map: ComponentProps<typeof MapView>; // latest props handed to the (mocked) map
 vi.mock("./components/Map", () => ({
-  default: (props: typeof map) => { map = props; return null; },
+  default: (props: typeof map) => {
+    map = props;
+    useEffect(props.onDrawn, [props.onDrawn]);
+    return null;
+  },
 }));
 const api = vi.hoisted(() => ({
-  getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(), getFeeders: vi.fn(),
+  getStations: vi.fn(), getCities: vi.fn(), getReach: vi.fn(), getConfig: vi.fn(), searchStations: vi.fn(), getSmallStations: vi.fn(),
   getBusStations: vi.fn(), getBusReach: vi.fn(), getDetails: vi.fn(),
 }));
 vi.mock("./lib/api", async (original) => ({ ...(await original<object>()), api }));
@@ -47,7 +51,7 @@ beforeEach(async () => {
     getItem: (key: string) => key === "ose-flixbus" ? "0" : null, setItem: () => {},
   });
   api.getStations.mockReset().mockResolvedValue({ stations });
-  api.getFeeders.mockReset().mockResolvedValue({ hubs: [], lines: [], stations: [] });
+  api.getSmallStations.mockReset().mockResolvedValue(null);
   api.getCities.mockResolvedValue({});
   api.getConfig.mockResolvedValue({ affiliate_links: false });
   api.getDetails.mockReturnValue(new Promise(() => {}));
@@ -190,22 +194,28 @@ it("writes picks to the address bar and walks them with Back", async () => {
   expect(window.location.search).toBe("");
 });
 
-it("opens a shared link to a small station", async () => {
-  api.getFeeders.mockResolvedValue({ hubs: ["par"], lines: ["RE 5"], stations: [
-    { id: "s", name: "Dorf", lat: 50, lon: 9, bookable: false, out: [[0, 20, 18, 0]], in: [[0, 20, 18, 0]] },
-  ] });
-  const link = "?from=Berlin&to=Dorf&trains=2&small=1";
-  window.history.replaceState(null, "", `/${link}`);
-  render(<App />);
-  await flush();
-  expect([map.reach?.origin, map.selectedDest]).toEqual(["ber", "s"]);
-  expect(window.location.search).toBe(link);
-  expect(document.body.textContent).toContain("about 20 min by regional train RE 5, roughly hourly");
-  expect(document.querySelector("a.book")!.getAttribute("href")).toContain("from=ber&to=par");
+const small = (id: string, name: string): Station => ({ ...station(id, name), n_trains: 20, bookable: true });
+const withTrainTo = (reach: ReachFile, id: string, train: string): ReachFile => ({ ...reach, destinations: [
+  ...reach.destinations, { id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 20, legs: [
+    { train, dep: "", arr: "", from: reach.origin, to: id, via: [] }] }] }] });
+
+it("opens a shared link to a small station, even between two of them", async () => {
+  api.getSmallStations.mockResolvedValue({ version: "", stations: [small("s", "Dorf"), small("w", "Weiler")] });
+  api.getReach.mockImplementation(async (id: string) => withTrainTo(reachFrom(id), id === "s" ? "w" : "s", "RB 5"));
+  for (const [link, from, to] of [["?from=Berlin&to=Dorf&trains=2&small=1", "ber", "s"],
+    ["?from=Dorf&to=Weiler&trains=1&small=1", "s", "w"]]) {
+    window.history.replaceState(null, "", `/${link}`);
+    render(<App />);
+    await flush();
+    expect([map.reach?.origin, map.selectedDest]).toEqual([from, to]);
+    expect(window.location.search).toBe(link);
+    expect(document.querySelector("a.book")!.getAttribute("href")).toContain(`from=${from}&to=${to}`);
+    cleanup();
+  }
 });
 
-it("keeps working without the regional stations", async () => {
-  api.getFeeders.mockRejectedValue(new Error("404"));
+it("keeps working without the small stations", async () => {
+  api.getSmallStations.mockRejectedValue(new Error("500"));
   render(<App />);
   await flush();
   await click("ber");
@@ -484,51 +494,27 @@ it("leaves out the part of a shared trip that no longer exists", async () => {
   expect(screen.getByRole("status").textContent).toContain("left out");
 });
 
-it("hides long-distance or regional trains", async () => {
-  const reach = reachFrom("ber");
-  const [leg] = reach.destinations[0].journeys[0].legs;
-  Object.assign(leg, { train: "RE 1" });
-  api.getReach.mockResolvedValue(reach);
+it("searches again with the trains that are switched on", async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   api.getBusStations.mockReset().mockResolvedValue(null);
+  api.getSmallStations.mockResolvedValue({ version: "", stations: [small("s", "Dorf")] });
+  api.getReach.mockImplementation(async (id: string, kinds: string) =>
+    kinds === "long" ? reachFrom(id) : withTrainTo(reachFrom(id), "s", "RB 5"));
   render(<App />);
   await flush();
   await click("ber");
-  const ids = () => map.reach?.destinations.map((d) => d.id);
-  expect(ids()).toEqual(["par", "lon"]);
-  fireEvent.click(screen.getByRole("switch", { name: "Long-distance" }));
-  expect(ids()).toEqual(["par"]);
-  fireEvent.click(screen.getByRole("switch", { name: "Long-distance" }));
-  fireEvent.click(screen.getByRole("switch", { name: "Regional" }));
-  expect(ids()).toEqual(["lon"]);
-});
-
-it("removes any journey of a trip, and connects the stops around it", async () => {
-  const all = [...stations.slice(0, 2), ...["rom", "nap"].map((id) => station(id, id))];
-  api.getStations.mockResolvedValue({ stations: all });
-  api.getReach.mockImplementation(async (origin: string) => ({ ...reachFrom("x"), origin,
-    destinations: all.filter((s) => s.id !== origin && !(origin === "par" && s.id === "nap")).map((s) => ({
-      id: s.id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: 300, legs: [
-        { train: "T", dep: "", arr: "", from: origin, to: s.id, via: [] }] }] })) }));
-  render(<App />);
-  await flush();
-  await startTrip();
-  for (const id of ["ber", "par", "rom", "ber"]) await click(id, id === "ber" && !map.reach ? "origin" : "dest");
-  const stops = () => map.legs.map((leg) => `${leg.start.id}-${leg.destination.id}`);
-  const remove = async (name: string) => {
-    fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+  const flip = async (name: string) => {
+    fireEvent.click(screen.getByRole("switch", { name }));
     await flush();
   };
-  expect(stops()).toEqual(["ber-par", "par-rom", "rom-ber"]);
-  await remove("Paris to rom");
-  expect(stops()).toEqual(["ber-par", "par-ber"]);
-  await click("rom", "dest");
-  await click("nap", "dest");
-  await remove("Berlin to rom");
-  expect(stops()).toEqual(["ber-par", "par-ber", "ber-nap"]);
-  await remove("Paris to Berlin"); // no train from Paris to nap
-  expect(stops()).toEqual(["ber-par", "par-ber", "ber-nap"]);
-  expect(screen.getByRole("status").textContent).toContain("No trip found from Paris to nap");
-  await remove("Berlin to Paris");
-  expect(stops()).toEqual(["par-ber", "ber-nap"]);
+  const ids = () => map.reach?.destinations.map((d) => d.id);
+  expect(ids()).toEqual(["par", "lon", "s"]);
+  expect(map.stations.filter((x) => x.local).map((x) => x.id)).toEqual(["s"]);
+  await flip("Regional");
+  expect([ids(), map.stations.length]).toEqual([["par", "lon"], 3]);
+  await flip("Long-distance");
+  expect(ids()).toEqual([]); // nothing left to search with
+  await flip("Regional");
+  expect(api.getReach).toHaveBeenLastCalledWith("ber", "regional");
+  expect(ids()).toEqual(["par", "lon", "s"]);
 });

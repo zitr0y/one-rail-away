@@ -15,7 +15,6 @@
       "attribution": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors"
     }
   },
-  "sprite": "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
   "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   "layers": [
     {
@@ -1868,16 +1867,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -1929,16 +1920,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2004,16 +1987,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2063,16 +2038,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2154,16 +2121,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2231,16 +2190,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            " ",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2322,179 +2273,6 @@
         ]
       ],
       "layout": {
-        "icon-image": [
-          "concat",
-          "road_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
-        "symbol-placement": [
-          "step",
-          [
-            "zoom"
-          ],
-          "point",
-          11,
-          "line"
-        ],
-        "symbol-spacing": 200,
-        "text-field": [
-          "to-string",
-          [
-            "get",
-            "ref"
-          ]
-        ],
-        "text-font": [
-          "Noto Sans Regular"
-        ],
-        "text-rotation-alignment": "viewport",
-        "text-size": 10
-      }
-    },
-    {
-      "id": "highway-shield-us-interstate",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation_name",
-      "minzoom": 11,
-      "filter": [
-        "all",
-        [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "LineString",
-            "MultiLineString"
-          ],
-          true,
-          false
-        ],
-        [
-          "match",
-          [
-            "get",
-            "network"
-          ],
-          [
-            "us-interstate"
-          ],
-          true,
-          false
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "concat",
-          [
-            "get",
-            "network"
-          ],
-          "_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
-        "symbol-placement": [
-          "step",
-          [
-            "zoom"
-          ],
-          "point",
-          7,
-          "line",
-          8,
-          "line"
-        ],
-        "symbol-spacing": 200,
-        "text-field": [
-          "to-string",
-          [
-            "get",
-            "ref"
-          ]
-        ],
-        "text-font": [
-          "Noto Sans Regular"
-        ],
-        "text-rotation-alignment": "viewport",
-        "text-size": 10
-      }
-    },
-    {
-      "id": "road_shield_us",
-      "type": "symbol",
-      "source": "openmaptiles",
-      "source-layer": "transportation_name",
-      "minzoom": 12,
-      "filter": [
-        "all",
-        [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
-        [
-          "match",
-          [
-            "geometry-type"
-          ],
-          [
-            "LineString",
-            "MultiLineString"
-          ],
-          true,
-          false
-        ],
-        [
-          "match",
-          [
-            "get",
-            "network"
-          ],
-          [
-            "us-highway",
-            "us-state"
-          ],
-          true,
-          false
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "concat",
-          [
-            "get",
-            "network"
-          ],
-          "_",
-          [
-            "get",
-            "ref_length"
-          ]
-        ],
-        "icon-rotation-alignment": "viewport",
-        "icon-size": 1,
         "symbol-placement": [
           "step",
           [
@@ -2533,8 +2311,6 @@
         ]
       ],
       "layout": {
-        "icon-image": "airport_11",
-        "icon-size": 1,
         "text-anchor": "top",
         "text-field": [
           "case",
@@ -2543,16 +2319,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2616,16 +2384,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2681,18 +2441,6 @@
         "village"
       ],
       "layout": {
-        "icon-allow-overlap": true,
-        "icon-image": [
-          "step",
-          [
-            "zoom"
-          ],
-          "circle_11_black",
-          10,
-          ""
-        ],
-        "icon-optional": false,
-        "icon-size": 0.2,
         "text-anchor": "bottom",
         "text-field": [
           "case",
@@ -2701,16 +2449,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2765,18 +2505,6 @@
         "town"
       ],
       "layout": {
-        "icon-allow-overlap": true,
-        "icon-image": [
-          "step",
-          [
-            "zoom"
-          ],
-          "circle_11_black",
-          10,
-          ""
-        ],
-        "icon-optional": false,
-        "icon-size": 0.2,
         "text-anchor": "bottom",
         "text-field": [
           "case",
@@ -2785,16 +2513,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2857,16 +2577,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -2941,16 +2653,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -3023,16 +2727,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -3105,16 +2801,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -3187,16 +2875,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
@@ -3298,16 +2978,8 @@
             "name:nonlatin"
           ],
           [
-            "concat",
-            [
-              "get",
-              "name:latin"
-            ],
-            "\n",
-            [
-              "get",
-              "name:nonlatin"
-            ]
+            "get",
+            "name:latin"
           ],
           [
             "coalesce",
