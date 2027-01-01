@@ -85,6 +85,9 @@ button, input { font-family: inherit; }
   right: 0;
   z-index: 20;
   overflow: hidden; /* clips the logo train as it drives off the page */
+  /* Not fully opaque: Chrome skips drawing the map behind a solid bar, but on some
+     graphics drivers leaves it out at the bottom, as a white strip. */
+  opacity: 0.999;
   background: #003399;
   padding: 10px 16px;
   display: flex;
