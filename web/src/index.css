@@ -78,6 +78,9 @@
 body { margin: 0; font-family: "Barlow", system-ui, sans-serif; color: var(--text); }
 button, input { font-family: inherit; }
 .app { position: fixed; inset: 0; }
+/* MapLibre sizes the map in whole pixels; phones are often a fraction wider,
+   which left a white line at the right edge. */
+.app .maplibregl-canvas { width: 100% !important; height: 100% !important; }
 .header-bar {
   position: fixed;
   top: 0;
