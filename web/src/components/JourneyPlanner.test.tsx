@@ -55,6 +55,9 @@ function Harness({
       onMaxTrains={vi.fn()} onMaxMinutes={vi.fn()}
       theme="light"
       bus={false} onBus={vi.fn()} byBus={false} onByBus={vi.fn()}
+      longDistance onLongDistance={vi.fn()} regional onRegional={vi.fn()}
+      trip={[]} date="2027-01-11" minDate="2027-01-01" onDate={vi.fn()} onStartDate={vi.fn()}
+      onNights={vi.fn()} onRemoveLast={vi.fn()} onShare={vi.fn()} onStartOver={vi.fn()}
     />
   );
 }

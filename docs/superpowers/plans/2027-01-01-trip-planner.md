@@ -1,6 +1,12 @@
 # Trip planner: several journeys in one view
 
-Status: design, waiting for Aaron's review.
+Status: **built and live 2027-01-01.**
+
+Changed against the design:
+- The link holds one `leg=From_To_trains_nights` per journey plus `start=`; the journey being picked stays in `from`/`to`.
+- The × of the last journey removes it and picks again from its start. Swap is off inside a trip.
+- Two switches beside FlixBus (Aaron): Long-distance and Regional (`lib/trainkinds.ts`). They filter the journeys we have;
+  a journey that is hidden is not replaced by a slower one of the other kind, and regional data is mostly German.
 
 ## Design
 

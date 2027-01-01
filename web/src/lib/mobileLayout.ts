@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { bestTrip, type MaxTrains } from "./geojson";
-import { changesLabel } from "./planner";
+import { changesLabel, durationLabel } from "./planner";
 import type { Destination } from "./types";
 
 export type SheetState = "collapsed" | "expanded";
@@ -51,10 +51,7 @@ export function collapsedJourneySummary(
   if (!trip) return null;
   const journey = trip.j;
 
-  const hours = Math.floor(journey.duration_min / 60);
-  const minutes = journey.duration_min % 60;
-  const duration = `${hours} h${minutes ? ` ${minutes} min` : ""}`;
-  return `${duration} · ${changesLabel(journey.trains)}${trip.d.mode === "bus" ? " by bus" : ""}`;
+  return `${durationLabel(journey.duration_min)} · ${changesLabel(journey.trains)}${trip.d.mode === "bus" ? " by bus" : ""}`;
 }
 
 export function sheetBottomInsetPx(

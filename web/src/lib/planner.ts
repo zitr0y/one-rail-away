@@ -175,3 +175,9 @@ export function swapEnabled(hasOrigin: boolean, destHasReach: boolean): boolean 
 export function toEnabled(hasOrigin: boolean): boolean {
   return hasOrigin;
 }
+
+export function durationLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h ? `${h} h` : ""}${h && m ? " " : ""}${m || !h ? `${m} min` : ""}`;
+}

@@ -3,11 +3,11 @@ import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   bestTrip, destinationsGeoJSON, journeyStopIds, segmentKey, segmentsGeoJSON, selectedLineGeoJSON, shown, journeyLegPaths,
-  transferPoints, type MaxTrains,
+  timeBucket, transferPoints, type MaxTrains,
 } from "../lib/geojson";
-import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
+import { buildRideTimeline, rideStateAt, TRAVERSE_MS, riderTransform, smoothBearing } from "../lib/ride";
 import { busRiderSvg, riderSvg } from "../lib/ridersvg";
-import { lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens } from "../lib/colors";
+import { lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, tripEdgeColor } from "../lib/colors";
 import { firstLabelId, mergeCustomStyle } from "../lib/themeswap";
 import type { Theme } from "../lib/theme";
 import { buildCityLookup, cityForStation } from "../lib/cities";
@@ -33,6 +33,7 @@ import {
 } from "../lib/dots";
 import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
 import { distanceKm } from "../lib/smoothPaths";
+import { journeyPaths, tripStops, type TripLeg } from "../lib/trip";
 import { styleUrl } from "../lib/mapstyle";
 import { bundledLookupFor } from "../lib/bundle";
 import { biggestNetwork, knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
@@ -115,6 +116,7 @@ interface Props {
   theme: Theme;
   cityGroups: CityGroups;
   armed: "from" | "to";
+  legs: TripLeg[]; // the journeys already added to the trip
   onStationClick: (pick: FeaturePick) => void;
   onSelectCityOrigin: (city: string, memberIds: string[]) => void;
   onEmptyClick: () => void;
@@ -300,6 +302,19 @@ export default function MapView(props: Props) {
           "line-dasharray": lineDashExpression(),
         },
       }, belowLabels);
+      // The journeys of "My trip": journey colours on a dark or light edge.
+      m.addSource("trip-lines", { type: "geojson", data: EMPTY as never });
+      m.addSource("trip-stops", { type: "geojson", data: EMPTY as never });
+      m.addLayer({
+        id: "trip-edge", type: "line", source: "trip-lines",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": tripEdgeColor(propsRef.current.theme), "line-width": 9 },
+      }, belowLabels);
+      m.addLayer({
+        id: "trip-lines", type: "line", source: "trip-lines",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": lineColor(propsRef.current.theme) as never, "line-width": 5 },
+      }, belowLabels);
       m.addLayer({
         id: "all-stations", type: "circle", source: "all-stations", filter: ZOOM_FILTER,
         layout: { "circle-sort-key": ["get", "n_routes"] }, // hubs on top
@@ -354,6 +369,21 @@ export default function MapView(props: Props) {
           "icon-ignore-placement": true,
         },
       });
+      m.addLayer({
+        id: "trip-stops", type: "circle", source: "trip-stops",
+        paint: {
+          "circle-radius": 11, "circle-color": "#003399",
+          "circle-stroke-width": 2, "circle-stroke-color": "#fff",
+        },
+      });
+      m.addLayer({
+        id: "trip-numbers", type: "symbol", source: "trip-stops",
+        layout: {
+          "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12,
+          "text-allow-overlap": true, "text-ignore-placement": true,
+        },
+        paint: { "text-color": "#fff" },
+      });
       // Our own names instead of the base map's: each sits beside its dot and
       // above all lines and dots. Close up they become full station names.
       m.addLayer({
@@ -367,7 +397,7 @@ export default function MapView(props: Props) {
             2.5, 9, 4, ["case", ["get", "major"], 12, 11], 9, ["case", ["get", "major"], 17, 14],
           ],
           "text-anchor": "left", // always right of the dot
-          "text-offset": ["case", ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
+          "text-offset": ["case", ["get", "numbered"], ["literal", [1.25, 0]], ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
           "text-justify": "left",
           "text-max-width": 12,
           "text-padding": NAME_SPACE_PX,
@@ -515,6 +545,7 @@ export default function MapView(props: Props) {
       syncSelectedLine();
       syncHighlight();
       syncTransfers();
+      syncTrip();
       syncRider();
       syncTheme();
     });
@@ -657,6 +688,16 @@ export default function MapView(props: Props) {
 
   useEffect(syncHubTracks, [tracks]);
 
+  /** The stops of "My trip", the one being picked included. */
+  function numberedStops() {
+    const { legs, reach, selectedDest, cityGroups } = propsRef.current;
+    const { stationsById, trip } = view.current;
+    const start = legs.length && trip ? stationsById.get(reach!.origin) : undefined;
+    const destination = stationsById.get(selectedDest ?? "");
+    return tripStops(
+      start && destination ? [...legs, { start, destination }] : legs, buildCityLookup(cityGroups).cityForStation);
+  }
+
   // Names only for what matters now: all shown stations, then the reached
   // ones, then the stops of the chosen journey.
   function syncNames() {
@@ -671,7 +712,14 @@ export default function MapView(props: Props) {
         .filter(({ d }) => (d.mode === "bus" ? busPlaces.has(d.id) : !hidden.has(d.id)))
         .map(({ d }) => d.id)];
     }
+    const tripIds = new Set(numberedStops().map(({ station }) => station.id));
+    // A numbered stop carries its city's name, not another station there.
     const cities = buildCityLookup(cityGroups);
+    const tripCities = new Set([...tripIds].map(cities.cityForStation));
+    ids = [...tripIds, ...ids.filter((id) => {
+      const city = cities.cityForStation(id);
+      return !city || !tripCities.has(city);
+    })];
     const named = namedStations(
       [...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), cities, [...stationsById.values()]);
     (m.getSource("station-names") as maplibregl.GeoJSONSource).setData({
@@ -682,16 +730,16 @@ export default function MapView(props: Props) {
         properties: {
           name: s.name, place,
           // Where names compete for room, big cities go first.
-          importance: routes + (s.hub ? 100 : 0) + (s.is_capital ? 40 : 0),
-          major: s.hub ?? false,
-          min_zoom: journeyStops || s.id === reach?.origin ? 0 : nameZoom(s),
+          importance: (tripIds.has(s.id) ? 1000 : 0) + routes + (s.hub ? 100 : 0) + (s.is_capital ? 40 : 0),
+          major: s.hub ?? false, numbered: tripIds.has(s.id),
+          min_zoom: journeyStops || s.id === reach?.origin || tripIds.has(s.id) ? 0 : nameZoom(s),
         },
       })),
     } as never);
   }
 
   useEffect(syncNames, [
-    props.reach, props.maxTrains, props.maxMinutes, props.cityGroups,
+    props.reach, props.maxTrains, props.maxMinutes, props.cityGroups, props.legs,
     stationsById, hidden, busPlaces, journeyStops,
   ]);
 
@@ -728,6 +776,36 @@ export default function MapView(props: Props) {
   }
 
   useEffect(syncTransfers, [trip, stationsById]);
+
+  // The journeys' own shapes: kept until the trip changes, whatever start is picked.
+  const tripPaths = useMemo(
+    () => props.legs.map((leg) => journeyPaths(leg.trip.j, stationsById)), [props.legs, stationsById]);
+  const tripPathsRef = useRef(tripPaths);
+  tripPathsRef.current = tripPaths;
+
+  function syncTrip() {
+    const m = map.current;
+    if (!m) return;
+    const { legs } = propsRef.current;
+    (m.getSource("trip-lines") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: legs.flatMap(({ trip }, i) => tripPathsRef.current[i].map((coordinates) => ({
+        type: "Feature", geometry: { type: "LineString", coordinates },
+        properties: {
+          bucket: timeBucket(trip.j.duration_min), frequency_class: trip.d.mode === "bus" ? "bus" : "frequent",
+        },
+      }))),
+    } as never);
+    (m.getSource("trip-stops") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: numberedStops().map(({ station, label }) => ({
+        type: "Feature", geometry: { type: "Point", coordinates: [station.lon, station.lat] },
+        properties: { label },
+      })),
+    } as never);
+  }
+
+  useEffect(syncTrip, [tripPaths, props.legs, props.cityGroups, props.selectedDest, trip]);
 
   function syncHighlight() {
     const m = map.current;
@@ -813,9 +891,14 @@ export default function MapView(props: Props) {
     if (!m) return;
     const { theme, reach } = propsRef.current;
     const { trip, stationsById, journeyGeometry } = view.current;
-    if (reach && !trip) return;
-    let timeline = trip
-      ? buildRideTimeline(journeyLegPaths(trip.j, stationsById, journeyGeometry)) : nextPetRide(m);
+    const before = tripPathsRef.current.flat(); // the train rides the whole trip
+    const riding = trip !== null || before.length > 0;
+    if (reach && !riding) return;
+    let timeline = riding
+      ? buildRideTimeline(
+        [...before, ...(trip ? journeyLegPaths(trip.j, stationsById, journeyGeometry) : [])],
+        { traverseMs: TRAVERSE_MS * (propsRef.current.legs.length + (trip ? 1 : 0)) })
+      : nextPetRide(m);
     if (!timeline) return;
 
     const tokens = themeTokens(theme);
@@ -829,7 +912,7 @@ export default function MapView(props: Props) {
     const inner = document.createElement("div");
     inner.innerHTML = trip?.d.mode === "bus"
       ? busRiderSvg(tokens.riderStroke, tokens.riderHollow)
-      : riderSvg(tokens.riderStroke, tokens.riderHollow, trip ? undefined : PET_WIDTH_PX);
+      : riderSvg(tokens.riderStroke, tokens.riderHollow, riding ? undefined : PET_WIDTH_PX);
     el.appendChild(inner);
     const marker = new maplibregl.Marker({
       element: el, rotationAlignment: "map", pitchAlignment: "map",
@@ -868,8 +951,8 @@ export default function MapView(props: Props) {
     let rideMs = 0;
     const frame = (now: number) => {
       const dtMs = Math.min(now - lastFrameNow, 100); // no jump after a pause in the background
-      rideMs += trip ? dtMs : dtMs * 2 ** (START_ZOOM - m.getZoom());
-      if (!trip && rideMs >= timeline!.totalMs) {
+      rideMs += riding ? dtMs : dtMs * 2 ** (START_ZOOM - m.getZoom());
+      if (!riding && rideMs >= timeline!.totalMs) {
         timeline = nextPetRide(m) ?? timeline;
         rideMs = 0;
       }
@@ -879,7 +962,7 @@ export default function MapView(props: Props) {
     rider.current = { marker, raf: requestAnimationFrame(frame) };
   }
 
-  useEffect(syncRider, [trip, props.reach === null, tracks, props.theme, journeyGeometry]);
+  useEffect(syncRider, [trip, tripPaths, props.reach === null, tracks, props.theme, journeyGeometry]);
 
   const appliedTheme = useRef(props.theme);
   function syncTheme() {

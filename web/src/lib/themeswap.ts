@@ -1,16 +1,17 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import {
-  lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, type ThemeTokens,
+  lineColor, trackColors, reachDotColors, stationDotColors, stationNameColors, themeTokens, tripEdgeColor, type ThemeTokens,
 } from "./colors";
 import type { Theme } from "./theme";
 
 const CUSTOM_SOURCE_IDS =
   ["all-stations", "reach-lines", "reach-segments", "transfer-points",
-    "reach-dots", "coverage", "capitals", "hub-tracks", "station-names"] as const;
+    "reach-dots", "coverage", "capitals", "hub-tracks", "station-names", "trip-lines", "trip-stops"] as const;
 
 const CUSTOM_LAYER_IDS = new Set([
   "hub-sleepers", "hub-rails", "coverage-veil", "reach-lines", "reach-lines-selected",
   "all-stations", "reach-dots", "origin-dot", "capital-stars", "transfer-points", "station-names",
+  "trip-edge", "trip-lines", "trip-stops", "trip-numbers",
 ]);
 
 function withPaint(layer: LayerSpecification, extra: Record<string, unknown>): LayerSpecification {
@@ -21,9 +22,10 @@ function withPaint(layer: LayerSpecification, extra: Record<string, unknown>): L
 function retintLayer(
   layer: LayerSpecification, tokens: ThemeTokens, theme: Theme,
 ): LayerSpecification {
-  if (layer.id === "reach-lines" || layer.id === "reach-lines-selected") {
+  if (layer.id === "reach-lines" || layer.id === "reach-lines-selected" || layer.id === "trip-lines") {
     return withPaint(layer, { "line-color": lineColor(theme) });
   }
+  if (layer.id === "trip-edge") return withPaint(layer, { "line-color": tripEdgeColor(theme) });
   if (layer.id === "origin-dot") {
     return withPaint(layer, { "circle-stroke-color": tokens.stationDot });
   }

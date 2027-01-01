@@ -43,7 +43,9 @@ beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false, addEventListener: () => {}, removeEventListener: () => {},
   }));
-  vi.stubGlobal("localStorage", { getItem: () => "0", setItem: () => {} }); // FlixBus switched off
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => key === "ose-flixbus" ? "0" : null, setItem: () => {},
+  });
   api.getStations.mockReset().mockResolvedValue({ stations });
   api.getFeeders.mockReset().mockResolvedValue({ hubs: [], lines: [], stations: [] });
   api.getCities.mockResolvedValue({});
@@ -406,4 +408,92 @@ it("keeps a start picked while the bus stops were still loading", async () => {
   await act(async () => arrive(reachFrom("par")));
   await flush();
   expect(map.reach?.origin).toBe("par");
+});
+
+const addStop = async () => {
+  fireEvent.click(screen.getAllByRole("button", { name: /Add next stop/ })[0]);
+  await flush();
+};
+const bookLinks = () => screen.getAllByRole("link", { name: /^Book / }).map((a) =>
+  new URL(a.getAttribute("href")!, "http://x").searchParams.toString());
+
+it("plans a trip of several journeys, and opens it again from its link", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00"), toFake: ["Date"] });
+  api.getCities.mockResolvedValue({ Paris: ["par", "par2"] });
+  api.getStations.mockResolvedValue({ stations: [...stations, station("par2", "Paris Nord"), station("lil", "Lille")] });
+  const to = (origin: string, id: string, minutes: number) => ({ ...reachFrom("x"), origin, destinations: [
+    { id, direct_per_day: 1, journeys: [{ trains: 1, duration_min: minutes, legs: [
+      { train: "T", dep: "", arr: "", from: origin, to: id, via: [] }] }] }] });
+  api.getReach.mockImplementation(async (id: string) => ({
+    ber: to("ber", "par", 465), par: to("par", "ber", 465), par2: to("par2", "lil", 62), lil: to("lil", "par2", 62),
+  })[id]);
+  render(<App />);
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  await addStop();
+  expect(map.legs.map((leg) => leg.destination.id)).toEqual(["par"]);
+  expect(map.selectedDest).toBeNull();
+  await click("lil", "dest"); // arrived at one Paris station, leaves from the other
+  fireEvent.click(screen.getByRole("button", { name: "More nights in Paris" }));
+  await flush();
+  expect(screen.getByRole("region", { name: "My trip" }).textContent).toContain("2 journeys · 8 h 47 min travel");
+  const links = ["from=ber&to=par&date=2027-01-02", "from=par2&to=lil&date=2027-01-04"];
+  expect(bookLinks()).toEqual(links);
+  const shared = window.location.search;
+  expect(shared).toContain("leg=Berlin_Paris_1_2&start=2027-01-02");
+  cleanup();
+
+  window.history.replaceState(null, "", `/${shared}`);
+  render(<App />);
+  await flush();
+  expect(window.location.search).toBe(shared);
+  expect(bookLinks()).toEqual(links);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove Paris Nord to Lille" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove Berlin to Paris" }));
+  await flush();
+  expect([map.reach?.origin, map.selectedDest, map.legs.length]).toEqual(["ber", null, 0]);
+  vi.useRealTimers();
+});
+
+it("keeps the trip when the map is tapped beside a station, and starts over on request", async () => {
+  render(<App />);
+  await flush();
+  await click("ber");
+  await click("par", "dest");
+  await addStop();
+  act(() => map.onEmptyClick());
+  expect(map.legs).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+  await flush();
+  expect([map.legs.length, map.reach]).toEqual([0, null]);
+  expect(window.location.search).toBe("");
+});
+
+it("leaves out the part of a shared trip that no longer exists", async () => {
+  window.history.replaceState(null, "", "/?leg=Berlin_Paris_1_1&leg=Paris_Atlantis_1_1&start=2099-01-01&from=Paris&trains=1");
+  render(<App />);
+  await flush();
+  expect(map.legs).toHaveLength(1);
+  expect(screen.getByRole("status").textContent).toContain("left out");
+});
+
+it("hides long-distance or regional trains", async () => {
+  const reach = reachFrom("ber");
+  const [leg] = reach.destinations[0].journeys[0].legs;
+  Object.assign(leg, { train: "RE 1" });
+  api.getReach.mockResolvedValue(reach);
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  api.getBusStations.mockReset().mockResolvedValue(null);
+  render(<App />);
+  await flush();
+  await click("ber");
+  const ids = () => map.reach?.destinations.map((d) => d.id);
+  expect(ids()).toEqual(["par", "lon"]);
+  fireEvent.click(screen.getByRole("switch", { name: "Long-distance" }));
+  expect(ids()).toEqual(["par"]);
+  fireEvent.click(screen.getByRole("switch", { name: "Long-distance" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Regional" }));
+  expect(ids()).toEqual(["lon"]);
 });

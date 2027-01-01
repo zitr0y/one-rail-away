@@ -44,6 +44,9 @@ export function trackColors(theme: "light" | "dark") {
     : { rails: "#4C68B0", sleepers: "#A9B6D6" };
 }
 
+/** The edge that lifts the journeys of a trip off all other lines. */
+export const tripEdgeColor = (theme: "light" | "dark") => (theme === "dark" ? "#FFFFFF" : "#003399");
+
 /** Reached places in their travel-time colour, with a green ring if only a bus goes there. */
 export function reachDotColors(theme: "light" | "dark") {
   return {

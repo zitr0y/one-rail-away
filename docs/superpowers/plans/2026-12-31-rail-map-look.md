@@ -80,3 +80,8 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
 4. **Known gaps per country** (task 5).
 5. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
 6. (done 2027-01-01) Bundle train lines: `2027-01-01-line-bundling.md`.
+7. **All small stations, all countries** (Aaron, 2027-01-01). Today: 3,640 German ones, with estimated times and no trips
+   between two of them. Working out every trip in advance doesn't fit the server for Germany alone (estimates in
+   `research/2026-12-31-regional-trains-feasibility.md`: 16 h, 6-7 GB RAM, 126 GB disk). Idea, not tested: keep the
+   timetable in memory in a compact form and compute a start when somebody picks it, instead of all starts in advance.
+   First step: a prototype on the PC with German regional trains, measuring memory and time per start.

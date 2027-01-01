@@ -204,6 +204,8 @@ button, input { font-family: inherit; }
 .map-switch input:checked { background: #003399; }
 .map-switch.flixbus input:checked { background: #73D700; }
 .map-switch input:checked::before { transform: translateX(12px); }
+.map-switches { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 6px; }
+.map-switches .map-switch { gap: 5px; }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; }
 
 /* The city-origin and overlap-station map popups share one look. */
@@ -365,22 +367,58 @@ button, input { font-family: inherit; }
   color: var(--text-muted); text-decoration: none;
 }
 .trip-details .affiliate-note:hover { text-decoration: underline; }
-.trip-details .booking-date-picker {
+.booking-date-picker {
   position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px;
   gap: 6px; margin: 0 0 10px;
 }
-.trip-details .booking-date-picker button {
+.booking-date-picker button {
   min-height: 44px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--surface); color: var(--text);
   cursor: pointer; font: inherit; font-weight: 600;
 }
-.trip-details .booking-date-step { font-size: 24px; line-height: 1; }
-.trip-details .booking-date-picker button:hover:not(:disabled) { background: var(--surface-hover); }
-.trip-details .booking-date-picker button:focus-visible { outline: 3px solid #77a5ff; outline-offset: 2px; }
-.trip-details .booking-date-picker button:disabled { cursor: default; opacity: 0.45; }
-.trip-details .booking-date-native {
+.booking-date-step { font-size: 24px; line-height: 1; }
+.booking-date-picker button:hover:not(:disabled) { background: var(--surface-hover); }
+.booking-date-picker button:focus-visible { outline: 3px solid #77a5ff; outline-offset: 2px; }
+.booking-date-picker button:disabled { cursor: default; opacity: 0.45; }
+.booking-date-native {
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
+
+.trip-list .booking-date-picker { margin: 0; }
+.add-stop, .trip-actions button, .trip-nights button, .trip-remove {
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--text); font: inherit; cursor: pointer;
+}
+.add-stop { width: 100%; margin: 0 0 10px; padding: 9px; font-weight: 600; }
+.add-stop:hover, .trip-actions button:hover, .trip-nights button:hover:not(:disabled), .trip-remove:hover { background: var(--surface-hover); }
+/* "My trip": a dotted rail joins the numbered stops. */
+.trip-list { display: grid; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.trip-list h2 { margin: 0; font-size: 16px; }
+.trip-list h2 small { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.trip-list > ol { margin: 0; padding: 0; list-style: none; }
+.trip-row { display: flex; align-items: center; gap: 8px; }
+.trip-row > div { flex: 1; min-width: 0; font-size: 14px; }
+.trip-date { display: block; font-size: 12px; color: var(--text-muted); }
+.trip-row summary { font-size: 13px; color: var(--text-muted); cursor: pointer; }
+.trip-row .legs { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.trip-book {
+  padding: 8px 12px; border-radius: 8px; background: #ffcc00; color: #003399;
+  font-weight: 700; font-size: 14px; text-decoration: none;
+}
+.trip-remove { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; }
+.trip-nights {
+  display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 6px; padding: 4px 0 4px 12px;
+  border-left: 3px dotted var(--text-subtle); font-size: 13px; color: var(--text-muted);
+}
+.trip-nights button { width: 28px; height: 28px; padding: 0; }
+.trip-nights button:disabled { opacity: 0.45; cursor: default; }
+.trip-nights span { min-width: 62px; text-align: center; }
+.trip-actions { display: flex; gap: 8px; }
+.trip-actions button { flex: 1; padding: 8px; }
+.trip-list .hint a { color: inherit; }
+.mobile-layout .trip-nights button, .mobile-layout .trip-remove { width: 44px; height: 44px; }
+.mobile-layout .trip-book, .mobile-layout .trip-actions button, .mobile-layout .add-stop { min-height: 44px; }
+.mobile-layout .trip-book { display: grid; place-items: center; }
 
 /* Mobile bottom-sheet dimensions mirror mobileLayout.ts; TypeScript supplies
    the equivalent camera insets while CSS uses these values for presentation. */
@@ -392,6 +430,7 @@ button, input { font-family: inherit; }
 }
 /* Room for the first-visit hint above the From field. */
 .mobile-layout:has(.intro) { --sheet-collapsed-height: 140px; }
+.mobile-layout:has(.trip-context) { --sheet-collapsed-height: 144px; }
 .mobile-layout.sheet-has-context {
   --sheet-visible-height: var(--sheet-collapsed-context-height);
 }
@@ -526,8 +565,12 @@ button, input { font-family: inherit; }
 }
 .mobile-layout .sheet-context p { margin: 0; }
 .mobile-layout .sheet-context button {
+  white-space: nowrap;
   min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px;
   background: #ffcc00; color: #003399; font: inherit; font-weight: 700; cursor: pointer;
+}
+.mobile-layout .sheet-context button.secondary {
+  margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
 .mobile-layout #planner-sheet-content {
   flex: 1;

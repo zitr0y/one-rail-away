@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
-import { act } from "react";
+import { act, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import TripDetails from "./TripDetails";
-import { frequencyLabel, transferModeIcon } from "./TripDetails";
+import TripDetailsView, { frequencyLabel } from "./TripDetails";
+import { transferModeIcon } from "./JourneyLegs";
+import { localDate } from "../lib/booking";
 import type { Destination, TransferMode } from "../lib/types";
 import { api, __clearConfigCacheForTests } from "../lib/api";
+
+/** With the travel date the app keeps for it. */
+function TripDetails(props: Omit<ComponentProps<typeof TripDetailsView>, "date" | "minDate" | "onDate">) {
+  const [date, setDate] = useState(() => localDate(1));
+  return <TripDetailsView {...props} date={date} minDate={localDate()} onDate={setDate} />;
+}
 
 const origin = { id: "A", name: "Amsterdam Centraal", lat: 52.4, lon: 4.9, country: "NL", has_reach: true };
 const destination = { id: "B", name: "Paris Nord", lat: 48.9, lon: 2.4, country: "FR", has_reach: true };
