@@ -187,7 +187,6 @@ button, input { font-family: inherit; }
 .time-slider .time-scale [style] { position: absolute; transform: translateX(-50%); }
 .time-slider .time-legend { font-size: 12px; color: var(--text-muted); }
 .map-switch { display: flex; margin: 6px 0; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.map-switches { display: flex; flex-wrap: wrap; column-gap: 20px; }
 .map-switch input {
   appearance: none; width: 30px; height: 18px; margin: 0; padding: 2px; border-radius: 999px;
   background: var(--text-subtle); cursor: pointer; transition: background 150ms ease;

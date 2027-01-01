@@ -35,8 +35,6 @@ interface Props {
   onMaxTrains: (v: MaxTrains) => void;
   onMaxMinutes: (v: number) => void;
   theme: Theme;
-  smallStations: boolean;
-  onSmallStations: (show: boolean) => void;
   bus: boolean | null; // the FlixBus switch; null hides it
   onBus: (show: boolean) => void;
   byBus: boolean; // show the bus trip although a train goes there too
@@ -196,13 +194,9 @@ export default function JourneyPlanner(props: Props) {
         <div className="planner-divider" />
         <StopToggle value={maxTrains} onChange={props.onMaxTrains} />
         <TimeSlider value={maxMinutes} theme={props.theme} onChange={props.onMaxMinutes} />
-        <div className="map-switches">
-          <MapSwitch label="Small stations" checked={props.smallStations}
-                     onChange={props.onSmallStations} />
-          {props.bus !== null && (
-            <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
-          )}
-        </div>
+        {props.bus !== null && (
+          <MapSwitch label="FlixBus" className="flixbus" checked={props.bus} onChange={props.onBus} />
+        )}
         {!origin && (
           <p className="hint">Tracks join the big cities. Zoom in for all other stations.</p>
         )}

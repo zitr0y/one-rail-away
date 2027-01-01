@@ -1,5 +1,5 @@
-// Which stations the map leaves out by default, and how journeys are drawn
-// without them (backlog AI). Pure functions plus the remembered setting.
+// Which stations the map leaves out until it is zoomed in, and how journeys are
+// drawn without them (backlog AI). Pure functions plus the remembered setting.
 import { useCallback, useState } from "react";
 import { segmentKey } from "./geojson";
 import { distanceKm, expandHops } from "./smoothPaths";
@@ -33,10 +33,12 @@ function nearestWithin(limitKm: number, s: Station, others: Station[]) {
   return { nearest, nearestKm };
 }
 
+/** TUNING POINT: from here on the map leaves nothing out and draws every line. */
+export const CLOSE_ZOOM = 7;
+
 /** TUNING POINTS for the regional stations: they appear once the map is zoomed
- *  in to at least FIRST_ZOOM and shows about 25 px to the next bigger station
+ *  in to at least CLOSE_ZOOM and shows about 25 px to the next bigger station
  *  (1250 km fill that gap at zoom 0, halving with every level). */
-const FIRST_ZOOM = 7;
 const LAST_ZOOM = 11;
 const GAP_KM_AT_ZOOM_0 = 1250;
 
@@ -46,7 +48,7 @@ export function withMinZoom(small: Station[], main: Station[]): Station[] {
   const trains = (s: Station) => (s.small?.out ?? []).reduce((sum, ride) => sum + ride.perDay, 0);
   const placed = [...main];
   return [...small].sort((a, b) => trains(b) - trains(a) || a.id.localeCompare(b.id)).map((s) => {
-    const { nearestKm } = nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FIRST_ZOOM, s, placed);
+    const { nearestKm } = nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** CLOSE_ZOOM, s, placed);
     placed.push(s);
     const zoom = Math.ceil(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm));
     return { ...s, min_zoom: Math.min(zoom, LAST_ZOOM) };
@@ -70,20 +72,20 @@ const FARTHEST_ZOOM = 3;
 
 /** The stations with the zoom level each one appears at, so the map starts with
  *  the big ones everywhere and fills up while zooming in. The hubs always
- *  show. Regional stations keep the level withMinZoom gave them. */
+ *  show, hidden stations wait for CLOSE_ZOOM. Regional stations keep the level withMinZoom gave them. */
 export function withOverviewZoom(
   stations: Station[], hidden: HiddenStations, hubs = new Set<string>(),
 ): Station[] {
   const zooms = new Map<string, number>();
   const placed = stations.filter((s) => hubs.has(s.id));
-  for (const s of byImportance(
-    stations.filter((x) => !x.small && !hidden.has(x.id) && !hubs.has(x.id)))) {
+  const others = byImportance(stations.filter((s) => !s.small && !hubs.has(s.id)));
+  // Hidden ones last, so they never push back a station that shows before them.
+  for (const s of [...others.filter((x) => !hidden.has(x.id)), ...others.filter((x) => hidden.has(x.id))]) {
     const { nearest, nearestKm } =
       nearestWithin(GAP_KM_AT_ZOOM_0 / 2 ** FARTHEST_ZOOM, s, placed);
     placed.push(s);
-    if (nearest) {
-      zooms.set(s.id, Math.min(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm), LAST_ZOOM));
-    }
+    const zoom = nearest ? Math.min(Math.log2(GAP_KM_AT_ZOOM_0 / nearestKm), LAST_ZOOM) : 0;
+    if (nearest) zooms.set(s.id, hidden.has(s.id) ? Math.max(zoom, CLOSE_ZOOM) : zoom);
   }
   return stations.map((s) => {
     if (hubs.has(s.id)) return { ...s, hub: true };
@@ -94,7 +96,7 @@ export function withOverviewZoom(
 export function hiddenStations(stations: Station[]): HiddenStations {
   const kept: Station[] = [];
   const hidden: HiddenStations = new Map();
-  for (const s of byImportance(stations)) {
+  for (const s of byImportance(stations.filter((x) => !x.small))) {
     const spacing = Math.max(
       MIN_SPACING_KM, MAX_SPACING_KM * (1 - Math.sqrt(routes(s) / HUB_ROUTES)));
     const { nearest, nearestKm } = nearestWithin(spacing, s, kept);
@@ -188,15 +190,15 @@ export function overviewReach(
   }));
 }
 
-/** A switch that is off by default and remembered. Storage can be blocked or
+/** A switch that is on by default and remembered. Storage can be blocked or
  *  full; the choice then just isn't remembered. */
 export function useRememberedSwitch(storageKey: string, forced = false): [boolean, (show: boolean) => void] {
   const [show, setShow] = useState(() => {
     if (forced) return true; // a shared link needs it
     try {
-      return localStorage.getItem(storageKey) === "1";
+      return localStorage.getItem(storageKey) !== "0";
     } catch {
-      return false;
+      return true;
     }
   });
   const change = useCallback((next: boolean) => {

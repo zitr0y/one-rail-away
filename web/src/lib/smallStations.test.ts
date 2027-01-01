@@ -62,24 +62,24 @@ describe("overviewReach", () => {
 describe("useRememberedSwitch", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is off by default and remembers the choice", () => {
+  it("is on by default and remembers the choice", () => {
     const stored = new Map<string, string>();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
     });
     const first = renderHook(() => useRememberedSwitch("key"));
-    expect(first.result.current[0]).toBe(false);
-    act(() => first.result.current[1](true));
-    expect(renderHook(() => useRememberedSwitch("key")).result.current[0]).toBe(true);
+    expect(first.result.current[0]).toBe(true);
+    act(() => first.result.current[1](false));
+    expect(renderHook(() => useRememberedSwitch("key")).result.current[0]).toBe(false);
   });
 
   it("still switches when storage is blocked", () => {
     const blocked = () => { throw new Error("blocked"); };
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
     const { result } = renderHook(() => useRememberedSwitch("key"));
-    act(() => result.current[1](true));
-    expect(result.current[0]).toBe(true);
+    act(() => result.current[1](false));
+    expect(result.current[0]).toBe(false);
   });
 });
 
@@ -95,6 +95,8 @@ it("shows hubs and lone stations from afar, others once there is room", () => {
   expect(zoom.get("hub")).toBe(0);
   expect(zoom.get("alone")).toBeLessThan(4.5);
   expect(zoom.get("near")).toBeGreaterThan(4.5);
+  const late = withOverviewZoom(stations, new Map([["near", null]]));
+  expect(late[0].min_zoom).toBe(7); // hidden from afar
   const [near] = withOverviewZoom(stations, new Map(), new Set(["near"]));
   expect(near).toMatchObject({ hub: true });
   expect(near.min_zoom).toBeUndefined();

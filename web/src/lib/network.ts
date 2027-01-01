@@ -1,13 +1,15 @@
+// The start map's tracks between hubs, and where the pet train goes on them.
 import type { FeatureCollection, LineString } from "geojson";
-import { segmentKey } from "./geojson";
+import type { HopGeometryLookup } from "./geojson";
 import { smoothedLookupFor } from "./smoothPaths";
 import type { HubLink, ReachFile, Station } from "./types";
 
-/** The start map's tracks between hubs, curved like the journey lines. */
-export function networkGeoJSON(
-  links: HubLink[], stationsById: Map<string, Station>,
-): FeatureCollection<LineString> {
-  const known = links.filter(([a, b]) => stationsById.has(a) && stationsById.has(b));
+export function knownLinks(links: HubLink[], stationsById: Map<string, Station>): HubLink[] {
+  return links.filter(([a, b]) => stationsById.has(a) && stationsById.has(b));
+}
+
+/** The tracks' shapes, curved like the journey lines. */
+export function trackCurves(known: HubLink[], stationsById: Map<string, Station>): HopGeometryLookup {
   // The curves come from a reach file, so every line poses as a direct trip.
   const asReach: ReachFile = {
     origin: "", computed_at: "", sample_date: "",
@@ -16,15 +18,28 @@ export function networkGeoJSON(
       journeys: [{ trains: 1, duration_min: 0, legs: [{ train: "", dep: "", arr: "", from, to }] }],
     })),
   };
-  const curves = smoothedLookupFor(asReach, stationsById);
+  return smoothedLookupFor(asReach, stationsById);
+}
+
+export function networkGeoJSON(curves: HopGeometryLookup): FeatureCollection<LineString> {
   return {
     type: "FeatureCollection",
-    features: known.flatMap(([a, b]) => {
-      const curve = curves.get(segmentKey(a, b));
-      return curve ? [{
-        type: "Feature" as const, properties: {},
-        geometry: { type: "LineString" as const, coordinates: curve.fwd },
-      }] : [];
-    }),
+    features: [...curves.values()].map((curve) => ({
+      type: "Feature", properties: {},
+      geometry: { type: "LineString", coordinates: curve.fwd },
+    })),
   };
+}
+
+/** The hub the pet train visits next: a random neighbour, if possible one in
+ *  view and not the one it just left. */
+export function nextHub(
+  links: HubLink[], at: string, cameFrom: string | null, inView: (id: string) => boolean,
+): string {
+  const neighbours = links.flatMap(([a, b]) => (a === at ? [b] : b === at ? [a] : []));
+  const visible = neighbours.filter(inView);
+  const near = visible.length ? visible : neighbours;
+  const onward = near.filter((id) => id !== cameFrom);
+  const choices = onward.length ? onward : near;
+  return choices[Math.floor(Math.random() * choices.length)];
 }

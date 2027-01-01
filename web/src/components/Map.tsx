@@ -1,7 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  bestTrip, destinationsGeoJSON, journeyStopIds, segmentsGeoJSON, selectedLineGeoJSON, shown, journeyLegPaths,
+  bestTrip, destinationsGeoJSON, journeyStopIds, segmentKey, segmentsGeoJSON, selectedLineGeoJSON, shown, journeyLegPaths,
   transferPoints, type MaxTrains,
 } from "../lib/geojson";
 import { buildRideTimeline, rideStateAt, riderTransform, smoothBearing } from "../lib/ride";
@@ -30,16 +30,21 @@ import {
   drawStarIcon,
   drawChangeIcon,
 } from "../lib/dots";
-import { hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
-import { smoothedLookupFor } from "../lib/smoothPaths";
+import { CLOSE_ZOOM, hiddenStations, overviewReach, withOverviewZoom, type HiddenStations } from "../lib/smallStations";
+import { distanceKm, smoothedLookupFor } from "../lib/smoothPaths";
 import { styleUrl } from "../lib/mapstyle";
-import { networkGeoJSON } from "../lib/network";
+import { knownLinks, networkGeoJSON, nextHub, trackCurves } from "../lib/network";
 import { sheetBottomInsetPx, type SheetState } from "../lib/mobileLayout";
 import type { CityGroups, HubLink, ReachFile, Station } from "../lib/types";
 
 const CLICK_LAYERS = ["reach-dots", "capital-stars", "all-stations"];
 const CLICK_TOLERANCE_PX = 6;
 
+const START_ZOOM = 4.5;
+/** TUNING POINT: the pet train's speed at START_ZOOM. Zoomed in it goes slower,
+ *  so it always looks equally fast. */
+const PET_KM_PER_SECOND = 45;
+const NONE_HIDDEN: HiddenStations = new Map();
 const EMPTY = { type: "FeatureCollection", features: [] } as const;
 /**
  * Data credits: one per timetable source in feeds.toml (keep in step with that
@@ -99,7 +104,6 @@ interface Props {
   selectedDest: string | null;
   byBus: boolean; // show the bus trip to selectedDest although a train goes there
   theme: Theme;
-  smallStations: boolean;
   cityGroups: CityGroups;
   armed: "from" | "to";
   onStationClick: (pick: FeaturePick) => void;
@@ -119,7 +123,7 @@ export default function MapView(props: Props) {
   propsRef.current = props;
   const lastEasedOriginId = useRef<string | null>(null);
 
-  const { stations, reach, smallStations, selectedDest, byBus, maxTrains, maxMinutes } = props;
+  const { stations, reach, selectedDest, byBus, maxTrains, maxMinutes } = props;
   const [hubLinks, setHubLinks] = useState<HubLink[]>([]);
   useEffect(() => {
     api.getNetwork().then((file) => setHubLinks(file.links)).catch(() => {
@@ -127,14 +131,20 @@ export default function MapView(props: Props) {
     });
   }, []);
   const hubs = useMemo(() => new Set(hubLinks.flat()), [hubLinks]);
-  const hidden = useMemo<HiddenStations>(() => {
-    const result: HiddenStations = smallStations ? new Map() : hiddenStations(stations);
+  const [close, setClose] = useState(false); // zoomed in: every station and line shows
+  const hiddenFromAfar = useMemo<HiddenStations>(() => {
+    const result = hiddenStations(stations);
     hubs.forEach((id) => result.delete(id));
     return result;
-  }, [stations, smallStations, hubs]);
+  }, [stations, hubs]);
+  const hidden = close ? NONE_HIDDEN : hiddenFromAfar;
   const stationsById = useMemo(
-    () => new Map(withOverviewZoom(stations, hidden, hubs).map((s) => [s.id, s])),
-    [stations, hidden, hubs]);
+    () => new Map(withOverviewZoom(stations, hiddenFromAfar, hubs).map((s) => [s.id, s])),
+    [stations, hiddenFromAfar, hubs]);
+  const tracks = useMemo(() => {
+    const links = knownLinks(hubLinks, stationsById);
+    return { links, curves: trackCurves(links, stationsById) };
+  }, [hubLinks, stationsById]);
   // The base lines are drawn from a copy without the hidden stations; the
   // selected line and the mascot always follow the journey's real stops.
   // Regional trains to thousands of small stations get no base line either.
@@ -148,17 +158,19 @@ export default function MapView(props: Props) {
     [mainReach, hidden, stationsById]);
   const overviewGeometry = useMemo(
     () => overview && smoothedLookupFor(overview, stationsById), [overview, stationsById]);
-  // The bus network is drawn the same way, from its own reach.
+  // The bus network is drawn the same way, from its own reach. Zoomed in it gets
+  // all its stops, but the lines stay bundled: they would bury the trains.
   const busReach = useMemo(() => reach?.bus ? {
     ...reach, destinations: reach.destinations.flatMap((d) => d.bus ?? []),
   } : null, [reach]);
-  const busHidden = useMemo<HiddenStations>(
-    () => (smallStations || !busReach ? new Map()
-      : hiddenStations(busReach.destinations.flatMap((d) => stationsById.get(d.id) ?? []))),
-    [busReach, smallStations, stationsById]);
+  const busHiddenFromAfar = useMemo<HiddenStations>(
+    () => (busReach
+      ? hiddenStations(busReach.destinations.flatMap((d) => stationsById.get(d.id) ?? [])) : NONE_HIDDEN),
+    [busReach, stationsById]);
+  const busHidden = close ? NONE_HIDDEN : busHiddenFromAfar;
   const busOverview = useMemo(
-    () => busReach && overviewReach(busReach, busHidden, stationsById),
-    [busReach, busHidden, stationsById]);
+    () => busReach && overviewReach(busReach, busHiddenFromAfar, stationsById),
+    [busReach, busHiddenFromAfar, stationsById]);
   const busOverviewGeometry = useMemo(
     () => busOverview && smoothedLookupFor(busOverview, stationsById), [busOverview, stationsById]);
   // Places the overview shows as reached by bus: not those in a city where a
@@ -185,7 +197,7 @@ export default function MapView(props: Props) {
   const journeyStops = useMemo(() => journey && journeyStopIds(journey), [journey]);
   const latest = {
     stationsById, hidden, overview, overviewGeometry, busOverview, busOverviewGeometry, busPlaces,
-    trip, journeyStops, journeyGeometry, hubLinks,
+    trip, journeyStops, journeyGeometry, tracks,
   };
   const view = useRef(latest);
   view.current = latest;
@@ -196,7 +208,7 @@ export default function MapView(props: Props) {
       container: container.current!,
       style: styleUrl(props.theme),
       center: [8, 50],
-      zoom: 4.5,
+      zoom: START_ZOOM,
       // Attribution is added below as CollapsedAttributionControl: always the
       // compact ⓘ button, never auto-expanded; the timetable credits
       // (condition of use, see below) stay one tap away.
@@ -206,6 +218,7 @@ export default function MapView(props: Props) {
       compact: true,
       customAttribution: '<a href="/legal.html">Legal</a> · <a href="/privacy.html">Privacy</a>',
     }));
+    m.on("zoom", () => setClose(m.getZoom() >= CLOSE_ZOOM));
     m.on("load", () => {
       const tokens = themeTokens(propsRef.current.theme);
       m.addSource("all-stations", { type: "geojson", data: EMPTY as never });
@@ -626,10 +639,10 @@ export default function MapView(props: Props) {
     const m = map.current;
     if (!m) return;
     (m.getSource("hub-tracks") as maplibregl.GeoJSONSource).setData(
-      networkGeoJSON(view.current.hubLinks, view.current.stationsById) as never);
+      networkGeoJSON(view.current.tracks.curves) as never);
   }
 
-  useEffect(syncHubTracks, [hubLinks, stationsById]);
+  useEffect(syncHubTracks, [tracks]);
 
   // Names only for what matters now: all shown stations, then the reached
   // ones, then the stops of the chosen journey.
@@ -755,14 +768,38 @@ export default function MapView(props: Props) {
     rider.current = null;
   }
 
+  // The start map's pet: the logo train wanders over the tracks, hub by hub.
+  const petAt = useRef<{ id: string; cameFrom: string | null } | null>(null);
+
+  function nextPetRide(m: maplibregl.Map) {
+    const { stationsById, tracks: { links, curves } } = view.current;
+    if (links.length === 0) return null;
+    const bounds = m.getBounds();
+    const inView = (id: string) => bounds.contains(stationsById.get(id)!);
+    let at = petAt.current;
+    if (!at || !links.some((link) => link.includes(at!.id))) {
+      const ids = links.flat();
+      const visible = ids.filter(inView);
+      const choices = visible.length ? visible : ids;
+      at = { id: choices[Math.floor(Math.random() * choices.length)], cameFrom: null };
+    }
+    const to = nextHub(links, at.id, at.cameFrom, inView);
+    const curve = curves.get(segmentKey(at.id, to))!;
+    const km = distanceKm(stationsById.get(at.id)!, stationsById.get(to)!);
+    petAt.current = { id: to, cameFrom: at.id };
+    return buildRideTimeline(
+      [at.id < to ? curve.fwd : curve.rev], { traverseMs: km / PET_KM_PER_SECOND * 1000, restMs: 0 });
+  }
+
   function syncRider() {
     stopRider();
     const m = map.current;
     if (!m) return;
-    const { theme } = propsRef.current;
+    const { theme, reach } = propsRef.current;
     const { trip, stationsById, journeyGeometry } = view.current;
-    if (!trip) return;
-    const timeline = buildRideTimeline(journeyLegPaths(trip.j, stationsById, journeyGeometry));
+    if (reach && !trip) return;
+    let timeline = trip
+      ? buildRideTimeline(journeyLegPaths(trip.j, stationsById, journeyGeometry)) : nextPetRide(m);
     if (!timeline) return;
 
     const tokens = themeTokens(theme);
@@ -774,7 +811,7 @@ export default function MapView(props: Props) {
       ? "drop-shadow(0 0 3px rgba(255,255,255,0.55))"
       : "drop-shadow(0 1px 2px rgba(0,0,0,0.4))";
     const inner = document.createElement("div");
-    const mascot = trip.d.mode === "bus" ? busRiderSvg : riderSvg;
+    const mascot = trip?.d.mode === "bus" ? busRiderSvg : riderSvg;
     inner.innerHTML = mascot(tokens.riderStroke, tokens.riderHollow);
     el.appendChild(inner);
     const marker = new maplibregl.Marker({
@@ -810,15 +847,21 @@ export default function MapView(props: Props) {
     }
     apply(0, lastFrameNow);
     marker.addTo(m);
-    const start = performance.now();
+    let rideMs = 0;
     const frame = (now: number) => {
-      apply(now - start, now);
+      const dtMs = Math.min(now - lastFrameNow, 100); // no jump after a pause in the background
+      rideMs += trip ? dtMs : dtMs * 2 ** (START_ZOOM - m.getZoom());
+      if (!trip && rideMs >= timeline!.totalMs) {
+        timeline = nextPetRide(m) ?? timeline;
+        rideMs = 0;
+      }
+      apply(rideMs, now);
       if (rider.current) rider.current.raf = requestAnimationFrame(frame);
     };
     rider.current = { marker, raf: requestAnimationFrame(frame) };
   }
 
-  useEffect(syncRider, [trip, stationsById, props.theme, journeyGeometry]);
+  useEffect(syncRider, [trip, props.reach === null, tracks, props.theme, journeyGeometry]);
 
   const appliedTheme = useRef(props.theme);
   function syncTheme() {

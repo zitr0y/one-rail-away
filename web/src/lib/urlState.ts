@@ -10,7 +10,7 @@ export interface Trip {
   to: string | null;
   maxTrains: MaxTrains;
   maxMinutes: number; // TIME_MAX = no limit
-  small: boolean; // from or to is a small station, which only that switch loads
+  small: boolean; // from or to is a small station: wait for that list
   bus: boolean; // from is a bus stop, or the trip shown is by bus
 }
 

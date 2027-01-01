@@ -61,6 +61,9 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
   with identical times.
   Open: night trains whose halves lie on different days (EC 459 Basel-Praha), and Praha-Bratislava-Budapest, which needs
   the Slovak file (ŽSR, CC BY according to stations.toekom.st).
+- 2027-01-01 (Aaron): the logo train wanders over the start map's tracks as a pet (`nextHub`, `syncRider`).
+  The "Small stations" switch is gone: from zoom 7 (`CLOSE_ZOOM`) the map shows every station and train line.
+  Bus lines stay bundled there, they buried the trains. FlixBus is on by default.
 
 ## Next, in this order
 
@@ -69,9 +72,12 @@ file; the server computes nothing. Tracks end at zoom 8, where the base map draw
    - Preferred: Network Rail's own schedule feed (CIF/JSON). Its licence page points to the Open Government Licence.
      publicdatafeeds.networkrail.co.uk takes no new users (31 Dec 2026); the Rail Data Marketplace
      (raildata.org.uk) lists the same "NWR Schedule" feed. Needs a free account (Aaron), a small converter, and station coordinates from the open NaPTAN list. Not tried yet.
+     Aaron requested access on 2027-01-01, expects a couple of days.
    - Ready-made GTFS, 26 MB, nightly: planarnetwork/gb-transit `gtfs-national-rail-only.zip`. Derived from Rail Delivery
      Group data under the "RSP Data Licence", a signed contract limited to an agreed "Permitted Use". Not without asking.
    - Either way only long-distance operators, the full network is probably too much for the server (not measured).
 3. **Station pages** (task 3), with a short design first.
 4. **Known gaps per country** (task 5).
 5. Line thickness by trains per day (task 6): dropped, the main lines replaced it.
+6. **Bundle train lines when zoomed in** (Aaron, 2027-01-01): parallel lines on one corridor should run together. Tried
+   once and it didn't work, so it needs its own full attempt with a design first, not a side task.

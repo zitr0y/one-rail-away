@@ -43,7 +43,9 @@ beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false, addEventListener: () => {}, removeEventListener: () => {},
   }));
+  vi.stubGlobal("localStorage", { getItem: () => "0", setItem: () => {} }); // FlixBus switched off
   api.getStations.mockReset().mockResolvedValue({ stations });
+  api.getFeeders.mockReset().mockResolvedValue({ hubs: [], lines: [], stations: [] });
   api.getCities.mockResolvedValue({});
   api.getConfig.mockResolvedValue({ affiliate_links: false });
   api.getReach.mockReset().mockImplementation(async (id: string) => reachFrom(id));
@@ -185,7 +187,7 @@ it("writes picks to the address bar and walks them with Back", async () => {
   expect(window.location.search).toBe("");
 });
 
-it("opens a shared link to a small station with the switch still off", async () => {
+it("opens a shared link to a small station", async () => {
   api.getFeeders.mockResolvedValue({ hubs: ["par"], lines: ["RE 5"], stations: [
     { id: "s", name: "Dorf", lat: 50, lon: 9, bookable: false, out: [[0, 20, 18, 0]], in: [[0, 20, 18, 0]] },
   ] });
@@ -197,21 +199,12 @@ it("opens a shared link to a small station with the switch still off", async () 
   expect(window.location.search).toBe(link);
   expect(document.body.textContent).toContain("about 20 min by regional train RE 5, roughly hourly");
   expect(document.querySelector("a.book")!.getAttribute("href")).toContain("from=ber&to=par");
-
-  fireEvent.click(screen.getByRole("switch", { name: "Small stations" }));
-  await flush();
-  expect([map.reach?.origin, map.selectedDest, map.stations.length]).toEqual(["ber", null, 3]);
-  expect(window.location.search).toBe("?from=Berlin&trains=2");
 });
 
 it("keeps working without the regional stations", async () => {
-  api.getFeeders.mockReset().mockRejectedValue(new Error("404"));
+  api.getFeeders.mockRejectedValue(new Error("404"));
   render(<App />);
   await flush();
-  expect(api.getFeeders).not.toHaveBeenCalled(); // only with the switch on
-  fireEvent.click(screen.getByRole("switch", { name: "Small stations" }));
-  await flush();
-  expect(screen.getByRole("status").textContent).toContain("aren’t available");
   await click("ber");
   expect(map.reach?.origin).toBe("ber");
 });
@@ -234,6 +227,15 @@ const useBuses = () => {
 const rememberFlixBus = () => vi.stubGlobal("localStorage", {
   getItem: (key: string) => key === "ose-flixbus" ? "1" : null, setItem: () => {},
 });
+
+it("shows the buses on a first visit", async () => {
+  useBuses();
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  render(<App />);
+  await flush();
+  expect(map.stations).toHaveLength(5);
+});
+
 const flixBus = () => screen.getByRole("switch", { name: "FlixBus" });
 
 it("loads buses only with the switch on, and keeps the train trip first", async () => {

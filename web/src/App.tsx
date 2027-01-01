@@ -64,9 +64,8 @@ const urlFor = (query: string) => window.location.pathname + query;
 
 export default function App() {
   const [mainStations, setStations] = useState<Station[]>([]);
-  // The regional stations: loaded the first time the switch is on.
-  const [regional, setRegional] = useState<Station[] | "failed" | null>(null);
-  // The bus stops, likewise; "missing" when the server has none.
+  const [regional, setRegional] = useState<Station[] | null>(null);
+  // The bus stops: loaded once the switch is on. "missing" when the server has none.
   const [busFile, setBusFile] = useState<BusFile | "failed" | "missing" | null>(null);
   const [cityGroups, setCityGroups] = useState<CityGroups>({});
   const [cityOrigin, setCityOrigin] = useState<{ city: string; memberIds: string[] } | null>(null);
@@ -84,7 +83,6 @@ export default function App() {
   const [byBus, setByBus] = useState(false); // the bus was chosen although a train goes there
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [theme, toggleTheme] = useTheme();
-  const [smallStations, setSmallStations] = useRememberedSwitch("ose-small-stations", initialTrip.small);
   const [busOn, setBusOn] = useRememberedSwitch("ose-flixbus", initialTrip.bus);
   const mobile = useMobileLayout();
   useVisibleHeight();
@@ -98,8 +96,7 @@ export default function App() {
   }, []);
 
   const small = useMemo(
-    () => smallStations && Array.isArray(regional) ? withMinZoom(regional, mainStations) : [],
-    [smallStations, regional, mainStations]);
+    () => regional ? withMinZoom(regional, mainStations) : [], [regional, mainStations]);
   const bus = busOn && busFile !== null && typeof busFile === "object" ? busFile : null;
   const stations = useMemo(
     () => [...(bus ? withBusStops(mainStations, bus) : mainStations), ...small],
@@ -125,16 +122,11 @@ export default function App() {
       setCityGroups(groups);
       setCitiesLoaded(true);
     });
-  }, [loadStations]);
-
-  useEffect(() => {
-    if (!smallStations || regional !== null) return;
     api.getFeeders().then((file) => setRegional(smallStationList(file))).catch((error) => {
-      console.error(error);
-      setRegional("failed");
-      setNotice({ text: "Stations with only regional trains aren’t available right now." });
+      console.error(error); // the map works without the regional stations
+      setRegional([]);
     });
-  }, [smallStations, regional]);
+  }, [loadStations]);
 
   const restored = useRef(false);
   useEffect(() => {
@@ -254,10 +246,9 @@ export default function App() {
     };
 
     if (!trip.from) return showStartPage();
-    if ((trip.small && !smallStations) || (trip.bus && !busOn)) { // Back to one: load them first
+    if (trip.bus && !busOn) { // Back to a bus trip: load the buses first
       restored.current = false;
-      if (trip.small) setSmallStations(true);
-      if (trip.bus) setBusOn(true);
+      setBusOn(true);
       return;
     }
     const from = findOrigin(trip.from, stations, cityGroups, trip.bus);
@@ -287,11 +278,11 @@ export default function App() {
         if (trip.to && !to) setNotice({ text: `No ${bus ? "" : "train "}trip found from ${fromName} to “${trip.to}”.` });
       },
     );
-  }, [stations, stationsById, cityGroups, small, smallStations, setSmallStations, bus, busOn,
-    setBusOn, loadReach, clearSelection]);
+  }, [stations, stationsById, cityGroups, small, bus, busOn, setBusOn, loadReach, clearSelection]);
 
   // mainStations: bus or small stations alone can arrive first (browser cache).
-  const dataReady = mainStations.length > 0 && citiesLoaded && (!smallStations || regional !== null)
+  // Only a link to a small station has to wait for those.
+  const dataReady = mainStations.length > 0 && citiesLoaded && (!initialTrip.small || regional !== null)
     && (!busOn || busFile !== null);
   useEffect(() => {
     if (!dataReady) return;
@@ -358,14 +349,6 @@ export default function App() {
     () => bus && reach && destination
       ? busAlternative(reach, destination, stationsById, maxTrains, filterMinutes) : null,
     [bus, reach, destination, stationsById, maxTrains, filterMinutes]);
-
-  const switchSmallStations = (show: boolean) => {
-    if (!show && loadingReach) cancelReachLoad(); // it may be for a small station
-    if (show && regional === "failed") setRegional(null); // try again
-    if (!show && origin?.small) clearSelection();
-    else if (!show && destination?.small) clearDest();
-    setSmallStations(show);
-  };
 
   const switchBus = (show: boolean) => {
     if (!show && loadingReach) cancelReachLoad(); // it may be for a bus stop
@@ -441,7 +424,7 @@ export default function App() {
   return (
     <div className={appLayoutClassName(mobile, sheetState, hasContext)}>
       <MapView stations={stations} reach={reach} maxTrains={maxTrains} maxMinutes={filterMinutes}
-               selectedDest={selectedDest} byBus={byBus} theme={theme} smallStations={smallStations}
+               selectedDest={selectedDest} byBus={byBus} theme={theme}
                cityGroups={cityGroups} armed={armed}
                onStationClick={onStationClick} onSelectCityOrigin={selectCityOrigin}
                onEmptyClick={onEmptyClick} mobile={mobile}
@@ -468,8 +451,6 @@ export default function App() {
         onMaxTrains={setMaxTrains}
         onMaxMinutes={setMaxMinutes}
         theme={theme}
-        smallStations={smallStations}
-        onSmallStations={switchSmallStations}
         bus={busFile === "missing" ? null : busOn}
         onBus={switchBus}
         byBus={byBus}
