@@ -14,17 +14,21 @@ export function placeName(name: string): string {
   return plain.replace(STATION_WORDS, "").trim() || name;
 }
 
-export interface NamedStation { station: Station; place: string }
+/** `routes`: train routes at all stations of the place together, hidden ones too. */
+export interface NamedStation { station: Station; place: string; routes: number }
 
 /** The names from afar: every place once, at its most important station. The
  *  others get an empty place and show their full name only close up. */
-export function namedStations(stations: Station[], cities: CityLookup): NamedStation[] {
+export function namedStations(stations: Station[], cities: CityLookup, all = stations): NamedStation[] {
   const used = new Set<string>();
+  const placeOf = (s: Station) => cities.cityForStation(s.id) ?? placeName(s.name);
+  const routes = new Map<string, number>();
+  for (const s of all) routes.set(placeOf(s), (routes.get(placeOf(s)) ?? 0) + (s.n_routes ?? 0));
   const importance = (s: Station) => (s.is_capital ? 1000 : 0) + (s.n_routes ?? 0);
   return [...stations].sort((a, b) => importance(b) - importance(a)).map((station) => {
-    const place = cities.cityForStation(station.id) ?? placeName(station.name);
+    const place = placeOf(station);
     const first = !used.has(place);
     used.add(place);
-    return { station, place: first ? place : "" };
+    return { station, place: first ? place : "", routes: first ? routes.get(place)! : station.n_routes ?? 0 };
   });
 }

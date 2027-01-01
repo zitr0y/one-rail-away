@@ -81,6 +81,10 @@ const ZOOM_FILTER = [">=", ["zoom"], ["get", "min_zoom"]] as never;
 /** TUNING POINTS: from afar only the hubs show, with their names. Other names
  *  come some zoom levels after their dot. */
 const OTHERS_FROM_ZOOM = 5;
+/** Free space around every name, in px: more space, fewer names. The stops of a
+ *  chosen trip may stand closer. */
+const NAME_SPACE_PX = ["interpolate", ["linear"], ["zoom"], 3, 22, 4.5, 42, 6, 42, 8, 26] as unknown as number;
+const TRIP_NAME_SPACE_PX = 4;
 function nameZoom(s: Station): number {
   if (s.hub) return 0;
   return Math.max((s.min_zoom ?? 0) + (s.only_bus ? 3 : 1.4), OTHERS_FROM_ZOOM + 1);
@@ -366,7 +370,7 @@ export default function MapView(props: Props) {
           "text-offset": ["case", ["get", "major"], ["literal", [0.8, 0]], ["literal", [0.7, 0]]],
           "text-justify": "left",
           "text-max-width": 12,
-          "text-padding": 4,
+          "text-padding": NAME_SPACE_PX,
           "symbol-sort-key": ["-", 0, ["get", "importance"]],
         } as never,
         paint: { ...stationNameColors(propsRef.current.theme), "text-halo-width": 1.5 },
@@ -668,16 +672,17 @@ export default function MapView(props: Props) {
         .map(({ d }) => d.id)];
     }
     const cities = buildCityLookup(cityGroups);
-    const named = namedStations([...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), cities);
+    const named = namedStations(
+      [...new Set(ids)].flatMap((id) => stationsById.get(id) ?? []), cities, [...stationsById.values()]);
     (m.getSource("station-names") as maplibregl.GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: named.map(({ station: s, place }) => ({
+      features: named.map(({ station: s, place, routes }) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: [s.lon, s.lat] },
         properties: {
           name: s.name, place,
           // Where names compete for room, big cities go first.
-          importance: (s.n_routes ?? 0) + (s.hub ? 100 : 0) + (s.is_capital ? 40 : 0),
+          importance: routes + (s.hub ? 100 : 0) + (s.is_capital ? 40 : 0),
           major: s.hub ?? false,
           min_zoom: journeyStops || s.id === reach?.origin ? 0 : nameZoom(s),
         },
@@ -730,6 +735,8 @@ export default function MapView(props: Props) {
     const { selectedDest, reach, maxTrains, maxMinutes } = propsRef.current;
     m.setFilter("reach-lines-selected", selectedLineFilter(selectedDest) as never);
 
+    m.setLayoutProperty(
+      "station-names", "text-padding", view.current.journeyStops ? TRIP_NAME_SPACE_PX : NAME_SPACE_PX);
     for (const layer of ["hub-sleepers", "hub-rails"]) {
       m.setLayoutProperty(layer, "visibility", reach ? "none" : "visible");
     }

@@ -15,4 +15,5 @@ it("names every place once, at its biggest station", () => {
   const cities = buildCityLookup({ Berlin: ["a", "b"] });
   const named = namedStations([station("a", "Südkreuz", 9), station("b", "Berlin Hbf", 80)], cities);
   expect(named.map((n) => [n.station.id, n.place])).toEqual([["b", "Berlin"], ["a", ""]]);
+  expect(named[0].routes).toBe(89); // both stations count for the city
 });
